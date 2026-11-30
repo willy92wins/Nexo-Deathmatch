@@ -76,6 +76,7 @@ class NexoDM_HUD : Managed
     protected int m_KillSeenCount;
     protected ref array<float> m_KillTimes;
     protected bool m_HudVisible;
+    protected string m_LastHiddenReason;
 
     protected const int KILL_ROWS = 4;
     protected const int TOP_ROWS = 5;
@@ -534,39 +535,46 @@ class NexoDM_HUD : Managed
 
     protected bool CanShowHud()
     {
+        return HiddenReason() == "";
+    }
+
+    // "" = our HUD may show; otherwise why it is hidden (logged on change
+    // so an in-game test shows which rule hides it).
+    protected string HiddenReason()
+    {
         DayZGame game = GetGame();
         if (!game)
-            return false;
+            return "!game";
         if (game.IsDedicatedServer())
-            return false;
+            return "game.IsDedicatedServer()";
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
-            return false;
+            return "!data";
         if (!data.IsRoundActive())
-            return false;
+            return "!data.IsRoundActive()";
         if (m_CountdownActive)
-            return false;
+            return "m_CountdownActive";
         PlayerBase player = PlayerBase.Cast(game.GetPlayer());
         if (!player)
-            return false;
+            return "!player";
         if (player.m_GG_Role != NexoDM_Role.PARTICIPANT)
-            return false;
+            return "player.m_GG_Role != NexoDM_Role.PARTICIPANT";
         if (!player.IsAlive())
-            return false;
+            return "!player.IsAlive()";
         if (player.IsUnconscious())
-            return false;
+            return "player.IsUnconscious()";
         NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
         if (cam && cam.IsActive())
-            return false;
+            return "cam && cam.IsActive()";
         if (cam && cam.IsSuppressingDeathScreen())
-            return false;
+            return "cam && cam.IsSuppressingDeathScreen()";
         Mission mission = game.GetMission();
         if (mission && mission.IsPlayerRespawning())
-            return false;
+            return "mission && mission.IsPlayerRespawning()";
         UIManager ui = game.GetUIManager();
         if (IsVisibleMenuOpen(ui))
-            return false;
-        return true;
+            return "menu " + ui.GetMenu().ClassName();
+        return "";
     }
 
     // LBmaster persistent menus (Groups map, SavePersistentState true) close
@@ -587,7 +595,13 @@ class NexoDM_HUD : Managed
     protected void UpdateHud(float timeslice)
     {
         m_HudTime = m_HudTime + timeslice;
-        if (!CanShowHud())
+        string hiddenReason = HiddenReason();
+        if (hiddenReason != m_LastHiddenReason)
+        {
+            NexoDM_Debug.Log("HUD hidden reason: '" + m_LastHiddenReason + "' -> '" + hiddenReason + "'");
+            m_LastHiddenReason = hiddenReason;
+        }
+        if (hiddenReason != "")
         {
             if (m_HudVisible)
                 HideHudGroups();
@@ -598,6 +612,13 @@ class NexoDM_HUD : Managed
             return;
         m_RefreshAcc = 0;
         m_HudVisible = true;
+        // Self-heal: if anything outside this class hid our root (only
+        // MissionGameplay.OnInit shows it), bring it back.
+        if (m_Root && !m_Root.IsVisible())
+        {
+            NexoDM_Debug.Log("HUD root was hidden externally; showing it again");
+            m_Root.Show(true);
+        }
         if (m_KdaGroup)
             m_KdaGroup.Show(true);
         if (m_ClockGroup)
