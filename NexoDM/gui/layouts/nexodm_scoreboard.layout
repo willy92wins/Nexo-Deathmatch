@@ -15,119 +15,159 @@ FrameWidgetClass BoardRoot {
    hexactsize 0
    vexactsize 0
    ignorepointer 1
-   color 0 0 0 0.45
+   color 0 0 0 0
   }
   ImageWidgetClass BoardPanel {
-   position 0.30 0.16
-   size 0.40 0.68
+   position 0.3333 0.16
+   size 0.3333 0.68
    hexactpos 0
    vexactpos 0
    hexactsize 0
    vexactsize 0
    ignorepointer 1
-   color 0.094 0.10 0.078 0.95
+   color 0 0 0 0.549
    {
     TextWidgetClass BoardTitle {
-     position 0.04 0.03
-     size 0.6 0.07
+     position 0.021875 0
+     size 0.55 0.0708
      hexactpos 0
      vexactpos 0
      hexactsize 0
      vexactsize 0
      ignorepointer 1
      text "#STR_NEXODM_SCOREBOARD_TITLE"
-     color 0.89 0.88 0.84 1
+     color 1 1 1 1
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 22
+     "text halign" left
+     "text valign" center
     }
     TextWidgetClass BoardMeta {
-     position 0.64 0.05
-     size 0.32 0.05
+     position 0.571875 0
+     size 0.40625 0.0708
      hexactpos 0
      vexactpos 0
      hexactsize 0
      vexactsize 0
      ignorepointer 1
      text "#STR_NEXODM_SCOREBOARD_META"
-     color 0.66 0.65 0.61 1
+     color 1 1 1 0.7843
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
+     "text halign" right
+     "text valign" center
     }
     FrameWidgetClass ColHeader {
-     position 0.04 0.16
-     size 0.92 0.05
+     position 0.021875 0.0708
+     size 0.95625 0.04902
      hexactpos 0
      vexactpos 0
      hexactsize 0
      vexactsize 0
      {
       TextWidgetClass ColRank {
-       position 0.0 0
-       size 0.07 1
+       position 0 0
+       size 0.04902 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" left
+       "text valign" center
       }
       TextWidgetClass ColPlayer {
-       position 0.07 0
-       size 0.36 1
+       position 0.06209 0
+       size 0.33987 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#STR_NEXODM_SCOREBOARD_PLAYER"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" left
+       "text valign" center
       }
       TextWidgetClass ColK {
-       position 0.70 0
-       size 0.07 1
+       position 0.41503 0
+       size 0.12745 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#STR_NEXODM_SCOREBOARD_COL_K"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" right
+       "text valign" center
       }
       TextWidgetClass ColA {
-       position 0.78 0
-       size 0.07 1
+       position 0.55556 0
+       size 0.12745 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#STR_NEXODM_SCOREBOARD_COL_A"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" right
+       "text valign" center
       }
       TextWidgetClass ColD {
-       position 0.86 0
-       size 0.07 1
+       position 0.69608 0
+       size 0.12745 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#STR_NEXODM_SCOREBOARD_COL_D"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" right
+       "text valign" center
       }
-     TextWidgetClass ColP {
-       position 0.93 0
-       size 0.07 1
+      TextWidgetClass ColP {
+       position 0.83660 0
+       size 0.16340 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
        ignorepointer 1
        text "#STR_NEXODM_SCOREBOARD_COL_PTS"
-       color 0.47 0.46 0.43 1
+       color 1 1 1 0.7843
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 12
+       "text halign" right
+       "text valign" center
       }
      }
     }
     WrapSpacerWidgetClass RowsContainer {
-     position 0.04 0.22
-     size 0.92 0.74
+     position 0.021875 0.11983
+     size 0.95625 0.86928
      hexactpos 0
      vexactpos 0
      hexactsize 0

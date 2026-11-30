@@ -139,7 +139,7 @@ modded class PlayerBase
         super.EEDelete(parent);
     }
 
-    // F7 short KO (server only, round or not): 1 s after unconsciousness starts, raise shock to
+    // F7 short KO (server only, round or not): 5 s after unconsciousness starts, raise shock to
     // max, then re-raise every 500 ms while still unconscious (a later hit can drop shock again
     // before vanilla wakes the player), capped at 10 s from the start; vanilla then wakes the
     // player under its own rules (incl. its ~2 s minimum).
@@ -577,7 +577,7 @@ modded class PlayerBase
         if (killerMission && killerMission.IsPlayerRespawning())
             return;
 
-        Param3<int, int, int> payload = new Param3<int, int, int>(0, 0, 0);
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
         // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
         // Fail-closed: an incomplete payload is discarded whole (no camera, no respawn).
         if (!ctx.Read(payload))
@@ -591,7 +591,7 @@ modded class PlayerBase
         if (!cam)
             return;
 
-        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos);
+        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos, payload.param4 == 1);
 #endif
     }
 

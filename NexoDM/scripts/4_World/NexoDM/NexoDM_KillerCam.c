@@ -19,6 +19,9 @@ class NexoDM_KillerCam : Managed
     protected bool m_Active;
     protected bool m_PendingRespawn;
     protected PlayerBase m_CorpsePlayer;
+    // EnableDeathcam 0: no camera, just wait RespawnDelay with the vanilla death screen.
+    protected bool m_Waiting;
+    protected float m_WaitLeft;
 
     void NexoDM_KillerCam()
     {
@@ -29,6 +32,8 @@ class NexoDM_KillerCam : Managed
         m_Active = false;
         m_PendingRespawn = false;
         m_CorpsePlayer = null;
+        m_Waiting = false;
+        m_WaitLeft = 0;
     }
 
     static NexoDM_KillerCam Get()
@@ -53,11 +58,12 @@ class NexoDM_KillerCam : Managed
         return m_Active;
     }
 
-    void Start(int lo, int hi, int delaySeconds, vector corpsePos)
+    void Start(int lo, int hi, int delaySeconds, vector corpsePos, bool showCamera)
     {
 #ifndef SERVER
         CleanupCamera();
         m_PendingRespawn = false;
+        m_Waiting = false;
 
         m_KillerLo = lo;
         m_KillerHi = hi;
@@ -75,6 +81,13 @@ class NexoDM_KillerCam : Managed
         if (delaySeconds <= 0)
         {
             m_PendingRespawn = true;
+            return;
+        }
+
+        if (!showCamera)
+        {
+            m_WaitLeft = delaySeconds;
+            m_Waiting = true;
             return;
         }
 
@@ -122,6 +135,23 @@ class NexoDM_KillerCam : Managed
     void OnUpdate(float timeslice)
     {
 #ifndef SERVER
+        if (m_Waiting)
+        {
+            DayZGame waitGame = GetGame();
+            if (waitGame && ShouldAbortCamera(waitGame))
+            {
+                Abort();
+                return;
+            }
+            m_WaitLeft = m_WaitLeft - timeslice;
+            if (m_WaitLeft <= 0)
+            {
+                m_Waiting = false;
+                m_PendingRespawn = true;
+            }
+            return;
+        }
+
         if (m_PendingRespawn && !m_Active)
             return;
 
@@ -370,6 +400,7 @@ class NexoDM_KillerCam : Managed
     void Abort()
     {
 #ifndef SERVER
+        m_Waiting = false;
         m_PendingRespawn = false;
         m_CorpsePlayer = null;
         CleanupCamera();

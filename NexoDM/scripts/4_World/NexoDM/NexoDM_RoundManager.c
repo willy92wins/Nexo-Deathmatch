@@ -2935,7 +2935,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // F3 p3 (server): send the victim the credited killer's NetworkID + RespawnDelay.
+    // F3 p3 (server): send the victim the credited killer's NetworkID + RespawnDelay + EnableDeathcam.
     // No credited killer (or self-kill) goes out as 0,0: the client films its own corpse.
     protected void SendKillerCam(PlayerBase victim, PlayerBase killerPlayer)
     {
@@ -2959,8 +2959,11 @@ class NexoDM_RoundManager : Managed
         }
 
         int respawnDelay = m_Config.GetRespawnDelay();
+        int showCamera = 0;
+        if (m_Config.IsDeathcamEnabled())
+            showCamera = 1;
         ScriptRPC rpc = new ScriptRPC();
-        Param3<int, int, int> payload = new Param3<int, int, int>(lo, hi, respawnDelay);
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(lo, hi, respawnDelay, showCamera);
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
         rpc.Write(payload);
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
