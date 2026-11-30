@@ -105,7 +105,7 @@ Referencia: `dev/mocks/hud-nexo-mezcla.html` (v4).
 | 8.1 | Entrar en una ronda | Arriba a la izquierda, el KDA (bajas, muertes, asistencias) sin puntos | captura 1080p y 1440p |
 | 8.2 | Matar a alguien | Al matar no sale +100 ni +50; el KDA sube; en el killfeed (arriba a la derecha) se ve el icono del arma del asesino | captura |
 | 8.3 | Matar con un arma que el cliente no tiene cerca (asesino lejos) | El icono sale igual (entidad local) o, si no, la silueta de respaldo, sin errores | captura y log del cliente |
-| 8.4 | Abajo a la izquierda | Solo la postura y la barra de aguante vanilla; el arma se ve en la quickbar vanilla abajo al centro | captura |
+| 8.4 | Abajo a la izquierda, con un arma en las manos | La postura, la barra de aguante y la info vanilla del arma (nombre, balas y modo de disparo); el arma también se ve en la quickbar vanilla abajo al centro | captura |
 | 8.5 | Abajo a la derecha | Solo los iconos vanilla de sangre y salud, sin números; ni agua, ni comida, ni temperatura | captura sano y herido |
 | 8.6 | Mantener T | Top 5 centrado con Bajas, Muertes y Asistencias; tu fila resaltada solo si estás en el top 5; al soltar desaparece | captura |
 | 8.7 | Acabar una ronda | 10 s de clasificación de la ronda («Fin de partida · gana X», mapa, objetivo) y después 10 s del top 10 global, con el mismo aspecto | capturas |

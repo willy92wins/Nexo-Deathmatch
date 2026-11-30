@@ -1,5 +1,5 @@
 // F8b points 4/2, corrected R1 #1/#2: vanilla water/food/temperature (plus
-// their NotifierDivider) and the left PresencePanel/ItemActions are hidden
+// their NotifierDivider) and the left PresencePanel are hidden
 // ONLY while the local player is a participant of an active round. Outside
 // the round the vanilla HUD is restored as-is.
 // Vanilla never re-shows those panels itself: DisplayNotifier
@@ -11,7 +11,8 @@
 // Show(true) restores them.
 // Panel names/geometry: Temperature P:\gui\layouts\day_z_hud.layout:1144,
 // Hungry :1387, Thirsty :1553, NotifierDivider :1132, Blood :938, Health
-// :768 (both kept). Left side: PresencePanel :3513, ItemActions :3862;
+// :768 (both kept). Left side: PresencePanel :3513; ItemActions :3862
+// (weapon name/ammo/fire mode) stays vanilla and is never touched here;
 // StancePanel :3614 and StaminaBar :3832 already sit bottom-left in
 // vanilla, so they are not moved and never hidden here.
 modded class IngameHud
@@ -21,7 +22,6 @@ modded class IngameHud
     protected Widget m_NexoTemperature;
     protected Widget m_NexoNotifierDivider;
     protected Widget m_NexoPresence;
-    protected Widget m_NexoItemActions;
     protected bool m_NexoRoundHudHidden;
 
     // R2: IngameHud.Init(Widget) in P:\scripts\5_mission\gui\ingamehud.c:143.
@@ -38,19 +38,12 @@ modded class IngameHud
         m_NexoTemperature = hud_panel_widget.FindAnyWidget("Temperature");
         m_NexoNotifierDivider = hud_panel_widget.FindAnyWidget("NotifierDivider");
         m_NexoPresence = hud_panel_widget.FindAnyWidget("PresencePanel");
-        m_NexoItemActions = hud_panel_widget.FindAnyWidget("ItemActions");
         NexoDM_ApplyRoundHudVisibility();
     }
 
     // R2: IngameHud.Update(float) in P:\scripts\5_mission\gui\ingamehud.c:1141;
     // super.Update calls DisplayPresence (:1146, :776-810) which only shows
     // Presence0..4 children, never PresencePanel itself.
-    // ItemActionsWidget.Update (P:\scripts\5_mission\gui\itemactionswidget.c:189-224)
-    // does m_Root.Show(true) from the GUI update queue
-    // (P:\scripts\3_game\dayzgame.c:3044-3046), which runs before
-    // hud.Update in OnPostUpdate (dayzgame.c:3120-3123); hiding after
-    // super.Update therefore wins the frame, and re-hiding every frame
-    // while in round keeps ItemActions off.
     override void Update(float timeslice)
     {
         super.Update(timeslice);
@@ -80,7 +73,7 @@ modded class IngameHud
     {
         if (NexoDM_IsLocalRoundParticipant())
         {
-            // Every frame while in round (see Update note on ItemActions).
+            // Every frame while in round.
             if (m_NexoThirsty)
                 m_NexoThirsty.Show(false);
             if (m_NexoHungry)
@@ -91,8 +84,6 @@ modded class IngameHud
                 m_NexoNotifierDivider.Show(false);
             if (m_NexoPresence)
                 m_NexoPresence.Show(false);
-            if (m_NexoItemActions)
-                m_NexoItemActions.Show(false);
             m_NexoRoundHudHidden = true;
             return;
         }
@@ -101,9 +92,7 @@ modded class IngameHud
             return;
 
         // Restore once on leaving the round; afterwards vanilla/widget
-        // scripts own these widgets again. ItemActions is NOT forced visible:
-        // ItemActionsWidget.Update (itemactionswidget.c:189-221) decides it
-        // per frame (HUD flags, hands, open menu). PresencePanel follows the
+        // scripts own these widgets again. PresencePanel follows the
         // vanilla LHUD rule (ingamehudvisibility.c:135-141), so it stays
         // hidden with the HUD disabled/hidden, a menu open, unconscious or in
         // a vehicle, unless the inventory is open.
