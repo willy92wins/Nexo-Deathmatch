@@ -640,6 +640,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" left
      "text valign" center
     }
@@ -654,6 +656,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -668,6 +672,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -682,6 +688,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -714,6 +722,8 @@ FrameWidgetClass HudRoot {
        text "1"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -728,6 +738,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -742,6 +754,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -756,6 +770,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -770,6 +786,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -804,6 +822,8 @@ FrameWidgetClass HudRoot {
        text "2"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -818,6 +838,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -832,6 +854,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -846,6 +870,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -860,6 +886,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -894,6 +922,8 @@ FrameWidgetClass HudRoot {
        text "3"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -908,6 +938,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -922,6 +954,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -936,6 +970,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -950,6 +986,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -984,6 +1022,8 @@ FrameWidgetClass HudRoot {
        text "4"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -998,6 +1038,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1012,6 +1054,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1026,6 +1070,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1040,6 +1086,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1074,6 +1122,8 @@ FrameWidgetClass HudRoot {
        text "5"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1088,6 +1138,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1102,6 +1154,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1116,6 +1170,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1130,6 +1186,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1167,6 +1225,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 22
      "text halign" left
      "text valign" center
     }
@@ -1181,6 +1241,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -1195,6 +1257,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" left
      "text valign" center
     }
@@ -1209,6 +1273,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -1223,6 +1289,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -1237,6 +1305,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -1269,6 +1339,8 @@ FrameWidgetClass HudRoot {
        text "1"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1283,6 +1355,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1297,6 +1371,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1311,6 +1387,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1325,6 +1403,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1359,6 +1439,8 @@ FrameWidgetClass HudRoot {
        text "2"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1373,6 +1455,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1387,6 +1471,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1401,6 +1487,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1415,6 +1503,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1449,6 +1539,8 @@ FrameWidgetClass HudRoot {
        text "3"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1463,6 +1555,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1477,6 +1571,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1491,6 +1587,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1505,6 +1603,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1539,6 +1639,8 @@ FrameWidgetClass HudRoot {
        text "4"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1553,6 +1655,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1567,6 +1671,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1581,6 +1687,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1595,6 +1703,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1629,6 +1739,8 @@ FrameWidgetClass HudRoot {
        text "5"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1643,6 +1755,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1657,6 +1771,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1671,6 +1787,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1685,6 +1803,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1719,6 +1839,8 @@ FrameWidgetClass HudRoot {
        text "6"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1733,6 +1855,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1747,6 +1871,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1761,6 +1887,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1775,6 +1903,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1809,6 +1939,8 @@ FrameWidgetClass HudRoot {
        text "7"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1823,6 +1955,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1837,6 +1971,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1851,6 +1987,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1865,6 +2003,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1899,6 +2039,8 @@ FrameWidgetClass HudRoot {
        text "8"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1913,6 +2055,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1927,6 +2071,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1941,6 +2087,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1955,6 +2103,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1989,6 +2139,8 @@ FrameWidgetClass HudRoot {
        text "9"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2003,6 +2155,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2017,6 +2171,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2031,6 +2187,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2045,6 +2203,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2079,6 +2239,8 @@ FrameWidgetClass HudRoot {
        text "10"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2093,6 +2255,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2107,6 +2271,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2121,6 +2287,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2135,6 +2303,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2169,6 +2339,8 @@ FrameWidgetClass HudRoot {
        text "11"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2183,6 +2355,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2197,6 +2371,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2211,6 +2387,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2225,6 +2403,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2259,6 +2439,8 @@ FrameWidgetClass HudRoot {
        text "12"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2273,6 +2455,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2287,6 +2471,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2301,6 +2487,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2315,6 +2503,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2349,6 +2539,8 @@ FrameWidgetClass HudRoot {
        text "13"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2363,6 +2555,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2377,6 +2571,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2391,6 +2587,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2405,6 +2603,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2439,6 +2639,8 @@ FrameWidgetClass HudRoot {
        text "14"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2453,6 +2655,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2467,6 +2671,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2481,6 +2687,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2495,6 +2703,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2529,6 +2739,8 @@ FrameWidgetClass HudRoot {
        text "15"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2543,6 +2755,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2557,6 +2771,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2571,6 +2787,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2585,6 +2803,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2619,6 +2839,8 @@ FrameWidgetClass HudRoot {
        text "16"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2633,6 +2855,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2647,6 +2871,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2661,6 +2887,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2675,6 +2903,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2709,6 +2939,8 @@ FrameWidgetClass HudRoot {
        text "17"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2723,6 +2955,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2737,6 +2971,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2751,6 +2987,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2765,6 +3003,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2799,6 +3039,8 @@ FrameWidgetClass HudRoot {
        text "18"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2813,6 +3055,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2827,6 +3071,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2841,6 +3087,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2855,6 +3103,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2889,6 +3139,8 @@ FrameWidgetClass HudRoot {
        text "19"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2903,6 +3155,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2917,6 +3171,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2931,6 +3187,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2945,6 +3203,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -2979,6 +3239,8 @@ FrameWidgetClass HudRoot {
        text "20"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -2993,6 +3255,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3007,6 +3271,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3021,6 +3287,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3035,6 +3303,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3069,6 +3339,8 @@ FrameWidgetClass HudRoot {
        text "21"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3083,6 +3355,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3097,6 +3371,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3111,6 +3387,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3125,6 +3403,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3159,6 +3439,8 @@ FrameWidgetClass HudRoot {
        text "22"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3173,6 +3455,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3187,6 +3471,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3201,6 +3487,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3215,6 +3503,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3249,6 +3539,8 @@ FrameWidgetClass HudRoot {
        text "23"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3263,6 +3555,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3277,6 +3571,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3291,6 +3587,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3305,6 +3603,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3339,6 +3639,8 @@ FrameWidgetClass HudRoot {
        text "24"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3353,6 +3655,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3367,6 +3671,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3381,6 +3687,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3395,6 +3703,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3429,6 +3739,8 @@ FrameWidgetClass HudRoot {
        text "25"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3443,6 +3755,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3457,6 +3771,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3471,6 +3787,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3485,6 +3803,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3519,6 +3839,8 @@ FrameWidgetClass HudRoot {
        text "26"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3533,6 +3855,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3547,6 +3871,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3561,6 +3887,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3575,6 +3903,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3612,6 +3942,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 22
      "text halign" left
      "text valign" center
     }
@@ -3626,6 +3958,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -3640,6 +3974,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -3672,6 +4008,8 @@ FrameWidgetClass HudRoot {
        text "1"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3686,6 +4024,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3700,6 +4040,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3714,6 +4056,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3748,6 +4092,8 @@ FrameWidgetClass HudRoot {
        text "2"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3762,6 +4108,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3776,6 +4124,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3790,6 +4140,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3824,6 +4176,8 @@ FrameWidgetClass HudRoot {
        text "3"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3838,6 +4192,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3852,6 +4208,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3866,6 +4224,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3900,6 +4260,8 @@ FrameWidgetClass HudRoot {
        text "4"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3914,6 +4276,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3928,6 +4292,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3942,6 +4308,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -3976,6 +4344,8 @@ FrameWidgetClass HudRoot {
        text "5"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -3990,6 +4360,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4004,6 +4376,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4018,6 +4392,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4052,6 +4428,8 @@ FrameWidgetClass HudRoot {
        text "6"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4066,6 +4444,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4080,6 +4460,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4094,6 +4476,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4128,6 +4512,8 @@ FrameWidgetClass HudRoot {
        text "7"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4142,6 +4528,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4156,6 +4544,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4170,6 +4560,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4204,6 +4596,8 @@ FrameWidgetClass HudRoot {
        text "8"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4218,6 +4612,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4232,6 +4628,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4246,6 +4644,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4280,6 +4680,8 @@ FrameWidgetClass HudRoot {
        text "9"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4294,6 +4696,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4308,6 +4712,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4322,6 +4728,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4356,6 +4764,8 @@ FrameWidgetClass HudRoot {
        text "10"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4370,6 +4780,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -4384,6 +4796,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -4398,6 +4812,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
