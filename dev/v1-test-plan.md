@@ -114,12 +114,13 @@ Referencia: `dev/mocks/hud-nexo-mezcla.html` (v4).
 
 ## F9 · Sin cuenta atrás, final de 20 s y votación de mapa
 
-Plan: `dev/F9-voto-mapa-plan.md`. La lógica de servidor y RPC está hecha; el menú de votación (cambio 6) queda pendiente de que Guillermo elija mock (`dev/mocks/voto-*.html`). Las filas 9.2 y 9.4 solo se pueden probar con el menú.
+Plan: `dev/F9-voto-mapa-plan.md`. Diseño del menú: `dev/mocks/voto-neon.html` (elegido por Guillermo el 30-nov). En la prueba se compara la captura del juego con ese mock.
 
 | # | Paso | Resultado esperado | Qué recoger |
 |---|---|---|---|
 | 9.1 | Empezar una ronda | No aparece la cuenta atrás y se puede mover y disparar desde el primer segundo; el HUD vanilla se ve | vídeo o capturas con hora |
-| 9.2 | Acabar una ronda | Tabla de la ronda 10 s, top global 10 s, y la lista de mapas con cursor a la derecha los 20 s (requiere el menú) | capturas |
+| 9.2 | Acabar una ronda | Tabla de la ronda 10 s y top global 10 s con las pestañas «Ronda» / «Top global»; a su derecha la lista de mapas con cursor los 20 s, el conjunto centrado; «N votos» se actualiza al votar cualquiera; Esc la cierra | capturas |
 | 9.3 | Dos clientes votan mapas distintos y luego el mismo; en otra ronda, nadie vota | La siguiente ronda empieza en el votado (log `VOTE_RESULT` con el índice y los votos); sin votos rota como antes | log del servidor |
-| 9.4 | Un mapa con `"Image"` en `config.json` y otro sin ella | El primero muestra su imagen; el segundo, solo el nombre (requiere el menú) | captura |
-| 9.5 | Un admin escribe `!nexodmnext` con la ronda en marcha y otra vez durante la pantalla final | Con la ronda en marcha: termina sin ganador y sale la pantalla final con la votación. En la pantalla final: arranca ya la siguiente ronda en el mapa más votado. El admin recibe «Siguiente mapa. / Next map.» o «Juego de Armas iniciado. / Match started.» | chat del admin y log del servidor |
+| 9.4 | Un mapa con `"Image"` en `config.json` y otro sin ella | El primero muestra su imagen; el segundo, solo el nombre | captura |
+| 9.5 | Un admin escribe `!nexodmnext` con la ronda en marcha y otra vez durante la pantalla final | Con la ronda en marcha: termina sin ganador y sale la pantalla final con la votación. En la pantalla final: arranca ya la siguiente ronda en el mapa más votado. El admin recibe «Siguiente mapa. / Next map.» en los dos casos | chat del admin y log del servidor |
+| 9.6 | Reasignar el cuchillo al slot 5 y el arma al 4; morir; después cambiar de ronda | Tras reaparecer y tras el cambio de ronda, el cuchillo sigue en el 5 y el arma (la nueva) en el 4; la venda, en su slot por defecto o en el que tuviera | capturas de la quickbar |

@@ -1248,9 +1248,19 @@ class NexoDM_HUD : Managed
         if (!m_EndTabs || !m_RoundGroup || !m_GlobalGroup)
             return;
 
+        // Shift only while the vote menu itself is on screen: after Esc the vote stays open server
+        // side but the list is gone, so the table returns to the centre.
         bool voteOpen = false;
-        if (data)
-            voteOpen = data.IsMapVoteOpen();
+        if (data && data.IsMapVoteOpen())
+        {
+            DayZGame voteGame = GetGame();
+            if (voteGame)
+            {
+                UIManager voteUi = voteGame.GetUIManager();
+                if (IsVisibleMenuOpen(voteUi) && voteUi.GetMenu().GetID() == NexoDM_MenuIDs.MAP_VOTE)
+                    voteOpen = true;
+            }
+        }
 
         float targetX = END_TABS_X_NORMAL;
         if (voteOpen)

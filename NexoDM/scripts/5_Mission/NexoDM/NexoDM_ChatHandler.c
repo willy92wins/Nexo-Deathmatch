@@ -102,7 +102,7 @@ modded class LBChatHandler
                 manager.StartGame();
                 if (manager.GetState() == NexoDM_State.ACTIVE)
                 {
-                    string nextStartedAck = NexoDM_Constants.MSG_ROUND_STARTED;
+                    string nextStartedAck = NexoDM_Constants.MSG_ROUND_NEXT;
                     SendSimpleChatMessage(sender, nextStartedAck, false);
                 }
                 else
