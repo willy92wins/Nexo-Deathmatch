@@ -12,6 +12,11 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 - `respawnTime = 0;`: el mod ya respawnea solo al acabar la cámara del asesino (`RespawnDelay`). La espera vanilla de `respawnTime` la aplica el motor después y no se puede cambiar desde script (`CGame.RespawnPlayer`/`CanRespawnPlayer` son nativos y la cuenta atrás llega como `RespawnEventTypeID`), así que se quita aquí.
 - `disableRespawnDialog = 1;`: personaje aleatorio, sin el diálogo de elegir personaje.
 
+## Comandos de admin (chat)
+- `!nexodm`: arranca una ronda si no hay ninguna.
+- `!nexodmstop`: termina la ronda en curso sin ganador.
+- `!nexodmnext`: con una ronda en marcha la termina sin ganador y pasa a la pantalla final con la votación de mapa; en la pantalla final arranca ya la siguiente ronda en el mapa más votado.
+
 ## Estructura
 - `LFGungame/`: mod (config.cpp, scripts 3_Game/4_World/5_Mission, layouts, stringtable).
 - `dev/`: notas de desarrollo heredadas de LFGungame (CLAUDE.md, HANDOFF, product-spec, bug-ledger, APIs verificadas), herramientas de prueba y fixtures de config.

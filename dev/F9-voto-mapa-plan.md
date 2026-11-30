@@ -12,6 +12,8 @@ Rama de trabajo: `claude/project-thread-va4np9`. R25: nada fuera de esta lista. 
 - D5. Recuento al arrancar la siguiente ronda (autostart o admin): gana el más votado; empate → al azar entre los empatados; sin votos → el mapa que ya eligió la rotación actual (`PickNextMapIndex`).
 - D6. Imagen: clave opcional `"Image"` por mapa en `config.json` (ruta dentro de un PBO cargado por el cliente, p. ej. `NexoDM/gui/maps/nuketown.edds`). Vacía o ausente → la fila sale solo con el nombre. No es regla de validación (no rechaza el config).
 - D7. Máximo 8 filas en la lista; si hay más mapas válidos se muestran los 8 primeros y solo esos se pueden votar (log `W_VOTE_MAPS_TRUNCATED`).
+- D8. Recuento en vivo (Guillermo, 30-nov, al elegir el mock de Neon): cada fila muestra «N votos». Al aceptar un voto, el servidor reenvía a todos los jugadores conectados el RPC `MAP_VOTE_COUNTS = 74621716` (serial, nº de opciones y un entero por opción). Diseño del menú: `dev/mocks/voto-neon.html` con la tabla y la lista centradas como conjunto, miniatura aérea desde `"Image"`, pestañas «Ronda» / «Top global» sin segundos y todos los textos por stringtable.
+- D9. Comando de admin `!nexodmnext` (Guillermo, 30-nov): con la ronda `ACTIVE` la termina ya (razón `admin_next`, sin ganador, tratada como `admin_stop`), así sale la pantalla final con la votación y la siguiente ronda arranca con el autostart; en `IDLE` (pantalla final o votación) arranca ya la siguiente ronda con los votos que haya (misma ruta que `StartGame`, con el recuento de D5). Responde al admin «Siguiente mapa. / Next map.».
 
 ## Cambios
 
