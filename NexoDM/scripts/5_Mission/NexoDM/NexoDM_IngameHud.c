@@ -50,6 +50,31 @@ modded class IngameHud
         NexoDM_ApplyRoundHudVisibility();
     }
 
+    // Vanilla only clears MENU_OPEN / QUICKBAR_DISABLE when the in-game menu
+    // closes (IngameMenu.HudShow, scripts/5_mission/gui/ingamemenu.c:135-146),
+    // which is how the vanilla respawn button runs. Our killer-cam respawn
+    // never opens that menu, so a flag left set before death (KO ShowHudUI(false)
+    // playerbase.c:3770, an LBmaster menu, inventory...) kept the vanilla HUD
+    // hidden on the new character. Restore it the same way on every new
+    // character. R2: IngameHud.OnPlayerLoaded() ingamehud.c:349, called for
+    // the new controlled character in playerbase.c:2606.
+    override void OnPlayerLoaded()
+    {
+        super.OnPlayerLoaded();
+
+        if (!g_Game)
+            return;
+        UIManager ui = g_Game.GetUIManager();
+        if (ui)
+        {
+            UIScriptedMenu menu = ui.GetMenu();
+            if (menu && menu.IsVisible())
+                return;
+        }
+        ShowHudUI(g_Game.GetProfileOption(EDayZProfilesOptions.HUD));
+        ShowQuickbarUI(g_Game.GetProfileOption(EDayZProfilesOptions.QUICKBAR));
+    }
+
     protected bool NexoDM_IsLocalRoundParticipant()
     {
         NexoDM_HudData data = NexoDM_HudData.Get();

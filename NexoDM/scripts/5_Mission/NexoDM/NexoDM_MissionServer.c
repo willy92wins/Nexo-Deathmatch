@@ -39,6 +39,39 @@ modded class MissionServer
 #endif
     }
 
+    // GG-01 on characters loaded from the database: a participant who connects with a saved character
+    // during an ACTIVE round never reaches OnClientNewEvent, so OnPlayerReady teleports and re-equips
+    // that character after creation and observers see it naked. Forcing a fresh character routes the
+    // connect through OnClientNewEvent, where the loadout is equipped during creation.
+    // R2: MissionServer.OnClientPrepareEvent(PlayerIdentity,out bool,out vector,out float,out int) in scripts/5_mission/mission/missionserver.c:449.
+    override void OnClientPrepareEvent(PlayerIdentity identity, out bool useDB, out vector pos, out float yaw, out int preloadTimeout)
+    {
+        super.OnClientPrepareEvent(identity, useDB, pos, yaw, preloadTimeout);
+
+#ifdef SERVER
+        if (!useDB || !identity)
+            return;
+
+        DayZGame game = GetGame();
+        if (!game || !game.IsDedicatedServer())
+            return;
+
+        NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+        if (!manager)
+            return;
+
+        string steamId = identity.GetPlainId();
+        vector spawn = vector.Zero;
+        if (!manager.ResolveParticipantBirthSpawn(steamId, spawn))
+            return;
+
+        useDB = false;
+        pos = spawn;
+        yaw = 0;
+        NexoDM_Debug.Log("fresh char forced " + steamId);
+#endif
+    }
+
     // R2: MissionServer.OnClientNewEvent(PlayerIdentity,vector,ParamsReadContext) in scripts/5_mission/mission/missionserver.c:536.
     override PlayerBase OnClientNewEvent(PlayerIdentity identity, vector pos, ParamsReadContext ctx)
     {
