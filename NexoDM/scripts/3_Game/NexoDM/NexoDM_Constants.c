@@ -35,7 +35,7 @@ class NexoDM_Constants
     static const int GLOBAL_TOP_ROWS = 10;
     static const int GLOBAL_TOP_SHOW_SEC = 10;
     static const int PLACE_BONUS_FIRST = 10;
-    static const int DEFAULT_AUTOSTART_DELAY_VALUE = 300;
+    static const int DEFAULT_AUTOSTART_DELAY_VALUE = 20;
     static const float DEFAULT_SPAWN_RADIUS = 3.0;
     // Fresh-character routing (connect/respawn) runs one tick after creation, off the creation tick,
     // with no perceptible wait. GG-01v5: a participant respawn character is born at the gungame spawn

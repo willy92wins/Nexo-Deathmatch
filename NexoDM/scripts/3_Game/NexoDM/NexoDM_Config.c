@@ -129,7 +129,7 @@ class NexoDM_Config
         config.MinPlayersToScore = NexoDM_Constants.DEFAULT_MIN_PLAYERS_TO_SCORE;
         config.Knife = NexoDM_Constants.DEFAULT_KNIFE;
         config.KnifeOneHit = true;
-        config.Autostart = false;
+        config.Autostart = true;
         config.AutostartDelaySeconds = NexoDM_Constants.DEFAULT_AUTOSTART_DELAY_VALUE;
         config.ClothingPreset = NexoDM_Constants.DEFAULT_CLOTHING_PRESET;
         config.Loadouts.Insert(NexoDM_Constants.DEFAULT_LOADOUT_1);
