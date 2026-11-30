@@ -1258,6 +1258,25 @@ class NexoDM_RoundManager : Managed
         // PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2411;
         // PlayerBase.GetQuickBarSize() in scripts/4_world/entities/manbase/playerbase.c:2394.
         int weaponSlot = GG_ResolveQuickBarIndex(player, "#weapon", 0);
+        // The weapon is never left without a shortcut: when its saved and default slots are both
+        // unavailable, it takes the lowest slot no saved key claims.
+        if (weaponSlot < 0)
+        {
+            string weaponSteamId = string.Empty;
+            PlayerIdentity weaponIdentity = player.GetIdentity();
+            if (weaponIdentity)
+                weaponSteamId = weaponIdentity.GetPlainId();
+            map<string, int> weaponAssignments = GetQuickBarAssignments(weaponSteamId);
+            int freeSlot = 0;
+            for (freeSlot = 0; freeSlot < player.GetQuickBarSize(); freeSlot = freeSlot + 1)
+            {
+                if (!QuickBarSlotClaimedByOther(weaponAssignments, freeSlot, "#weapon"))
+                {
+                    weaponSlot = freeSlot;
+                    break;
+                }
+            }
+        }
         if (weaponSlot >= 0)
             player.SetQuickBarEntityShortcut(wpn, weaponSlot, true);
 #endif
