@@ -298,7 +298,12 @@ class NexoDM_RoundManager : Managed
             string wipeSteamId = m_PlayerEntries.GetKey(wipeIndex);
             PlayerBase wipePlayer = FindPlayerBySteamId(wipeSteamId);
             if (wipePlayer)
+            {
+                // F9 D10: capture the quickbar while the weapon is still bound; the next EquipPlayer
+                // snapshot no longer sees it after this wipe.
+                SaveQuickBarAssignments(wipePlayer, wipeSteamId);
                 WipeWeaponsOnly(wipePlayer);
+            }
         }
 
         // Drop the synced participant role so the scoreboard gate closes with the round.
@@ -2362,7 +2367,35 @@ class NexoDM_RoundManager : Managed
             return;
 
         EnsureCollections();
-        m_QuickBarAssignments.Set(steamId, assignments);
+        // Merge into the saved layout instead of replacing it. The server quickbar only holds what the
+        // client re-sent after the last restore (restores go server -> client only), and a weapon wipe or
+        // a dropped item hides entries, so a snapshot is partial: keys it sees take their new slot, a
+        // saved key whose slot the snapshot gives to another key is dropped, and the rest are kept.
+        map<string, int> merged = new map<string, int>;
+        if (m_QuickBarAssignments.Contains(steamId))
+        {
+            map<string, int> previous = m_QuickBarAssignments.Get(steamId);
+            if (previous)
+            {
+                int previousIndex = 0;
+                for (previousIndex = 0; previousIndex < previous.Count(); previousIndex = previousIndex + 1)
+                {
+                    string previousKey = previous.GetKey(previousIndex);
+                    int previousSlot = previous.GetElement(previousIndex);
+                    if (assignments.Contains(previousKey))
+                        continue;
+                    if (QuickBarSlotClaimedByOther(assignments, previousSlot, previousKey))
+                        continue;
+                    merged.Set(previousKey, previousSlot);
+                }
+            }
+        }
+
+        int snapshotIndex = 0;
+        for (snapshotIndex = 0; snapshotIndex < assignments.Count(); snapshotIndex = snapshotIndex + 1)
+            merged.Set(assignments.GetKey(snapshotIndex), assignments.GetElement(snapshotIndex));
+
+        m_QuickBarAssignments.Set(steamId, merged);
 #endif
     }
 
