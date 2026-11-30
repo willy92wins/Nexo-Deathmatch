@@ -10,7 +10,7 @@ class NexoDM_MapVote extends UIScriptedMenu
     protected ImageWidget m_BarFill;
     protected float m_BarHeight;
     protected ref array<ButtonWidget> m_RowButtons;
-    protected ref array<ImageWidget> m_RowBgs;
+    protected ref array<Widget> m_RowBgs;
     protected ref array<ImageWidget> m_RowImages;
     protected ref array<TextWidget> m_RowNames;
     protected ref array<TextWidget> m_RowCounts;
@@ -23,7 +23,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         m_BarHeight = 0.005068;
         m_HoverIndex = -1;
         m_RowButtons = new array<ButtonWidget>;
-        m_RowBgs = new array<ImageWidget>;
+        m_RowBgs = new array<Widget>;
         m_RowImages = new array<ImageWidget>;
         m_RowNames = new array<TextWidget>;
         m_RowCounts = new array<TextWidget>;
@@ -34,7 +34,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         for (index = 0; index < MAX_ROWS; index = index + 1)
         {
             m_ImageLoaded.Insert(string.Empty);
-            m_HasImage.Insert(0);
+            m_HasImage.Insert(-1);
         }
     }
 
@@ -84,7 +84,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         string fillName = "MapVoteBarFill";
         m_BarFill = ImageWidget.Cast(layoutRoot.FindAnyWidget(fillName));
         string trackName = "MapVoteBarTrack";
-        ImageWidget barTrack = ImageWidget.Cast(layoutRoot.FindAnyWidget(trackName));
+        Widget barTrack = layoutRoot.FindAnyWidget(trackName);
         if (barTrack)
         {
             float trackWidth = 0;
@@ -99,7 +99,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         {
             string suffix = index.ToString();
             m_RowButtons.Insert(ButtonWidget.Cast(layoutRoot.FindAnyWidget("MapVoteBtn" + suffix)));
-            m_RowBgs.Insert(ImageWidget.Cast(layoutRoot.FindAnyWidget("MapVoteRowBg" + suffix)));
+            m_RowBgs.Insert(layoutRoot.FindAnyWidget("MapVoteRowBg" + suffix));
             m_RowImages.Insert(ImageWidget.Cast(layoutRoot.FindAnyWidget("MapVoteImg" + suffix)));
             m_RowNames.Insert(TextWidget.Cast(layoutRoot.FindAnyWidget("MapVoteName" + suffix)));
             m_RowCounts.Insert(TextWidget.Cast(layoutRoot.FindAnyWidget("MapVoteCount" + suffix)));
@@ -261,7 +261,7 @@ class NexoDM_MapVote extends UIScriptedMenu
             if (!activeRow)
                 continue;
 
-            ImageWidget rowBg = m_RowBgs.Get(index);
+            Widget rowBg = m_RowBgs.Get(index);
             ImageWidget rowImage = m_RowImages.Get(index);
             TextWidget nameText = m_RowNames.Get(index);
             TextWidget countText = m_RowCounts.Get(index);
@@ -304,8 +304,10 @@ class NexoDM_MapVote extends UIScriptedMenu
         }
     }
 
-    // Loads the thumbnail once per option path. Empty/failed image hides the thumbnail and the name
-    // starts at the left margin (layout coordinates below are fractions of the 460x56 row).
+    // Loads the thumbnail once per option path. The thumbnail is shown only after LoadImageFile
+    // succeeds; an empty or unloadable path keeps it hidden and the name starts at the left margin.
+    // With a thumbnail the name follows it. Coordinates are fractions of the 460x44 row:
+    // thumbnail 64x36 at x 16, name at x 94 (16 + 64 + 14) up to the vote count at x 366.
     protected void UpdateRowImage(NexoDM_HudData data, int index, ImageWidget rowImage, TextWidget nameText)
     {
         if (!rowImage || !nameText)
@@ -316,8 +318,12 @@ class NexoDM_MapVote extends UIScriptedMenu
         if (m_ImageLoaded)
             loadedPath = m_ImageLoaded.Get(index);
 
+        bool firstPass = false;
+        if (m_HasImage && m_HasImage.Get(index) < 0)
+            firstPass = true;
+
         int hasImage = 0;
-        if (imagePath != loadedPath)
+        if (firstPass || imagePath != loadedPath)
         {
             if (m_ImageLoaded)
                 m_ImageLoaded.Set(index, imagePath);
@@ -330,17 +336,8 @@ class NexoDM_MapVote extends UIScriptedMenu
                 {
                     // R2: ImageWidget.SetImage(int) in scripts/1_core/proto/enwidgets.c:267.
                     rowImage.SetImage(0);
-                    rowImage.Show(true);
                     hasImage = 1;
                 }
-                else
-                {
-                    rowImage.Show(false);
-                }
-            }
-            else
-            {
-                rowImage.Show(false);
             }
 
             if (m_HasImage)
@@ -352,11 +349,13 @@ class NexoDM_MapVote extends UIScriptedMenu
                 hasImage = m_HasImage.Get(index);
         }
 
+        rowImage.Show(hasImage == 1);
+
         if (hasImage == 1)
         {
             // R2: Widget.SetPos/SetSize in scripts/1_core/proto/enwidgets.c:140/141.
-            nameText.SetPos(0.23913, 0, true);
-            nameText.SetSize(0.556522, 1, true);
+            nameText.SetPos(0.204348, 0, true);
+            nameText.SetSize(0.591304, 1, true);
         }
         else
         {

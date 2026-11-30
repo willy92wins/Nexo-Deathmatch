@@ -57,6 +57,10 @@ class NexoDM_RoundManager : Managed
     // (StartingEquipSetup -> EquipParticipantAtBirth). OnPlayerRespawn consumes this to skip the
     // post-creation teleport+wipe+equip path that desynced the loadout to observers.
     protected ref set<string> m_GG_BirthEquipped;
+    // F10 D11: SteamIDs killed by the round reset in BeginRound. Their next death is consumed by
+    // OnPlayerKilled without scoring (no death, kill, assist, leaderboard, killfeed or killer cam);
+    // the new character arrives through the normal respawn path. Server only.
+    protected ref set<string> m_RoundResetSteamIds;
     protected int m_SpawnRoundRobinIdx;
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
@@ -87,6 +91,7 @@ class NexoDM_RoundManager : Managed
         m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         m_WarnLog = new map<string, int>;
         m_GG_BirthEquipped = new set<string>();
+        m_RoundResetSteamIds = new set<string>();
         m_SpawnRoundRobinIdx = -1;
         m_ActiveMapIndex = 0;
         m_PreviousMapIndex = -1;
@@ -198,6 +203,8 @@ class NexoDM_RoundManager : Managed
         m_Config.LogPlaceholderWarnings();
 
         ResetStats();
+        EnsureCollections();
+        m_RoundResetSteamIds.Clear();
         // No previous spawn point this round. -1 so the first pick is not treated as a repeat of index 0.
         m_SpawnRoundRobinIdx = -1;
         EnrollConnectedParticipants();
@@ -514,12 +521,11 @@ class NexoDM_RoundManager : Managed
                 continue;
             }
 
-            vector spawn = PickRandomSpawn();
-            // R2: Object.SetPosition(vector) in scripts/3_game/entities/object.c:300.
-            player.SetPosition(spawn);
-
-            // F4: wipe lives inside EquipPlayer, after both presets resolve.
-            EquipPlayer(player, entry.role);
+            // F10 D11: a player still alive from the previous round is killed so the new round starts
+            // from a fresh character (full health, new weapon, default 1/2/3 shortcuts) through the
+            // normal respawn path (OnClientNewEvent -> birth at the round spawn -> round equipment).
+            // OnPlayerKilled consumes this death without scoring it.
+            ResetKillForNewRound(player, entry.steamId);
         }
 
         // D1: no initial freeze or countdown; participants spawn free to move and shoot.
@@ -672,6 +678,14 @@ class NexoDM_RoundManager : Managed
         {
             // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
             victimId = victimIdentity.GetPlainId();
+        }
+
+        // F10 D11: a death caused by the round reset is not scored and shows no killfeed or killer
+        // cam; only the corpse anti-loot runs.
+        if (ConsumeRoundResetDeath(victim, victimId))
+        {
+            ScheduleCorpseAntiLoot(victim);
+            return;
         }
 
         bool scoreThisDeath = false;
@@ -1080,6 +1094,15 @@ class NexoDM_RoundManager : Managed
         string steamId = identity.GetPlainId();
         if (steamId == string.Empty)
             return;
+
+        // F10 D11: the new character has arrived; a reset death that never reached OnPlayerKilled must
+        // not swallow a later real death.
+        if (m_RoundResetSteamIds)
+        {
+            int resetIdx = m_RoundResetSteamIds.Find(steamId);
+            if (resetIdx >= 0)
+                m_RoundResetSteamIds.Remove(resetIdx);
+        }
 
         NexoDM_PlayerEntry entry = GetEntry(steamId);
         if (!entry)
@@ -2708,6 +2731,53 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
+    // F10 D11: kills a participant still alive when a new round begins. The SteamID is recorded
+    // first, so OnPlayerKilled skips scoring whether EEKilled runs inside SetHealth or later. The
+    // client gets the respawn RPC with no killer, delay 0 and no camera: it respawns at once.
+    protected void ResetKillForNewRound(PlayerBase player, string steamId)
+    {
+#ifdef SERVER
+        if (!player || steamId == string.Empty)
+            return;
+
+        EnsureCollections();
+        if (m_RoundResetSteamIds.Find(steamId) < 0)
+            m_RoundResetSteamIds.Insert(steamId);
+
+        SendKillerCamPayload(player, 0, 0, 0, 0);
+
+        string resetMessage = "round reset kill ";
+        resetMessage = resetMessage + steamId;
+        LogRound(resetMessage);
+
+        // R2: EntityAI.SetHealth("","",0) in scripts/4_world/entities/explosivesbase/plastic_explosive.c:247.
+        player.SetHealth("", "", 0);
+#endif
+    }
+
+    // F10 D11: true (and forgets the SteamID) when this death is the round-reset kill.
+    protected bool ConsumeRoundResetDeath(PlayerBase victim, string victimId)
+    {
+        if (!m_RoundResetSteamIds || m_RoundResetSteamIds.Count() <= 0)
+            return false;
+
+        string resetId = victimId;
+        if (resetId == string.Empty && victim)
+            resetId = victim.m_GG_SteamId;
+        if (resetId == string.Empty)
+            return false;
+
+        int resetIdx = m_RoundResetSteamIds.Find(resetId);
+        if (resetIdx < 0)
+            return false;
+
+        m_RoundResetSteamIds.Remove(resetIdx);
+        string resetDeathMessage = "round reset death not scored ";
+        resetDeathMessage = resetDeathMessage + resetId;
+        LogRound(resetDeathMessage);
+        return true;
+    }
+
     // F3 p3 (server): send the victim the credited killer's NetworkID + RespawnDelay + EnableDeathcam.
     // No credited killer (or self-kill) goes out as 0,0: the client films its own corpse.
     protected void SendKillerCam(PlayerBase victim, PlayerBase killerPlayer)
@@ -2735,6 +2805,20 @@ class NexoDM_RoundManager : Managed
         int showCamera = 0;
         if (m_Config.IsDeathcamEnabled())
             showCamera = 1;
+        SendKillerCamPayload(victim, lo, hi, respawnDelay, showCamera);
+#endif
+    }
+
+    protected void SendKillerCamPayload(PlayerBase victim, int lo, int hi, int respawnDelay, int showCamera)
+    {
+#ifdef SERVER
+        if (!victim)
+            return;
+
+        PlayerIdentity victimIdentity = victim.GetIdentity();
+        if (!victimIdentity)
+            return;
+
         ScriptRPC rpc = new ScriptRPC();
         Param4<int, int, int, int> payload = new Param4<int, int, int, int>(lo, hi, respawnDelay, showCamera);
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
@@ -3863,6 +3947,8 @@ class NexoDM_RoundManager : Managed
             m_WarnLog = new map<string, int>;
         if (!m_MapVotes)
             m_MapVotes = new map<string, int>;
+        if (!m_RoundResetSteamIds)
+            m_RoundResetSteamIds = new set<string>();
     }
 
     protected void EnsureTimers()

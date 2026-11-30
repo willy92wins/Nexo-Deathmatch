@@ -51,7 +51,7 @@ class NexoDM_HUD : Managed
     protected TextWidget m_RoundTitle;
     protected TextWidget m_RoundSub;
     protected ref array<Widget> m_RoundRows;
-    protected ref array<ImageWidget> m_RoundRowBgs;
+    protected ref array<Widget> m_RoundRowBgs;
     protected ref array<TextWidget> m_RoundRanks;
     protected ref array<TextWidget> m_RoundNames;
     protected ref array<TextWidget> m_RoundKills;
@@ -60,13 +60,14 @@ class NexoDM_HUD : Managed
     protected int m_RoundSerialSeen;
     protected float m_RoundHideAt;
     protected Widget m_GlobalGroup;
+    protected TextWidget m_GlobalEmpty;
     protected Widget m_EndTabs;
-    protected ImageWidget m_EndTabRoundBg;
+    protected Widget m_EndTabRoundBg;
     protected TextWidget m_EndTabRoundText;
-    protected ImageWidget m_EndTabGlobalBg;
+    protected Widget m_EndTabGlobalBg;
     protected TextWidget m_EndTabGlobalText;
     protected ref array<Widget> m_GlobalRows;
-    protected ref array<ImageWidget> m_GlobalRowBgs;
+    protected ref array<Widget> m_GlobalRowBgs;
     protected ref array<TextWidget> m_GlobalRanks;
     protected ref array<TextWidget> m_GlobalNames;
     protected ref array<TextWidget> m_GlobalPoints;
@@ -85,15 +86,18 @@ class NexoDM_HUD : Managed
 
     protected const int KILL_ROWS = 4;
     protected const int TOP_ROWS = 5;
-    protected const int ROUND_ROWS = 26;
+    // F10: the end tables are 472 px tall like the vote list (Neon mock), so they hold 10 rows.
+    protected const int ROUND_ROWS = 10;
     protected const int GLOBAL_ROWS = 10;
     protected const int KILL_ICON_CACHE_MAX = 16;
     protected const float END_PANEL_SECONDS = 10.0;
     protected const float KILL_FEED_SECONDS = 6.0;
-    // F9: 32 px tall end-phase tab strip, expressed as a fraction of the 1080 px screen.
-    protected const float END_TABS_HEIGHT_FRAC = 0.02963;
-    protected const float END_TABS_X_NORMAL = 0.3333;
-    protected const float END_TABS_X_VOTE = 0.19167;
+    // F10: tabs and tables are exact-unit groups centred on screen (halign/valign center_ref), so
+    // x is the offset of the 640 px box from the screen centre: 0 alone, -272 beside the 460 px vote
+    // list (640 + 84 gap + 460 = 1184 px centred on 1920). The tabs are the top 32 px of the 472 px box.
+    protected const float END_TABS_X_NORMAL = 0;
+    protected const float END_TABS_X_VOTE = -272;
+    protected const float END_TABS_Y = -220;
     // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
     protected const float KILL_GAP_PX = 10.0;
     protected const float KILL_ICON_SLOT = 0.10;
@@ -139,14 +143,14 @@ class NexoDM_HUD : Managed
         m_TopDeaths = new array<TextWidget>;
         m_TopAssists = new array<TextWidget>;
         m_RoundRows = new array<Widget>;
-        m_RoundRowBgs = new array<ImageWidget>;
+        m_RoundRowBgs = new array<Widget>;
         m_RoundRanks = new array<TextWidget>;
         m_RoundNames = new array<TextWidget>;
         m_RoundKills = new array<TextWidget>;
         m_RoundDeaths = new array<TextWidget>;
         m_RoundAssists = new array<TextWidget>;
         m_GlobalRows = new array<Widget>;
-        m_GlobalRowBgs = new array<ImageWidget>;
+        m_GlobalRowBgs = new array<Widget>;
         m_GlobalRanks = new array<TextWidget>;
         m_GlobalNames = new array<TextWidget>;
         m_GlobalPoints = new array<TextWidget>;
@@ -213,6 +217,7 @@ class NexoDM_HUD : Managed
         m_RoundTitle = null;
         m_RoundSub = null;
         m_GlobalGroup = null;
+        m_GlobalEmpty = null;
         m_EndTabs = null;
         m_EndTabRoundBg = null;
         m_EndTabRoundText = null;
@@ -498,7 +503,7 @@ class NexoDM_HUD : Managed
         {
             string roundSuffix = roundIndex.ToString();
             m_RoundRows.Insert(m_Root.FindAnyWidget("RoundRow" + roundSuffix));
-            m_RoundRowBgs.Insert(ImageWidget.Cast(m_Root.FindAnyWidget("RoundRowBg" + roundSuffix)));
+            m_RoundRowBgs.Insert(m_Root.FindAnyWidget("RoundRowBg" + roundSuffix));
             m_RoundRanks.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundRank" + roundSuffix)));
             m_RoundNames.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundName" + roundSuffix)));
             m_RoundKills.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundKills" + roundSuffix)));
@@ -508,6 +513,12 @@ class NexoDM_HUD : Managed
         if (m_RoundGroup)
             m_RoundGroup.Show(false);
         m_GlobalGroup = m_Root.FindAnyWidget("GlobalTopGroup");
+        m_GlobalEmpty = TextWidget.Cast(m_Root.FindAnyWidget("GlobalEmpty"));
+        if (m_GlobalEmpty)
+        {
+            m_GlobalEmpty.SetText(Widget.TranslateString("#STR_NEXODM_HUD_GLOBAL_EMPTY"));
+            m_GlobalEmpty.Show(false);
+        }
         TextWidget globalTitle = TextWidget.Cast(m_Root.FindAnyWidget("GlobalTitle"));
         if (globalTitle)
             globalTitle.SetText(Widget.TranslateString("#STR_NEXODM_HUD_GLOBAL_TOP"));
@@ -522,7 +533,7 @@ class NexoDM_HUD : Managed
         {
             string globalSuffix = globalIndex.ToString();
             m_GlobalRows.Insert(m_Root.FindAnyWidget("GlobalRow" + globalSuffix));
-            m_GlobalRowBgs.Insert(ImageWidget.Cast(m_Root.FindAnyWidget("GlobalRowBg" + globalSuffix)));
+            m_GlobalRowBgs.Insert(m_Root.FindAnyWidget("GlobalRowBg" + globalSuffix));
             m_GlobalRanks.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalRank" + globalSuffix)));
             m_GlobalNames.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalName" + globalSuffix)));
             m_GlobalPoints.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalPoints" + globalSuffix)));
@@ -531,9 +542,9 @@ class NexoDM_HUD : Managed
         if (m_GlobalGroup)
             m_GlobalGroup.Show(false);
         m_EndTabs = m_Root.FindAnyWidget("EndTabs");
-        m_EndTabRoundBg = ImageWidget.Cast(m_Root.FindAnyWidget("EndTabRoundBg"));
+        m_EndTabRoundBg = m_Root.FindAnyWidget("EndTabRoundBg");
         m_EndTabRoundText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabRoundText"));
-        m_EndTabGlobalBg = ImageWidget.Cast(m_Root.FindAnyWidget("EndTabGlobalBg"));
+        m_EndTabGlobalBg = m_Root.FindAnyWidget("EndTabGlobalBg");
         m_EndTabGlobalText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabGlobalText"));
         // HUD widgets come from workspace.CreateWidgets, where baked #STR_ keys do not resolve.
         if (m_EndTabRoundText)
@@ -1076,7 +1087,7 @@ class NexoDM_HUD : Managed
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(ARGB(230, 0, 0, 0));
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
@@ -1278,15 +1289,7 @@ class NexoDM_HUD : Managed
         if (!showTabs)
             return;
 
-        Widget basis = m_RoundGroup;
-        if (!showRound)
-            basis = m_GlobalGroup;
-
-        float basisX = 0;
-        float basisY = 0;
-        basis.GetPos(basisX, basisY);
-        float tabsY = basisY - END_TABS_HEIGHT_FRAC;
-        m_EndTabs.SetPos(targetX, tabsY, true);
+        m_EndTabs.SetPos(targetX, END_TABS_Y, true);
 
         ApplyEndTabState(showRound);
     }
@@ -1362,12 +1365,28 @@ class NexoDM_HUD : Managed
                 subText = killsToWin.ToString() + " " + Widget.TranslateString("#STR_NEXODM_HUD_KILLS_LABEL");
             m_RoundSub.SetText(subText);
         }
-        int count = data.GetRoundResultCount();
+        int total = data.GetRoundResultCount();
+        int count = total;
         if (count > ROUND_ROWS)
             count = ROUND_ROWS;
+        // F10: the table shows the top 10. A receiver ranked below that takes the last row with their
+        // real rank, so every player still finds their own line.
+        int receiverIndex = -1;
+        int scanIndex = 0;
+        for (scanIndex = 0; scanIndex < total; scanIndex = scanIndex + 1)
+        {
+            if (data.GetRoundResultIsReceiver(scanIndex) != 0)
+            {
+                receiverIndex = scanIndex;
+                break;
+            }
+        }
         int rowIndex = 0;
         for (rowIndex = 0; rowIndex < ROUND_ROWS; rowIndex = rowIndex + 1)
         {
+            int dataIndex = rowIndex;
+            if (rowIndex == ROUND_ROWS - 1 && receiverIndex >= ROUND_ROWS)
+                dataIndex = receiverIndex;
             Widget row = null;
             if (rowIndex < m_RoundRows.Count())
                 row = m_RoundRows.Get(rowIndex);
@@ -1380,15 +1399,15 @@ class NexoDM_HUD : Managed
             if (row)
                 row.Show(true);
             bool isMe = false;
-            if (data.GetRoundResultIsReceiver(rowIndex) != 0)
+            if (data.GetRoundResultIsReceiver(dataIndex) != 0)
                 isMe = true;
-            ImageWidget bg = null;
+            Widget bg = null;
             if (rowIndex < m_RoundRowBgs.Count())
                 bg = m_RoundRowBgs.Get(rowIndex);
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(ARGB(230, 0, 0, 0));
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
@@ -1404,7 +1423,7 @@ class NexoDM_HUD : Managed
                 rankWidget = m_RoundRanks.Get(rowIndex);
             if (rankWidget)
             {
-                rankWidget.SetText((rowIndex + 1).ToString());
+                rankWidget.SetText((dataIndex + 1).ToString());
                 rankWidget.SetColor(dimColor);
             }
             TextWidget nameWidget = null;
@@ -1412,7 +1431,7 @@ class NexoDM_HUD : Managed
                 nameWidget = m_RoundNames.Get(rowIndex);
             if (nameWidget)
             {
-                nameWidget.SetText(data.GetRoundResultName(rowIndex));
+                nameWidget.SetText(data.GetRoundResultName(dataIndex));
                 nameWidget.SetColor(textColor);
             }
             TextWidget killsWidget = null;
@@ -1420,7 +1439,7 @@ class NexoDM_HUD : Managed
                 killsWidget = m_RoundKills.Get(rowIndex);
             if (killsWidget)
             {
-                killsWidget.SetText(data.GetRoundResultKills(rowIndex).ToString());
+                killsWidget.SetText(data.GetRoundResultKills(dataIndex).ToString());
                 killsWidget.SetColor(textColor);
             }
             TextWidget deathsWidget = null;
@@ -1428,7 +1447,7 @@ class NexoDM_HUD : Managed
                 deathsWidget = m_RoundDeaths.Get(rowIndex);
             if (deathsWidget)
             {
-                deathsWidget.SetText(data.GetRoundResultDeaths(rowIndex).ToString());
+                deathsWidget.SetText(data.GetRoundResultDeaths(dataIndex).ToString());
                 deathsWidget.SetColor(textColor);
             }
             TextWidget assistsWidget = null;
@@ -1436,7 +1455,7 @@ class NexoDM_HUD : Managed
                 assistsWidget = m_RoundAssists.Get(rowIndex);
             if (assistsWidget)
             {
-                assistsWidget.SetText(data.GetRoundResultAssists(rowIndex).ToString());
+                assistsWidget.SetText(data.GetRoundResultAssists(dataIndex).ToString());
                 assistsWidget.SetColor(textColor);
             }
         }
@@ -1444,6 +1463,10 @@ class NexoDM_HUD : Managed
 
     protected void FillGlobalPanel(NexoDM_HudData data)
     {
+        // F10: with no scored rounds yet (MinPlayersToScore) the board has no rows; say so instead
+        // of showing an empty table.
+        if (m_GlobalEmpty)
+            m_GlobalEmpty.Show(data.GetGlobalCount() <= 0);
         int rowIndex = 0;
         for (rowIndex = 0; rowIndex < GLOBAL_ROWS; rowIndex = rowIndex + 1)
         {
@@ -1461,13 +1484,13 @@ class NexoDM_HUD : Managed
             bool isMe = false;
             if (data.GetGlobalIsReceiver(rowIndex) != 0)
                 isMe = true;
-            ImageWidget bg = null;
+            Widget bg = null;
             if (rowIndex < m_GlobalRowBgs.Count())
                 bg = m_GlobalRowBgs.Get(rowIndex);
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(ARGB(230, 0, 0, 0));
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
