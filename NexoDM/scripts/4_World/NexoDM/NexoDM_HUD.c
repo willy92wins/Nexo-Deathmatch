@@ -84,6 +84,10 @@ class NexoDM_HUD : Managed
     protected const int KILL_ICON_CACHE_MAX = 16;
     protected const float END_PANEL_SECONDS = 10.0;
     protected const float KILL_FEED_SECONDS = 6.0;
+    // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
+    protected const float KILL_GAP_PX = 10.0;
+    protected const float KILL_ICON_SLOT = 0.10;
+    protected const float KILL_KILLER_W = 0.38;
 
     void NexoDM_HUD()
     {
@@ -890,6 +894,7 @@ class NexoDM_HUD : Managed
                 victimWidget = m_KillVictims.Get(slot);
             if (victimWidget)
                 victimWidget.SetText(data.GetKillVictim(feedIndex));
+            AlignKillRow(row, killerWidget, victimWidget, preview, fallback, weaponText);
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
@@ -955,6 +960,32 @@ class NexoDM_HUD : Managed
                 }
             }
         }
+    }
+
+    protected void AlignKillRow(Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    {
+        if (!row || !killer || !victim)
+            return;
+        float rowW = 0;
+        float rowH = 0;
+        row.GetScreenSize(rowW, rowH);
+        float victimW = 0;
+        float textH = 0;
+        victim.GetTextSize(victimW, textH);
+        // Sin medidas (primer frame) se queda la colocación del layout.
+        if (rowW <= 0 || victimW <= 0)
+            return;
+        float gap = KILL_GAP_PX / rowW;
+        float victimX = 1 - victimW / rowW;
+        float iconX = victimX - gap - KILL_ICON_SLOT;
+        victim.SetPos(victimX, 0);
+        if (preview)
+            preview.SetPos(iconX, 0.2);
+        if (fallback)
+            fallback.SetPos(iconX, 0.2);
+        if (weaponText)
+            weaponText.SetPos(iconX, 0);
+        killer.SetPos(iconX - gap - KILL_KILLER_W, 0);
     }
 
     protected void UpdateTop5()
