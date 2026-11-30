@@ -3,10 +3,10 @@
     <inputs>
         <actions>
             <!-- Scoreboard del GunGame. Toggle. Configurable en el menú de controles. -->
-            <input name="UANexoDMScoreboard" loc="GunGame Scoreboard"/>
+            <input name="UANexoDMScoreboard" loc="#STR_NEXODM_INPUT_SCOREBOARD"/>
             <!-- Top 5 del HUD. Solo mientras se mantiene pulsada. Configurable en el menú de controles.
                  NOTA: LBmaster Groups usa kT para su ping táctico; posible conflicto conocido, no se cambia aquí. -->
-            <input name="UANexoDMTop5" loc="NexoDM Top 5"/>
+            <input name="UANexoDMTop5" loc="#STR_NEXODM_INPUT_TOP5"/>
         </actions>
     </inputs>
     <preset>
