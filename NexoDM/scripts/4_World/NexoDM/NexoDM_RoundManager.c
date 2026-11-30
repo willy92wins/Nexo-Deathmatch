@@ -669,7 +669,13 @@ class NexoDM_RoundManager : Managed
             }
 
             if (!deadParticipant)
+            {
+                // TestMode=1: an AI survivor/dummy (no identity, never equipped as a participant)
+                // killed by a participant counts as that participant's kill.
+                if (!victimIdentity && victim.m_GG_SteamId == string.Empty && EnsureConfig() && m_Config.IsTestMode())
+                    CreditTestModeKill(victim, killer);
                 return;
+            }
         }
 
         bool roundEndsByKills = false;
@@ -767,6 +773,44 @@ class NexoDM_RoundManager : Managed
         {
             string killsReason = "kills_to_win";
             EndRound(killsReason, winningKillerId);
+        }
+#endif
+    }
+
+    // TestMode only: credit a participant for killing a non-player body. No death, assists,
+    // killer cam or anti-loot for the AI; it does count toward KillsToWin.
+    protected void CreditTestModeKill(PlayerBase victim, Object killer)
+    {
+#ifdef SERVER
+        PlayerBase killerPlayer = ResolveObjectPlayer(killer);
+        if (!killerPlayer || killerPlayer == victim)
+            return;
+
+        PlayerIdentity killerIdentity = killerPlayer.GetIdentity();
+        if (!killerIdentity)
+            return;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string killerId = killerIdentity.GetPlainId();
+        NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
+        if (!killerEntry || killerEntry.role != NexoDM_Role.PARTICIPANT)
+            return;
+
+        killerEntry.kills = killerEntry.kills + 1;
+        AddPoints(killerEntry, NexoDM_Constants.POINTS_PER_KILL);
+        string killDetail = "test mode kill recorded (AI victim)";
+        LogRule(NexoDM_Constants.RULE_KILL_RECORDED, killDetail);
+
+        string victimName = victim.GetDisplayName();
+        string weaponClass = HudWeaponClass(killer, killerPlayer, null);
+        BroadcastHudKill(killerIdentity.GetName(), victimName, weaponClass);
+        BroadcastHudSelf();
+        RequestHudTop5();
+
+        if (EnsureConfig() && killerEntry.kills >= m_Config.GetKillsToWin())
+        {
+            string killsReason = "kills_to_win";
+            EndRound(killsReason, killerId);
         }
 #endif
     }

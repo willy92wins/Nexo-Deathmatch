@@ -63,6 +63,9 @@ class NexoDM_Config
     bool KnifeOneHit;
     bool Autostart;
     int AutostartDelaySeconds;
+    // Testing only. 1 = kills of AI survivors/dummies (no player behind them) count for the participant
+    // who kills them. 0 (default, also when the key is missing) = only participant deaths count.
+    int TestMode;
     string ClothingPreset;
     ref array<string> Loadouts;
     ref array<ref NexoDM_MapConfig> Maps;
@@ -131,6 +134,7 @@ class NexoDM_Config
         config.KnifeOneHit = true;
         config.Autostart = true;
         config.AutostartDelaySeconds = NexoDM_Constants.DEFAULT_AUTOSTART_DELAY_VALUE;
+        config.TestMode = 0;
         config.ClothingPreset = NexoDM_Constants.DEFAULT_CLOTHING_PRESET;
         config.Loadouts.Insert(NexoDM_Constants.DEFAULT_LOADOUT_1);
         config.Loadouts.Insert(NexoDM_Constants.DEFAULT_LOADOUT_2);
@@ -321,6 +325,11 @@ class NexoDM_Config
         if (MinPlayersToScore >= 1)
             return MinPlayersToScore;
         return NexoDM_Constants.DEFAULT_MIN_PLAYERS_TO_SCORE;
+    }
+
+    bool IsTestMode()
+    {
+        return TestMode == 1;
     }
 
     bool GetAutostart()
