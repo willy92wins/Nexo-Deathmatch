@@ -443,7 +443,7 @@ modded class PlayerBase
         if (killerMission && killerMission.IsPlayerRespawning())
             return;
 
-        Param3<int, int, int> payload = new Param3<int, int, int>(0, 0, 0);
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
         // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
         // Fail-closed: an incomplete payload is discarded whole (no camera, no respawn).
         if (!ctx.Read(payload))
@@ -457,7 +457,7 @@ modded class PlayerBase
         if (!cam)
             return;
 
-        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos);
+        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos, payload.param4 == 1);
 #endif
     }
 
