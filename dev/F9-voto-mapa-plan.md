@@ -1,0 +1,51 @@
+# F9 · Sin pantalla de inicio, final de 20 s y votación de mapa
+
+Pedido por Guillermo el 30-nov-2026. Base: rama de integración de PR #13 (`claude/project-thread-fctx00`).
+Rama de trabajo: `claude/project-thread-va4np9`. R25: nada fuera de esta lista. R20: cada línea cambiada traza a un punto de aquí; dead code adyacente al bug-ledger.
+
+## Decisiones (dichas a Guillermo en el hilo)
+
+- D1. Sin cuenta atrás ni congelación al empezar la ronda: el servidor deja de enviar `COUNTDOWN` y de congelar. Se aparece y se juega.
+- D2. Pantalla final = 20 s en total: tabla de la ronda 10 s y top global 10 s (tiempos actuales, no cambian), con la lista de votación visible los 20 s al lado.
+- D3. Votación con ratón: al acabar la ronda se abre un menú con cursor y una fila por mapa válido (nombre + imagen opcional). Clic = voto; se puede cambiar. El jugador lo puede cerrar con Esc.
+- D4. Se pueden votar todos los mapas válidos, también el que acaba de jugarse.
+- D5. Recuento al arrancar la siguiente ronda (autostart o admin): gana el más votado; empate → al azar entre los empatados; sin votos → el mapa que ya eligió la rotación actual (`PickNextMapIndex`).
+- D6. Imagen: clave opcional `"Image"` por mapa en `config.json` (ruta dentro de un PBO cargado por el cliente, p. ej. `NexoDM/gui/maps/nuketown.edds`). Vacía o ausente → la fila sale solo con el nombre. No es regla de validación (no rechaza el config).
+- D7. Máximo 8 filas en la lista; si hay más mapas válidos se muestran los 8 primeros y solo esos se pueden votar (log `W_VOTE_MAPS_TRUNCATED`).
+
+## Cambios
+
+Servidor (`NexoDM_RoundManager.c`):
+1. `BeginRound`: quitar la congelación de participantes (`DisableSimulation(true)`/`SetAllowDamage(false)`), la llamada a `BroadcastCountdown` y el arranque de `m_FreezeTimer`; `m_FreezeActive` queda en false. Lo que queda sin llamador (`BroadcastCountdown`, `EndFreeze`, `ApplyFreezeToPlayer`, `SetFreezeForEntries`, cliente `StartCountdown`) → bug-ledger, no se borra.
+2. `EndRound` (solo si `wasActive`): abrir votación (`m_VoteOpen = true`, vaciar `m_MapVotes`) y enviar a cada jugador conectado el RPC nuevo `MAP_VOTE_OPTIONS` con: serial, nº de opciones, y por opción nombre + imagen.
+3. `OnRPC` servidor: RPC nuevo `MAP_VOTE_CAST` (cliente→servidor, int índice). Se acepta solo si `m_VoteOpen`, el remitente tiene identidad y el índice está en rango; guarda `m_MapVotes[steamId] = índice` (un voto por SteamID, el último gana).
+4. Al arrancar la siguiente ronda (`StartGame`, antes de `BeginRound`): si `m_VoteOpen`, recuento con una función pura `PickVotedMapIndex(array<int> counts, int fallback)` (D5); fija `m_ActiveMapIndex`; cierra la votación y vacía los votos. `m_PreviousMapIndex` no se toca (ya lo fijó `EndRound`).
+
+Config (`NexoDM_Config.c`): campo `string Image` en `NexoDM_MapConfig` y `NexoDM_ParsedMap`, copiado en `ParseMap`. Sin cambio de `version`.
+
+Cliente:
+5. `NexoDM_PlayerBase.OnRPC`: `MAP_VOTE_OPTIONS` → guarda opciones en `NexoDM_HudData` y abre el menú nuevo si el jugador está vivo y no hay otro menú abierto.
+6. Menú nuevo `NexoDM_MapVote` (`UIScriptedMenu`, `UseMouse` true) + `gui/layouts/nexodm_mapvote.layout`, en el lado derecho para no tapar la tabla central. Estilo del HUD (menú de escape vanilla): negro plano 55 %, sin bordes, texto fino; fila elegida resaltada en negro con texto rojo (`COL_DANGER`). Título `#STR_NEXODM_VOTE_TITLE` ("Vota el próximo mapa" / "Vote next map"). Imagen con `ImageWidget.LoadImageFile(0, path)` si no está vacía. Se cierra solo a los 20 s, al llegar `HUD_ROUND` con ronda activa, o con Esc.
+7. `NexoDM_HUD.UpdateEndPanels`: el menú de votación no cuenta como "otro menú" que bloquea las tablas.
+8. `NexoDM_RPC`: `MAP_VOTE_OPTIONS = 74621714`, `MAP_VOTE_CAST = 74621715`. `NexoDM_MenuIDs.MAP_VOTE = 12042`. Stringtable: fila `STR_NEXODM_VOTE_TITLE` (15 columnas, es en la columna española).
+
+## Criterios verificables (R26)
+
+Estáticos (los corre la sesión que implementa, en el PC):
+- V1. `dayz-script-validator` sobre `NexoDM/`: 0 errores y no más de los 17 avisos de base.
+- V2. `python dev/tools/layer_check.py` → exit 0 (el menú y el layout viven en 4_World/5_Mission, nada de 3_Game referencia 4_World).
+- V3. `python dev/tools/build.py` → exit 0 (el layout nuevo entra en el PBO). Firma con `Return0` y `DSCheckSignatures` OK.
+- V4. `grep -n "BroadcastCountdown(\|DisableSimulation(true)" NexoDM/scripts/4_World/NexoDM/NexoDM_RoundManager.c` no tiene ninguna llamada dentro de `BeginRound`.
+- V5. Stringtable: todas las filas con 15 columnas (`python -c` que cuente columnas con `csv`), incluida la nueva.
+- V6. `PickVotedMapIndex` con estas entradas (traza a mano o fixture en `dev/tools/fixtures/vote/`): `[0,0,0], fb=2 → 2`; `[0,3,1], fb=0 → 1`; `[2,0,2], fb=1 → 0 o 2, nunca 1`; `[], fb=0 → 0`.
+- V7. Servidor ignora `MAP_VOTE_CAST` con índice -1, con índice = nº de opciones, y con la votación cerrada (lectura del código: los tres `return` antes de guardar).
+
+In-game (se añaden a `dev/v1-test-plan.md` como §9, para la prueba única):
+- 9.1 Al empezar la ronda no aparece la cuenta atrás y se puede mover y disparar desde el primer segundo; el HUD vanilla se ve.
+- 9.2 Al acabar la ronda: tabla de la ronda 10 s, top global 10 s, y la lista de mapas con cursor a la derecha los 20 s.
+- 9.3 Dos clientes votan mapas distintos y luego el mismo: la siguiente ronda empieza en el votado. Nadie vota: rota como antes.
+- 9.4 Un mapa con `"Image"` muestra su imagen; uno sin ella, solo el nombre.
+
+## Para el config.json de Guillermo
+
+Nada obligatorio. Opcional, en cada mapa: `"Image": "NexoDM/gui/maps/<archivo>.edds"` cuando estén las imágenes dentro del mod.
