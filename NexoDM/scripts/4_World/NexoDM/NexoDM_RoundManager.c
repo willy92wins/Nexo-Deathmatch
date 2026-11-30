@@ -57,10 +57,6 @@ class NexoDM_RoundManager : Managed
     // (StartingEquipSetup -> EquipParticipantAtBirth). OnPlayerRespawn consumes this to skip the
     // post-creation teleport+wipe+equip path that desynced the loadout to observers.
     protected ref set<string> m_GG_BirthEquipped;
-    // F9 D10: per-SteamID quickbar layout preserved across wipes/redeploys. Key is "#weapon" for any
-    // firearm (its class changes each round) or the item's GetType(); value is the quickbar slot index.
-    // First slot wins when the same key repeats. Server only.
-    protected ref map<string, ref map<string, int>> m_QuickBarAssignments;
     protected int m_SpawnRoundRobinIdx;
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
@@ -91,7 +87,6 @@ class NexoDM_RoundManager : Managed
         m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         m_WarnLog = new map<string, int>;
         m_GG_BirthEquipped = new set<string>();
-        m_QuickBarAssignments = new map<string, ref map<string, int>>;
         m_SpawnRoundRobinIdx = -1;
         m_ActiveMapIndex = 0;
         m_PreviousMapIndex = -1;
@@ -298,12 +293,7 @@ class NexoDM_RoundManager : Managed
             string wipeSteamId = m_PlayerEntries.GetKey(wipeIndex);
             PlayerBase wipePlayer = FindPlayerBySteamId(wipeSteamId);
             if (wipePlayer)
-            {
-                // F9 D10: capture the quickbar while the weapon is still bound; the next EquipPlayer
-                // snapshot no longer sees it after this wipe.
-                SaveQuickBarAssignments(wipePlayer, wipeSteamId);
                 WipeWeaponsOnly(wipePlayer);
-            }
         }
 
         // Drop the synced participant role so the scoreboard gate closes with the round.
@@ -724,10 +714,6 @@ class NexoDM_RoundManager : Managed
                 return;
             }
         }
-
-        // F9 D10: capture the layout from the dying body before any corpse anti-loot/cleanup deletes
-        // objects, so a player who dies and respawns on a new character keeps their quickbar arrangement.
-        SaveQuickBarAssignments(victim, victimId);
 
         bool roundEndsByKills = false;
         string winningKillerId = string.Empty;
@@ -1254,31 +1240,7 @@ class NexoDM_RoundManager : Managed
         wpn.Synchronize();
 
         // R2: PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2232.
-        // F9 D10: use the saved "#weapon" slot when there is one, else the default slot 0. R2:
-        // PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2411;
-        // PlayerBase.GetQuickBarSize() in scripts/4_world/entities/manbase/playerbase.c:2394.
-        int weaponSlot = GG_ResolveQuickBarIndex(player, "#weapon", 0);
-        // The weapon is never left without a shortcut: when its saved and default slots are both
-        // unavailable, it takes the lowest slot no saved key claims.
-        if (weaponSlot < 0)
-        {
-            string weaponSteamId = string.Empty;
-            PlayerIdentity weaponIdentity = player.GetIdentity();
-            if (weaponIdentity)
-                weaponSteamId = weaponIdentity.GetPlainId();
-            map<string, int> weaponAssignments = GetQuickBarAssignments(weaponSteamId);
-            int freeSlot = 0;
-            for (freeSlot = 0; freeSlot < player.GetQuickBarSize(); freeSlot = freeSlot + 1)
-            {
-                if (!QuickBarSlotClaimedByOther(weaponAssignments, freeSlot, "#weapon"))
-                {
-                    weaponSlot = freeSlot;
-                    break;
-                }
-            }
-        }
-        if (weaponSlot >= 0)
-            player.SetQuickBarEntityShortcut(wpn, weaponSlot, true);
+        player.SetQuickBarEntityShortcut(wpn, 0, true);
 #endif
     }
 
@@ -2240,14 +2202,6 @@ class NexoDM_RoundManager : Managed
             return false;
         }
 
-        // F9 D10: record this player's current quickbar layout before the wipe deletes the objects.
-        // A freshly born character has an empty quickbar, so an empty layout never overwrites a saved one.
-        string quickBarSteamId = string.Empty;
-        PlayerIdentity quickBarIdentity = player.GetIdentity();
-        if (quickBarIdentity)
-            quickBarSteamId = quickBarIdentity.GetPlainId();
-        SaveQuickBarAssignments(player, quickBarSteamId);
-
         WipeInventory(player);
         // R2: LB_PresetBase.SpawnPreset(PlayerBase,EntityAI) in LBmaster_Core/scripts/4_World/LBmaster_Core/Struct/LB_PresetBase.c:138.
         clothingPreset.SpawnPreset(player, player);
@@ -2262,11 +2216,6 @@ class NexoDM_RoundManager : Managed
         // visible loadout (clothing + weapon-in-hands) stays synchronous for the GG-01v5/v6 appearance.
         // R2: ScriptCallQueue.CallLater(func,int,bool,...) in scripts/2_gamelib/tools.c:61.
         GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(GG_GiveKnifeAndBandage, 0, false, player);
-
-        // F9 D10: restore the remaining saved quickbar slots after the two callbacks above. Same delay
-        // and category; queued last, so it runs last (FIFO per R2 tools.c:46/61) once weapon/knife/bandage
-        // slots are already claimed. Server-only.
-        GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(GG_RestoreQuickBarAssignments, 0, false, player);
 
         PlayerIdentity equippedIdentity = player.GetIdentity();
         if (equippedIdentity)
@@ -2308,15 +2257,8 @@ class NexoDM_RoundManager : Managed
                 knifeItem = inventory.CreateInInventory(knife);
             }
             // R2: PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2232.
-            // F9 D10: use the saved slot for the knife's GetType() when present, else the default slot 1.
-            // R2: PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2411;
-            // PlayerBase.GetQuickBarSize() in scripts/4_world/entities/manbase/playerbase.c:2394.
             if (knifeItem)
-            {
-                int knifeSlot = GG_ResolveQuickBarIndex(player, knifeItem.GetType(), 1);
-                if (knifeSlot >= 0)
-                    player.SetQuickBarEntityShortcut(knifeItem, knifeSlot, true);
-            }
+                player.SetQuickBarEntityShortcut(knifeItem, 1, true);
         }
 
         // Bandage on hotbar slot 3 (index 2). Independent of the Knife config (m1). Scope recorded in
@@ -2329,229 +2271,8 @@ class NexoDM_RoundManager : Managed
             // R2: GameInventory.CreateInInventory(string) in scripts/3_game/systems/inventory/inventory.c:876.
             bandageItem = inventory.CreateInInventory(bandageType);
         }
-        // F9 D10: use the saved slot for the bandage's GetType() when present, else the default slot 2.
-        // R2: PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2411;
-        // PlayerBase.GetQuickBarSize() in scripts/4_world/entities/manbase/playerbase.c:2394.
         if (bandageItem)
-        {
-            int bandageSlot = GG_ResolveQuickBarIndex(player, bandageItem.GetType(), 2);
-            if (bandageSlot >= 0)
-                player.SetQuickBarEntityShortcut(bandageItem, bandageSlot, true);
-        }
-#endif
-    }
-
-    // F9 D10: stores the player's current quickbar layout keyed by SteamID, unless the quickbar is empty
-    // (a freshly born character must not erase a layout saved at the previous death). A firearm is stored
-    // as "#weapon" because its class changes every round; any other item is stored by GetType(). When the
-    // same key repeats, the first slot wins. Server-only.
-    protected void SaveQuickBarAssignments(PlayerBase player, string steamId)
-    {
-#ifdef SERVER
-        if (!player)
-            return;
-
-        if (steamId == string.Empty)
-            return;
-
-        // R2: PlayerBase.GetQuickBarSize() in scripts/4_world/entities/manbase/playerbase.c:2394.
-        int quickBarSize = player.GetQuickBarSize();
-        if (quickBarSize <= 0)
-            return;
-
-        map<string, int> assignments = new map<string, int>;
-        int slotIndex = 0;
-        for (slotIndex = 0; slotIndex < quickBarSize; slotIndex = slotIndex + 1)
-        {
-            // R2: PlayerBase.GetQuickBarEntity(int) in scripts/4_world/entities/manbase/playerbase.c:2399.
-            EntityAI quickBarEntity = player.GetQuickBarEntity(slotIndex);
-            if (!quickBarEntity)
-                continue;
-
-            string quickBarKey = quickBarEntity.GetType();
-            Weapon_Base quickBarWeapon = Weapon_Base.Cast(quickBarEntity);
-            if (quickBarWeapon)
-                quickBarKey = "#weapon";
-
-            if (quickBarKey == string.Empty)
-                continue;
-
-            if (assignments.Contains(quickBarKey))
-                continue;
-
-            assignments.Set(quickBarKey, slotIndex);
-        }
-
-        if (assignments.Count() <= 0)
-            return;
-
-        EnsureCollections();
-        // Merge into the saved layout instead of replacing it. The server quickbar only holds what the
-        // client re-sent after the last restore (restores go server -> client only), and a weapon wipe or
-        // a dropped item hides entries, so a snapshot is partial: keys it sees take their new slot, a
-        // saved key whose slot the snapshot gives to another key is dropped, and the rest are kept.
-        map<string, int> merged = new map<string, int>;
-        if (m_QuickBarAssignments.Contains(steamId))
-        {
-            map<string, int> previous = m_QuickBarAssignments.Get(steamId);
-            if (previous)
-            {
-                int previousIndex = 0;
-                for (previousIndex = 0; previousIndex < previous.Count(); previousIndex = previousIndex + 1)
-                {
-                    string previousKey = previous.GetKey(previousIndex);
-                    int previousSlot = previous.GetElement(previousIndex);
-                    if (assignments.Contains(previousKey))
-                        continue;
-                    if (QuickBarSlotClaimedByOther(assignments, previousSlot, previousKey))
-                        continue;
-                    merged.Set(previousKey, previousSlot);
-                }
-            }
-        }
-
-        int snapshotIndex = 0;
-        for (snapshotIndex = 0; snapshotIndex < assignments.Count(); snapshotIndex = snapshotIndex + 1)
-            merged.Set(assignments.GetKey(snapshotIndex), assignments.GetElement(snapshotIndex));
-
-        m_QuickBarAssignments.Set(steamId, merged);
-#endif
-    }
-
-    protected map<string, int> GetQuickBarAssignments(string steamId)
-    {
-        EnsureCollections();
-        if (steamId == string.Empty)
-            return null;
-
-        if (!m_QuickBarAssignments.Contains(steamId))
-            return null;
-
-        return m_QuickBarAssignments.Get(steamId);
-    }
-
-    protected bool QuickBarSlotClaimedByOther(map<string, int> assignments, int slotIndex, string exceptKey)
-    {
-        if (!assignments)
-            return false;
-
-        int entryIndex = 0;
-        for (entryIndex = 0; entryIndex < assignments.Count(); entryIndex = entryIndex + 1)
-        {
-            string entryKey = assignments.GetKey(entryIndex);
-            if (entryKey == exceptKey)
-                continue;
-
-            int entrySlot = assignments.GetElement(entryIndex);
-            if (entrySlot == slotIndex)
-                return true;
-        }
-
-        return false;
-    }
-
-    // F9 D10: returns the slot index to bind for key: the saved one when valid, otherwise the default
-    // slot unless another saved key already claims it. Returns -1 when the object must stay unbound.
-    // Server-only callers.
-    protected int GG_ResolveQuickBarIndex(PlayerBase player, string key, int fallbackIndex)
-    {
-        if (!player)
-            return fallbackIndex;
-
-        if (key == string.Empty)
-            return fallbackIndex;
-
-        PlayerIdentity identity = player.GetIdentity();
-        if (!identity)
-            return fallbackIndex;
-
-        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
-        string steamId = identity.GetPlainId();
-        if (steamId == string.Empty)
-            return fallbackIndex;
-
-        int quickBarSize = player.GetQuickBarSize();
-        map<string, int> assignments = GetQuickBarAssignments(steamId);
-        if (assignments && assignments.Contains(key))
-        {
-            int savedIndex = assignments.Get(key);
-            if (savedIndex >= 0 && savedIndex < quickBarSize)
-                return savedIndex;
-
-            return -1;
-        }
-
-        if (QuickBarSlotClaimedByOther(assignments, fallbackIndex, key))
-            return -1;
-
-        if (fallbackIndex >= 0 && fallbackIndex < quickBarSize)
-            return fallbackIndex;
-
-        return -1;
-    }
-
-    // F9 D10: deferred (queued after GG_ReadyWeapon and GG_GiveKnifeAndBandage) restore of every OTHER
-    // carried item whose GetType() was saved: one object per key, at its saved slot. Weapon, knife and
-    // bandage are already bound by those two callbacks, so weapons are skipped here. Server-only.
-    void GG_RestoreQuickBarAssignments(PlayerBase player)
-    {
-#ifdef SERVER
-        if (!GG_DeferredEquipStillActive(player))
-            return;
-
-        PlayerIdentity identity = player.GetIdentity();
-        if (!identity)
-            return;
-
-        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
-        string steamId = identity.GetPlainId();
-        if (steamId == string.Empty)
-            return;
-
-        map<string, int> assignments = GetQuickBarAssignments(steamId);
-        if (!assignments || assignments.Count() <= 0)
-            return;
-
-        // R2: EntityAI.GetInventory() in scripts/3_game/entities/entityai.c:1834.
-        GameInventory inventory = player.GetInventory();
-        if (!inventory)
-            return;
-
-        array<EntityAI> items = new array<EntityAI>();
-        // R2: GameInventory.EnumerateInventory(InventoryTraversalType,out array<EntityAI>) in scripts/3_game/systems/inventory/inventory.c:127; InventoryTraversalType.PREORDER in scripts/3_game/gameplay.c:7.
-        inventory.EnumerateInventory(InventoryTraversalType.PREORDER, items);
-
-        int quickBarSize = player.GetQuickBarSize();
-        set<string> assignedKeys = new set<string>();
-        int itemIndex = 0;
-        for (itemIndex = 0; itemIndex < items.Count(); itemIndex = itemIndex + 1)
-        {
-            EntityAI carried = items.Get(itemIndex);
-            if (!carried || carried == player)
-                continue;
-
-            Weapon_Base carriedWeapon = Weapon_Base.Cast(carried);
-            if (carriedWeapon)
-                continue;
-
-            string carriedKey = carried.GetType();
-            if (carriedKey == string.Empty)
-                continue;
-
-            if (!assignments.Contains(carriedKey))
-                continue;
-
-            if (assignedKeys.Find(carriedKey) >= 0)
-                continue;
-
-            int savedIndex = assignments.Get(carriedKey);
-            if (savedIndex < 0 || savedIndex >= quickBarSize)
-                continue;
-
-            // R2: PlayerBase.SetQuickBarEntityShortcut(EntityAI,int,bool) in scripts/4_world/entities/manbase/playerbase.c:2411.
-            player.SetQuickBarEntityShortcut(carried, savedIndex, true);
-            assignedKeys.Insert(carriedKey);
-        }
+            player.SetQuickBarEntityShortcut(bandageItem, 2, true);
 #endif
     }
 
@@ -3135,11 +2856,6 @@ class NexoDM_RoundManager : Managed
     void OnParticipantDisconnected(string steamId)
     {
 #ifdef SERVER
-        // F9 D10: forget this SteamID's saved quickbar layout; it is only needed while the player is in
-        // the match. Runs before the state guards so a disconnect in any state still clears it.
-        if (steamId != string.Empty && m_QuickBarAssignments && m_QuickBarAssignments.Contains(steamId))
-            m_QuickBarAssignments.Remove(steamId);
-
         if (!CanMutateState())
             return;
         if (m_State != NexoDM_State.ACTIVE)
@@ -4147,8 +3863,6 @@ class NexoDM_RoundManager : Managed
             m_WarnLog = new map<string, int>;
         if (!m_MapVotes)
             m_MapVotes = new map<string, int>;
-        if (!m_QuickBarAssignments)
-            m_QuickBarAssignments = new map<string, ref map<string, int>>;
     }
 
     protected void EnsureTimers()
