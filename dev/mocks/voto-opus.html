@@ -1,0 +1,279 @@
+<!doctype html>
+<!--
+NexoDM · pantalla final de ronda (20 s) con votación de mapa · propuesta Opus
+
+(a) Decisiones de diseño
+- La tabla es la RoundGroup del layout tal cual: x640 y54, 640x972 (0.3333/0.05, 0.3333x0.90 de 1920x1080), título 52 px, cabecera 36, 26 filas de 34 px;
+  RoundSub (derecha del título) hace de indicador de fase: «RONDA · 7 S» los 10 primeros segundos y «TOP GLOBAL · 3 S» los 10 siguientes, en el mismo sitio.
+- La votación va a la derecha de la tabla, alineada con su borde superior: x1360 y54, 464 px de ancho (64 px de aire con la tabla, 96 px de margen vanilla a la derecha).
+  Alto = 118 + 64·n filas (6 mapas: 502 px; 8 mapas: 630 px). Cuenta atrás grande arriba a la derecha + barra de 4 px que se vacía.
+- Filas de 64 px: miniatura 96x54 (16:9) + nombre + votos. Sin imagen, el hueco queda vacío y el nombre no se mueve, para que la columna de nombres quede alineada.
+- Rojo de selección rgb(196,84,66) sobre negro opaco, en la fila votada y también en tu fila de la tabla (un solo rojo en toda la pantalla). Hover = negro al 25 % encima del panel.
+- Último clic gana hasta 0 s; a 0 la lista se bloquea y el pie dice el mapa ganador (empate: el primero de la lista). Esc oculta la lista pero el voto se mantiene.
+- Fuente: Segoe UI Light como aproximación a sdf_MetronLight24 (sin fuentes externas). El escalado al tamaño de la ventana es solo del mock (todo dentro se mide en px de 1920x1080).
+
+(b) Widgets DayZ para la lista de votación (posiciones relativas al grupo, px sobre 1920x1080)
+- FrameWidget   VoteGroup          464 x (118 + 64·n)   en 1360,54
+- ImageWidget   VotePanel          464 x (118 + 64·n)   0,0     color 0 0 0 0.549 (como RoundPanel)
+- TextWidget    VoteTitle          320 x 32   16,8      «Vota el próximo mapa», 22, blanco
+- TextWidget    VoteSub            320 x 18   16,40     «Vote next map», 12, 1 1 1 0.55
+- TextWidget    VoteTime           96 x 36    352,6     «20», 34, derecha
+- TextWidget    VoteTimeLbl        96 x 16    352,42    «SEGUNDOS», 12, 1 1 1 0.7843, derecha
+- ImageWidget   VoteTimeTrack      432 x 4    16,66     color 0 0 0 0.5
+- ImageWidget   VoteTimeFill       432 x 4    16,66     blanco 220; ancho = 432·t/20
+- por fila i = 0..7 (y = 78 + 64·i):
+  - ButtonWidget  VoteRow{i}       464 x 64   0,y       recibe clic y hover (sin texto propio, color 0 0 0 0)
+  - ImageWidget   VoteRowBg{i}     464 x 64   0,0       0 0 0 0 / hover 0 0 0 0.25 / votada 0 0 0 1
+  - ImageWidget   VoteThumb{i}     96 x 54    16,5      miniatura .edds; oculto si el mapa no trae imagen
+  - TextWidget    VoteName{i}      240 x 64   128,0     18, blanco; votada 0.7686 0.3294 0.2588 (196,84,66)
+  - TextWidget    VoteCount{i}     64 x 64    384,0     17, 1 1 1 0.7843, derecha; votada mismo rojo
+- TextWidget    VoteFoot           432 x 40   16,78+64·n «ESC CIERRA LA LISTA · TU VOTO SE MANTIENE», 12, 1 1 1 0.7843
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NexoDM votación de mapa</title>
+<style>
+:root {
+  --white: rgb(255 255 255);
+  --dim: rgb(255 255 255 / .7843);
+  --faint: rgb(255 255 255 / .55);
+  --panel: rgb(0 0 0 / .549);
+  --hover: rgb(0 0 0 / .25);
+  --on: rgb(0 0 0);
+  --red: rgb(196 84 66);
+  --scene: #3b423f;
+  --font: "Segoe UI Light", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+html, body { margin: 0; height: 100%; background: #121514; color: #e4e7e5; font-family: var(--font); }
+body { display: flex; flex-direction: column; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 8px 16px; font: 13px "Segoe UI", Arial, sans-serif; color: #959e9a; flex: none; }
+.bar b { color: #e4e7e5; font-weight: 600; }
+.bar button { margin-left: auto; font: 13px "Segoe UI", Arial, sans-serif; color: #e4e7e5; background: #1c201f; border: 1px solid #2d3331; padding: 6px 12px; cursor: pointer; }
+.bar button + button { margin-left: 0; }
+.viewport { flex: 1; position: relative; overflow: hidden; }
+/* Solo el mock: el lienzo 1920x1080 se escala para caber en la ventana. */
+.stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: var(--scene); transform-origin: 0 0; overflow: hidden; }
+
+/* Todo lo de abajo son rectángulos y textos en px de 1920x1080. */
+.abs { position: absolute; }
+.txt { position: absolute; display: flex; align-items: center; white-space: nowrap; overflow: hidden; font-weight: 300; line-height: 1; }
+.txt.r { justify-content: flex-end; }
+.cap { text-transform: uppercase; letter-spacing: .12em; }
+
+/* ---------- RoundGroup ---------- */
+#round { left: 640px; top: 54px; width: 640px; height: 972px; background: var(--panel); }
+#round .row { position: absolute; left: 0; width: 640px; height: 34px; }
+#round .row.me { background: var(--on); }
+#round .row.me .txt { color: var(--red) !important; } /* beats the inline per-widget color */
+
+/* ---------- VoteGroup ---------- */
+#vote { left: 1360px; top: 54px; width: 464px; background: var(--panel); }
+#vote .vrow { position: absolute; left: 0; width: 464px; height: 64px; cursor: pointer; }
+#vote .vrow:hover { background: var(--hover); }
+#vote .vrow.on, #vote .vrow.on:hover { background: var(--on); }
+#vote .vrow.on .txt { color: var(--red) !important; }
+#vote.closed .vrow { cursor: default; }
+#vote.closed .vrow:hover { background: transparent; }
+#vote.closed .vrow.on { background: var(--on); }
+.thumb { position: absolute; left: 16px; top: 5px; width: 96px; height: 54px; background: rgb(38 40 40); color: rgb(255 255 255 / .45);
+  font: 10px/1.25 "Segoe UI", Arial, sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; word-break: break-all; padding: 0 4px; box-sizing: border-box; }
+#vote[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <b>NexoDM · fin de ronda</b><span>Haz clic en un mapa para votar; otro clic cambia el voto. Esc cierra la lista.</span>
+  <button type="button" id="reopen">Reabrir lista</button>
+  <button type="button" id="restart">Reiniciar 20 s</button>
+</div>
+<div class="viewport" id="viewport">
+  <div class="stage" id="stage">
+
+    <!-- RoundGroup: 640x972 en 640,54 -->
+    <section class="abs" id="round" aria-label="Clasificación de la ronda">
+      <div class="txt" id="roundTitle" style="left:14px;top:0;width:384px;height:52px;font-size:22px;color:var(--white)">Fin de ronda · gana Vargash</div>
+      <div class="txt r cap" id="roundSub" style="left:410px;top:0;width:216px;height:52px;font-size:12px;color:var(--dim)">Ronda · 10 s</div>
+      <div class="txt cap" id="roundHead" style="left:14px;top:52px;width:288px;height:36px;font-size:12px;color:var(--dim)">Ronda · Puerto de Cherno</div>
+      <div class="txt r cap" style="left:354px;top:52px;width:78px;height:36px;font-size:12px;color:var(--dim)">Bajas</div>
+      <div class="txt r cap" style="left:440px;top:52px;width:78px;height:36px;font-size:12px;color:var(--dim)">Muertes</div>
+      <div class="txt r cap" style="left:526px;top:52px;width:100px;height:36px;font-size:12px;color:var(--dim)">Asist.</div>
+      <div id="roundRows"></div>
+    </section>
+
+    <!-- VoteGroup: 464 x (118 + 64·n) en 1360,54 -->
+    <section class="abs" id="vote" aria-label="Vota el próximo mapa">
+      <div class="txt" style="left:16px;top:8px;width:320px;height:32px;font-size:22px;color:var(--white)">Vota el próximo mapa</div>
+      <div class="txt" style="left:16px;top:40px;width:320px;height:18px;font-size:12px;color:var(--faint)">Vote next map</div>
+      <div class="txt r" id="voteTime" style="left:352px;top:6px;width:96px;height:36px;font-size:34px;color:var(--white)">20</div>
+      <div class="txt r cap" id="voteTimeLbl" style="left:352px;top:42px;width:96px;height:16px;font-size:12px;color:var(--dim)">segundos</div>
+      <div class="abs" style="left:16px;top:66px;width:432px;height:4px;background:rgb(0 0 0 / .5)"></div>
+      <div class="abs" id="voteFill" style="left:16px;top:66px;width:432px;height:4px;background:rgb(220 220 220)"></div>
+      <div id="voteRows"></div>
+      <div class="txt cap" id="voteFoot" style="left:16px;width:432px;height:40px;font-size:12px;color:var(--dim)">Esc cierra la lista · tu voto se mantiene</div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var ME = "Sokol";
+  var ROUND = [
+    ["Vargash", 30, 9, 8], ["Sokol", 27, 11, 9], ["Kovacs_77", 24, 14, 11], ["LaLoba", 21, 13, 7],
+    ["Mirov", 18, 17, 10], ["Draganov", 16, 15, 6], ["Pecas", 13, 16, 5], ["Zelenka", 11, 19, 8],
+    ["Rubio_ESP", 9, 18, 4], ["NocheCerrada", 6, 21, 3]
+  ];
+  var GLOBAL = [
+    ["Kovacs_77", 212, 140, 77], ["Vargash", 198, 121, 64], ["LaLoba", 176, 150, 81], ["Sokol", 169, 133, 70],
+    ["Mirov", 151, 160, 58], ["Draganov", 140, 149, 49], ["Zelenka", 122, 171, 66], ["Pecas", 117, 158, 40],
+    ["Rubio_ESP", 98, 166, 37], ["NocheCerrada", 71, 190, 29], ["Brezhnev_", 64, 88, 22], ["Tundra", 40, 77, 15]
+  ];
+  var MAPS = [
+    { name: "Puerto de Cherno", img: "nexodm/maps/cherno_port.edds" },
+    { name: "Aeródromo NWAF", img: "nexodm/maps/nwaf.edds" },
+    { name: "Base militar de Tisy", img: "nexodm/maps/tisy.edds" },
+    { name: "Berezino", img: null },
+    { name: "Zelenogorsk", img: "nexodm/maps/zeleno.edds" },
+    { name: "Prisión de Skalisty", img: null }
+  ];
+  // Other players' votes: [second, playerIndex, mapIndex]. A later entry for the same player replaces the earlier one.
+  var BOT_VOTES = [[1.2,0,1],[2.0,1,0],[2.6,2,2],[3.4,3,1],[4.1,4,4],[5.0,5,0],[6.3,6,1],[7.7,2,4],[9.0,7,3],[11.5,8,1],[13.2,5,4],[16.8,3,4],[18.9,0,4]];
+  var TOTAL = 20, HALF = 10, ROW_TOP = 78, ROW_H = 64;
+
+  var stage = document.getElementById("stage");
+  var viewport = document.getElementById("viewport");
+  var vote = document.getElementById("vote");
+  var voteRows = document.getElementById("voteRows");
+  var roundRows = document.getElementById("roundRows");
+  var t0, myVote, botVote, closed, timer, lastPhase;
+
+  function fit() {
+    var s = Math.min(viewport.clientWidth / 1920, viewport.clientHeight / 1080);
+    stage.style.transform = "scale(" + s + ")";
+    stage.style.left = Math.max(0, (viewport.clientWidth - 1920 * s) / 2) + "px";
+  }
+
+  function txt(cls, style, text) {
+    var d = document.createElement("div");
+    d.className = "txt" + (cls ? " " + cls : "");
+    d.setAttribute("style", style);
+    d.textContent = text;
+    return d;
+  }
+
+  function drawTable(data) {
+    roundRows.textContent = "";
+    // 26 RoundRow frames exist in the layout (88 + 26*34 = 972); unused ones stay hidden.
+    data.slice(0, 26).forEach(function (p, i) {
+      var r = document.createElement("div");
+      r.className = "row" + (p[0] === ME ? " me" : "");
+      r.style.top = (88 + i * 34) + "px";
+      r.appendChild(txt("", "left:14px;top:0;width:30px;height:34px;font-size:17px;color:var(--dim)", String(i + 1)));
+      r.appendChild(txt("", "left:52px;top:0;width:294px;height:34px;font-size:17px;color:var(--white)", p[0]));
+      r.appendChild(txt("r", "left:354px;top:0;width:78px;height:34px;font-size:17px;color:var(--white)", String(p[1])));
+      r.appendChild(txt("r", "left:440px;top:0;width:78px;height:34px;font-size:17px;color:var(--white)", String(p[2])));
+      r.appendChild(txt("r", "left:526px;top:0;width:100px;height:34px;font-size:17px;color:var(--white)", String(p[3])));
+      roundRows.appendChild(r);
+    });
+  }
+
+  function buildVote() {
+    voteRows.textContent = "";
+    MAPS.slice(0, 8).forEach(function (m, i) {
+      var b = document.createElement("div");
+      b.className = "vrow";
+      b.setAttribute("role", "button");
+      b.dataset.i = i;
+      b.style.top = (ROW_TOP + i * ROW_H) + "px";
+      if (m.img) {
+        var th = document.createElement("div");
+        th.className = "thumb";
+        th.textContent = m.img.split("/").pop();
+        b.appendChild(th);
+      }
+      b.appendChild(txt("", "left:128px;top:0;width:240px;height:64px;font-size:18px;color:var(--white)", m.name));
+      b.appendChild(txt("r count", "left:384px;top:0;width:64px;height:64px;font-size:17px;color:var(--dim)", "0"));
+      b.addEventListener("click", function () {
+        if (closed) return;
+        myVote = i;
+        render();
+      });
+      voteRows.appendChild(b);
+    });
+    var n = Math.min(MAPS.length, 8);
+    vote.style.height = (118 + ROW_H * n) + "px";
+    document.getElementById("voteFoot").style.top = (ROW_TOP + ROW_H * n) + "px";
+  }
+
+  function counts(elapsed) {
+    var c = MAPS.map(function () { return 0; });
+    botVote = {};
+    BOT_VOTES.forEach(function (v) { if (v[0] <= elapsed) botVote[v[1]] = v[2]; });
+    Object.keys(botVote).forEach(function (k) { c[botVote[k]]++; });
+    if (myVote !== null) c[myVote]++;
+    return c;
+  }
+
+  function render() {
+    var elapsed = Math.min(TOTAL, (performance.now() - t0) / 1000);
+    var left = TOTAL - elapsed;
+    var phase = elapsed < HALF ? "round" : "global";
+
+    if (phase !== lastPhase) {
+      lastPhase = phase;
+      drawTable(phase === "round" ? ROUND : GLOBAL);
+      document.getElementById("roundTitle").textContent = phase === "round" ? "Fin de ronda · gana Vargash" : "Top global de la sesión";
+      document.getElementById("roundHead").textContent = phase === "round" ? "Ronda · Puerto de Cherno" : "Top global";
+    }
+    var phaseLeft = Math.ceil(phase === "round" ? HALF - elapsed : TOTAL - elapsed);
+    document.getElementById("roundSub").textContent = (phase === "round" ? "1/2 · Ronda · " : "2/2 · Top global · ") + phaseLeft + " s";
+
+    document.getElementById("voteTime").textContent = String(Math.ceil(left));
+    document.getElementById("voteFill").style.width = Math.round(432 * left / TOTAL) + "px";
+
+    var c = counts(elapsed);
+    Array.prototype.forEach.call(voteRows.children, function (row, i) {
+      row.classList.toggle("on", myVote === i);
+      row.querySelector(".count").textContent = String(c[i]);
+    });
+
+    if (left <= 0 && !closed) {
+      closed = true;
+      vote.classList.add("closed");
+      var win = 0;
+      c.forEach(function (v, i) { if (v > c[win]) win = i; });
+      document.getElementById("voteTimeLbl").textContent = "cerrada";
+      document.getElementById("voteFoot").textContent = "Siguiente mapa: " + MAPS[win].name;
+      clearInterval(timer);
+    }
+  }
+
+  function start() {
+    t0 = performance.now();
+    myVote = null; closed = false; lastPhase = null;
+    vote.classList.remove("closed");
+    vote.hidden = false;
+    document.getElementById("voteTimeLbl").textContent = "segundos";
+    document.getElementById("voteFoot").textContent = "Esc cierra la lista · tu voto se mantiene";
+    clearInterval(timer);
+    render();
+    timer = setInterval(render, 100);
+  }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") vote.hidden = true;
+  });
+  document.getElementById("reopen").addEventListener("click", function () { vote.hidden = false; });
+  document.getElementById("restart").addEventListener("click", start);
+  window.addEventListener("resize", fit);
+
+  buildVote();
+  fit();
+  start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,398 @@
+<!--
+Decisiones de diseño
+La tabla de diez jugadores ocupa 640 × 428 px en (640, 326), con las columnas de RoundGroup y las filas de 34 px del mock aprobado.
+El mismo panel muestra la ronda durante 10 s y el top global durante otros 10 s. La cabecera de columnas indica la fase y su tiempo.
+La votación empieza en (1344, 326), a 64 px de la tabla. Las cuatro miniaturas llevan el archivo de ejemplo y los seis nombres comparten alineación.
+Sokol empieza con un voto de ejemplo en Balota. Cada clic lo traslada hasta el segundo 20, cuando se conservan la selección y el recuento final.
+Esc recoge la lista. El botón «Mostrar votación» permite volver a verla y el reloj sigue corriendo.
+
+Widgets de votación, medidas en px a 1920 × 1080
+FrameWidget VoteGroup y PanelWidget VotePanel — 480 × 428 con seis mapas, 480 × 528 con ocho.
+FrameWidget VoteHeader — 480 × 64. TextWidget VoteTitle 300 × 28, VoteSubtitle 300 × 18, TimeLabel 140 × 16 y VoteClock 140 × 32.
+FrameWidget VoteColumns — 480 × 24. TextWidget MapHeading 278 × 20 y CountHeading 54 × 20.
+FrameWidget VoteList — 480 × (50 por mapa). Cada ButtonWidget VoteRow mide 480 × 50, hasta ocho filas.
+ImageWidget MapPreview y TextWidget FileName — 96 × 32 solo en mapas con imagen. TextWidget MapName 278 × 22, MyVote 278 × 14 y VoteCount 54 × 24.
+FrameWidget VoteFooter — 480 × 40. ButtonWidget CloseList 136 × 32, PanelWidget KeyCap y TextWidget EscKey 30 × 20, TextWidget CloseLabel 98 × 22 y VoteStatus 278 × 20.
+ButtonWidget ShowVote — 210 × 40 con la lista recogida. TextWidget ShowLabel 122 × 22 y CompactClock 48 × 22.
+
+Referencias locales · refs/nexodm_hud.layout:1199, :1314 y :3916. refs/hud-nexo-mezcla.html:110 y :247.
+-->
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NexoDM · Fin de ronda</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      /* Un píxel del lienzo equivale a un píxel CSS a 1920 × 1080. */
+      --px: min(1px, calc(100vw / 1920), calc(100vh / 1080));
+      --inset: calc(14 * var(--px));
+      --scene: #3b423f;
+      --panel: rgba(0, 0, 0, .55);
+      --hover: rgba(0, 0, 0, .22);
+      --active: rgba(0, 0, 0, .94);
+      --red: rgb(196,84,66);
+      --text: #dcdcdc;
+      --muted: rgba(255, 255, 255, .78);
+      --quiet: #a7aeaa;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--scene);
+      color: var(--text);
+      font: 300 calc(17 * var(--px))/1.2 "Fira Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    h1, h2, p { margin: 0; }
+    h1, h2 {
+      font-size: calc(22 * var(--px));
+      font-weight: 300;
+      color: #f1f1f1;
+    }
+    button {
+      appearance: none;
+      border: 0;
+      outline: 0;
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 1; cursor: default; }
+    .hud {
+      position: relative;
+      width: calc(1920 * var(--px));
+      height: calc(1080 * var(--px));
+    }
+    .panel { background: var(--panel); }
+    .label, th {
+      color: var(--muted);
+      font-size: calc(12 * var(--px));
+      font-weight: 400;
+      letter-spacing: calc(1.3 * var(--px));
+    }
+
+    .board, .vote-slot { position: absolute; top: calc(326 * var(--px)); }
+    .board {
+      left: calc(640 * var(--px));
+      width: calc(640 * var(--px));
+    }
+    .board-title {
+      height: calc(52 * var(--px));
+      padding: 0 var(--inset);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .board-title .label { text-align: right; }
+    table {
+      width: 100%;
+      table-layout: fixed;
+      border-spacing: 0;
+    }
+    .rank-col { width: calc(52 * var(--px)); }
+    .stat-col { width: calc(86 * var(--px)); }
+    .assists-col { width: calc(122 * var(--px)); }
+    .points-col { width: calc(108 * var(--px)); }
+    .global-kills-col { width: calc(100 * var(--px)); }
+    th, td {
+      vertical-align: middle;
+      padding: 0;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    th { height: calc(36 * var(--px)); }
+    td { height: calc(34 * var(--px)); }
+    th:first-child, td:first-child { padding-left: var(--inset); text-align: left; }
+    th:last-child, td:last-child { padding-right: var(--inset); }
+    td:first-child { color: var(--muted); }
+    td:nth-child(2) { text-align: left; }
+    .me, .map-row[aria-pressed="true"] { background: var(--active); color: var(--red); }
+    .me td:first-child { color: inherit; }
+
+    .vote-slot { left: calc(1344 * var(--px)); width: calc(480 * var(--px)); }
+    .vote-header {
+      height: calc(64 * var(--px));
+      padding: 0 var(--inset);
+      display: grid;
+      grid-template-columns: calc(300 * var(--px)) calc(140 * var(--px));
+      gap: calc(12 * var(--px));
+      align-items: center;
+    }
+    .vote-header h2 { line-height: calc(28 * var(--px)); }
+    .subtitle {
+      color: var(--quiet);
+      font-size: calc(13 * var(--px));
+      line-height: calc(18 * var(--px));
+    }
+    .time-box { text-align: right; }
+    .time-box .label {
+      display: block;
+      font-size: calc(10 * var(--px));
+      line-height: calc(16 * var(--px));
+    }
+    .clock {
+      display: block;
+      color: #f1f1f1;
+      font-size: calc(28 * var(--px));
+      line-height: calc(32 * var(--px));
+    }
+    .vote-columns, .map-row {
+      width: 100%;
+      padding: 0 var(--inset);
+      display: grid;
+      grid-template-columns: calc(96 * var(--px)) calc(278 * var(--px)) calc(54 * var(--px));
+      column-gap: calc(12 * var(--px));
+      align-items: center;
+    }
+    .vote-columns { height: calc(24 * var(--px)); line-height: calc(20 * var(--px)); }
+    .map-heading, .map-copy { grid-column: 2; text-align: left; }
+    .count-heading, .votes { grid-column: 3; text-align: right; }
+    .map-row { height: calc(50 * var(--px)); }
+    .map-row:nth-child(n+9) { display: none; }
+    .map-row:not([aria-pressed="true"]):enabled:hover,
+    .close-vote:hover { background: var(--hover); }
+    .map-row:not([aria-pressed="true"]):focus-visible,
+    .close-vote:focus-visible, .show-vote:focus-visible { background: rgba(0, 0, 0, .78); }
+    .map-row[aria-pressed="true"]:focus-visible { background: #000; }
+    .preview {
+      grid-column: 1;
+      background: #303030;
+      color: var(--muted);
+      text-align: center;
+      font-size: calc(12 * var(--px));
+      line-height: calc(32 * var(--px));
+    }
+    .map-row[aria-pressed="true"] .preview { background: #191919; color: inherit; }
+    .map-copy { line-height: calc(22 * var(--px)); }
+    .my-vote {
+      display: none;
+      font-size: calc(12 * var(--px));
+      line-height: calc(14 * var(--px));
+    }
+    .map-row[aria-pressed="true"] .my-vote { display: block; }
+    .votes { line-height: calc(24 * var(--px)); }
+    .vote-footer {
+      height: calc(40 * var(--px));
+      padding: 0 var(--inset);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(13 * var(--px));
+    }
+    .close-vote, .show-vote {
+      display: grid;
+      align-items: center;
+      text-align: left;
+      line-height: calc(22 * var(--px));
+    }
+    .close-vote {
+      width: calc(136 * var(--px));
+      height: calc(32 * var(--px));
+      grid-template-columns: calc(30 * var(--px)) calc(98 * var(--px));
+      gap: calc(8 * var(--px));
+    }
+    kbd {
+      background: rgba(0, 0, 0, .55);
+      text-align: center;
+      font-family: inherit;
+      font-weight: 400;
+      font-size: calc(11 * var(--px));
+      line-height: calc(20 * var(--px));
+    }
+    #vote-status {
+      width: calc(278 * var(--px));
+      color: var(--quiet);
+      text-align: right;
+      line-height: calc(20 * var(--px));
+    }
+    .show-vote {
+      width: calc(210 * var(--px));
+      height: calc(40 * var(--px));
+      padding: 0 var(--inset);
+      grid-template-columns: calc(122 * var(--px)) calc(48 * var(--px));
+      column-gap: calc(12 * var(--px));
+      font-size: calc(15 * var(--px));
+    }
+    .show-vote:hover { background: rgba(0, 0, 0, .65); }
+    #compact-clock { text-align: right; }
+  </style>
+</head>
+<body>
+  <main class="hud" aria-label="NexoDM · Fin de ronda">
+    <section class="board final panel" aria-label="Clasificación final">
+      <header class="board-title">
+        <h1>Fin de partida · gana Vargash</h1>
+        <p class="label">PUERTO DE CHERNO · 30 BAJAS</p>
+      </header>
+      <table id="round-board" aria-label="Clasificación de la ronda">
+        <colgroup><col class="rank-col"><col><col class="stat-col"><col class="stat-col"><col class="assists-col"></colgroup>
+        <thead><tr><th colspan="2">RONDA · <span id="round-time">10 s</span></th><th scope="col">BAJAS</th><th scope="col">MUERTES</th><th scope="col">ASISTENCIAS</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Vargash</td><td>30</td><td>9</td><td>8</td></tr>
+          <tr class="me" aria-current="true"><td>2</td><td aria-label="Sokol, tú">Sokol</td><td>27</td><td>11</td><td>9</td></tr>
+          <tr><td>3</td><td>Kovacs_77</td><td>24</td><td>14</td><td>11</td></tr>
+          <tr><td>4</td><td>LaLoba</td><td>21</td><td>13</td><td>7</td></tr>
+          <tr><td>5</td><td>Mirov</td><td>18</td><td>17</td><td>10</td></tr>
+          <tr><td>6</td><td>Draganov</td><td>16</td><td>15</td><td>6</td></tr>
+          <tr><td>7</td><td>Pecas</td><td>13</td><td>16</td><td>5</td></tr>
+          <tr><td>8</td><td>Zelenka</td><td>11</td><td>19</td><td>8</td></tr>
+          <tr><td>9</td><td>Rubio_ESP</td><td>9</td><td>18</td><td>4</td></tr>
+          <tr><td>10</td><td>NocheCerrada</td><td>6</td><td>21</td><td>3</td></tr>
+        </tbody>
+      </table>
+      <table id="global-board" aria-label="Top global" hidden>
+        <colgroup><col class="rank-col"><col><col class="points-col"><col class="global-kills-col"></colgroup>
+        <thead><tr><th colspan="2">TOP GLOBAL · <span id="global-time">10 s</span></th><th scope="col">PUNTOS</th><th scope="col">BAJAS</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>LaLoba</td><td>2840</td><td>418</td></tr>
+          <tr><td>2</td><td>Vargash</td><td>2715</td><td>402</td></tr>
+          <tr><td>3</td><td>Draganov</td><td>2560</td><td>375</td></tr>
+          <tr class="me" aria-current="true"><td>4</td><td aria-label="Sokol, tú">Sokol</td><td>2410</td><td>361</td></tr>
+          <tr><td>5</td><td>Mirov</td><td>2280</td><td>340</td></tr>
+          <tr><td>6</td><td>Kovacs_77</td><td>2135</td><td>323</td></tr>
+          <tr><td>7</td><td>Zelenka</td><td>1980</td><td>287</td></tr>
+          <tr><td>8</td><td>Pecas</td><td>1845</td><td>261</td></tr>
+          <tr><td>9</td><td>NocheCerrada</td><td>1720</td><td>244</td></tr>
+          <tr><td>10</td><td>Rubio_ESP</td><td>1610</td><td>230</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <aside class="vote-slot" aria-label="Votación de mapas">
+      <section id="vote-panel" class="panel" aria-labelledby="vote-title">
+        <header class="vote-header">
+          <div>
+            <h2 id="vote-title">Vota el próximo mapa</h2>
+            <p class="subtitle" lang="en">Vote next map</p>
+          </div>
+          <div class="time-box">
+            <span class="label" id="clock-label">TIEMPO RESTANTE</span>
+            <span class="clock" id="vote-clock" role="timer" aria-labelledby="clock-label">00:20</span>
+          </div>
+        </header>
+        <div class="vote-columns label" aria-hidden="true">
+          <span class="map-heading">MAPA</span><span class="count-heading">VOTOS</span>
+        </div>
+        <div id="map-list" role="group" aria-labelledby="vote-title">
+          <button type="button" class="map-row" data-others="3" aria-pressed="false">
+            <span class="preview" aria-hidden="true">cherno.paa</span>
+            <span class="map-copy">Puerto de Cherno<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="3 votos">3</span>
+          </button>
+          <button type="button" class="map-row" data-others="2" aria-pressed="true">
+            <span class="preview" aria-hidden="true">balota.paa</span>
+            <span class="map-copy">Aeródromo de Balota<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="3 votos">3</span>
+          </button>
+          <button type="button" class="map-row" data-others="1" aria-pressed="false">
+            <span class="preview" aria-hidden="true">tisy.paa</span>
+            <span class="map-copy">Base militar de Tisy<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="1 voto">1</span>
+          </button>
+          <button type="button" class="map-row" data-others="0" aria-pressed="false">
+            <span class="map-copy">Cantera de Solnichniy<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="0 votos">0</span>
+          </button>
+          <button type="button" class="map-row" data-others="2" aria-pressed="false">
+            <span class="preview" aria-hidden="true">berezino.paa</span>
+            <span class="map-copy">Aserradero de Berezino<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="2 votos">2</span>
+          </button>
+          <button type="button" class="map-row" data-others="1" aria-pressed="false">
+            <span class="map-copy">Isla de la Prisión<span class="my-vote">Tu voto</span></span>
+            <span class="votes" aria-label="1 voto">1</span>
+          </button>
+        </div>
+        <footer class="vote-footer">
+          <button type="button" class="close-vote" id="close-vote"><kbd>Esc</kbd><span>Cerrar lista</span></button>
+          <span id="vote-status" role="status">Puedes cambiar tu voto</span>
+        </footer>
+      </section>
+      <button type="button" class="show-vote panel" id="show-vote" aria-controls="vote-panel" aria-expanded="false" hidden>
+        <span>Mostrar votación</span><span id="compact-clock">00:20</span>
+      </button>
+    </aside>
+  </main>
+  <script>
+    "use strict";
+    const byId = (id) => document.getElementById(id);
+    const rows = Array.from(byId("map-list").children).slice(0, 8);
+    const panel = byId("vote-panel");
+    const showVote = byId("show-vote");
+    const closeVote = byId("close-vote");
+    const deadline = performance.now() + 20000;
+    let displayedSecond = -1;
+
+    function refreshClock() {
+      const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+      if (seconds === displayedSecond) return seconds;
+      displayedSecond = seconds;
+
+      const time = "00:" + String(seconds).padStart(2, "0");
+      byId("vote-clock").textContent = time;
+      byId("compact-clock").textContent = time;
+      const inRound = seconds > 10;
+      byId("round-board").hidden = !inRound;
+      byId("global-board").hidden = inRound;
+      byId(inRound ? "round-time" : "global-time").textContent = (inRound ? seconds - 10 : seconds) + " s";
+
+      if (seconds === 0) {
+        for (const row of rows) row.disabled = true;
+        byId("vote-status").textContent = "Votación cerrada";
+        window.clearInterval(clockId);
+      }
+      return seconds;
+    }
+
+    for (const row of rows) {
+      row.addEventListener("click", () => {
+        if (refreshClock() === 0) return;
+        for (const option of rows) {
+          const selected = option === row;
+          option.setAttribute("aria-pressed", String(selected));
+          const total = Number(option.dataset.others) + Number(selected);
+          const count = option.querySelector(".votes");
+          count.textContent = String(total);
+          count.setAttribute("aria-label", total === 1 ? "1 voto" : total + " votos");
+        }
+      });
+    }
+
+    function setListOpen(open) {
+      refreshClock();
+      panel.hidden = !open;
+      showVote.hidden = open;
+      showVote.setAttribute("aria-expanded", String(open));
+      if (open) {
+        const current = rows.find((row) => row.getAttribute("aria-pressed") === "true");
+        (current && !current.disabled ? current : closeVote).focus();
+      } else {
+        showVote.focus();
+      }
+    }
+    closeVote.addEventListener("click", () => setListOpen(false));
+    showVote.addEventListener("click", () => setListOpen(true));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !panel.hidden) {
+        event.preventDefault();
+        setListOpen(false);
+      }
+    });
+    const clockId = window.setInterval(refreshClock, 100);
+    document.addEventListener("visibilitychange", refreshClock);
+    refreshClock();
+  </script>
+</body>
+</html>
