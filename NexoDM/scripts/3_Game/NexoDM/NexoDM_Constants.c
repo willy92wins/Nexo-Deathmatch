@@ -99,11 +99,11 @@ class NexoDM_Constants
     static const string RULE_RESPAWN_EQUIPPED = "RESPAWN_EQUIPPED";
     static const string RULE_TIMEOUT_RECORDED = "TIMEOUT_RECORDED";
 
-    static const string MSG_WINNER_PREFIX = "Ganador del Juego de Armas: ";
-    static const string MSG_NO_WINNER = "Juego de Armas terminado sin ganador.";
-    static const string MSG_ROUND_STARTED = "Juego de Armas iniciado.";
-    static const string MSG_ROUND_STOPPED = "Juego de Armas detenido.";
-    static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor.";
+    static const string MSG_WINNER_PREFIX = "Ganador del Juego de Armas / Winner: ";
+    static const string MSG_NO_WINNER = "Juego de Armas terminado sin ganador. / Match over, no winner.";
+    static const string MSG_ROUND_STARTED = "Juego de Armas iniciado. / Match started.";
+    static const string MSG_ROUND_STOPPED = "Juego de Armas detenido. / Match stopped.";
+    static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor. / Round not started: invalid config. Check the server log.";
 
     // F3 p1: chat commands (renamed from gungame/gungamestop).
     static const string CHAT_CMD_START = "nexodm";
