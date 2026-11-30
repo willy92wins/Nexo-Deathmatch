@@ -560,9 +560,24 @@ class NexoDM_HUD : Managed
         if (mission && mission.IsPlayerRespawning())
             return false;
         UIManager ui = game.GetUIManager();
-        if (ui && ui.GetMenu())
+        if (IsVisibleMenuOpen(ui))
             return false;
         return true;
+    }
+
+    // LBmaster persistent menus (Groups map, SavePersistentState true) close
+    // with UIManager.HideScriptedMenu (LBmaster_Core LBMenuBase.c CloseMe), so
+    // GetMenu() can still return the hidden menu and our HUD never came back.
+    // R2: UIManager.GetMenu() scripts/3_game/tools/uimanager.c:59;
+    // UIMenuPanel.IsVisible() scripts/3_game/tools/uiscriptedmenu.c:16.
+    protected bool IsVisibleMenuOpen(UIManager ui)
+    {
+        if (!ui)
+            return false;
+        UIScriptedMenu menu = ui.GetMenu();
+        if (!menu)
+            return false;
+        return menu.IsVisible();
     }
 
     protected void UpdateHud(float timeslice)
@@ -1056,7 +1071,7 @@ class NexoDM_HUD : Managed
         if (game)
         {
             UIManager ui = game.GetUIManager();
-            if (ui && ui.GetMenu())
+            if (IsVisibleMenuOpen(ui))
                 blocked = true;
             NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
             if (cam && cam.IsActive())
