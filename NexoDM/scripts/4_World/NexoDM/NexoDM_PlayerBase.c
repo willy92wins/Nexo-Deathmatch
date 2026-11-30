@@ -97,6 +97,12 @@ modded class PlayerBase
             return;
         }
 
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_COUNTS)
+        {
+            NexoDM_HandleMapVoteCountsRPC(ctx);
+            return;
+        }
+
         if (rpc_type == NexoDM_RPC.MAP_VOTE_CAST)
         {
 #ifdef SERVER
@@ -397,6 +403,64 @@ modded class PlayerBase
         if (!data)
             return;
         data.SetMapVoteOptions(serial, names, images);
+
+        // F9: open the vote menu on the local client when no other menu is up. No reopen attempt:
+        // if a menu was already open when the options arrived, the list stays closed.
+        DayZGame menuGame = GetGame();
+        if (!menuGame)
+            return;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase localPlayer = PlayerBase.Cast(menuGame.GetPlayer());
+        if (!localPlayer)
+            return;
+        if (!localPlayer.IsAlive())
+            return;
+        // R2: CGame.GetUIManager() used in NexoDM_HUD.c:187.
+        UIManager menuUi = menuGame.GetUIManager();
+        if (!menuUi)
+            return;
+        // R2: UIManager.GetMenu() in scripts/3_game/tools/uimanager.c:59.
+        if (menuUi.GetMenu())
+            return;
+        // R2: UIManager.EnterScriptedMenu(int,UIMenuPanel) in scripts/3_game/tools/uimanager.c:4.
+        menuUi.EnterScriptedMenu(NexoDM_MenuIDs.MAP_VOTE, null);
+#endif
+    }
+
+    protected void NexoDM_HandleMapVoteCountsRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        int serial;
+        int count;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(count))
+            return;
+        if (count < 0 || count > 8)
+            return;
+
+        array<int> counts = new array<int>();
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            int votes;
+            if (!ctx.Read(votes))
+                return;
+            if (votes < 0)
+                return;
+            counts.Insert(votes);
+        }
+
+        NexoDM_HudData data = NexoDM_HudData.Get();
+        if (!data)
+            return;
+        // Only accept a tally that matches the option list we currently hold.
+        if (serial != data.GetMapVoteSerial())
+            return;
+        if (count != data.GetMapVoteCount())
+            return;
+        data.SetMapVoteCounts(counts);
 #endif
     }
 

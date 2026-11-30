@@ -73,6 +73,7 @@ class NexoDM_HudData
     protected int m_MapVoteSelected;
     protected ref array<string> m_MapVoteNames;
     protected ref array<string> m_MapVoteImages;
+    protected ref array<int> m_MapVoteCounts;
 
     void NexoDM_HudData()
     {
@@ -107,6 +108,7 @@ class NexoDM_HudData
         m_MapVoteSelected = -1;
         m_MapVoteNames = new array<string>;
         m_MapVoteImages = new array<string>;
+        m_MapVoteCounts = new array<int>;
     }
 
     static NexoDM_HudData Get()
@@ -607,8 +609,11 @@ class NexoDM_HudData
             m_MapVoteNames = new array<string>;
         if (!m_MapVoteImages)
             m_MapVoteImages = new array<string>;
+        if (!m_MapVoteCounts)
+            m_MapVoteCounts = new array<int>;
         m_MapVoteNames.Clear();
         m_MapVoteImages.Clear();
+        m_MapVoteCounts.Clear();
         if (names)
         {
             int index = 0;
@@ -621,6 +626,10 @@ class NexoDM_HudData
             for (imageIndex = 0; imageIndex < images.Count(); imageIndex = imageIndex + 1)
                 m_MapVoteImages.Insert(images.Get(imageIndex));
         }
+        // A fresh option list starts with zero votes per option.
+        int countIndex = 0;
+        for (countIndex = 0; countIndex < m_MapVoteNames.Count(); countIndex = countIndex + 1)
+            m_MapVoteCounts.Insert(0);
         m_MapVoteOpenedMs = 0;
         DayZGame game = GetGame();
         if (game)
@@ -639,8 +648,8 @@ class NexoDM_HudData
             return false;
         int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
         if (elapsedMs < 0)
-            return true;
-        return elapsedMs < 20000;
+            return false;
+        return elapsedMs < NexoDM_Constants.MAP_VOTE_WINDOW_MS;
     }
 
     int GetMapVoteCount()
@@ -673,6 +682,34 @@ class NexoDM_HudData
         return m_MapVoteSelected;
     }
 
+    int GetMapVoteSerial()
+    {
+        return m_MapVoteSerial;
+    }
+
+    // D8: live count for display "N votes". Unknown/out-of-range index reads as 0.
+    int GetMapVoteVotes(int index)
+    {
+        if (!m_MapVoteCounts)
+            return 0;
+        if (index < 0 || index >= m_MapVoteCounts.Count())
+            return 0;
+        return m_MapVoteCounts.Get(index);
+    }
+
+    // D8: replace the per-option tally. The RPC handler already checked serial and option count.
+    void SetMapVoteCounts(array<int> counts)
+    {
+        if (!m_MapVoteCounts)
+            m_MapVoteCounts = new array<int>;
+        m_MapVoteCounts.Clear();
+        if (!counts)
+            return;
+        int index = 0;
+        for (index = 0; index < counts.Count(); index = index + 1)
+            m_MapVoteCounts.Insert(counts.Get(index));
+    }
+
     int GetMapVoteSecondsLeft()
     {
         if (!IsMapVoteOpen())
@@ -683,7 +720,7 @@ class NexoDM_HudData
         int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
         if (elapsedMs < 0)
             elapsedMs = 0;
-        int leftMs = 20000 - elapsedMs;
+        int leftMs = NexoDM_Constants.MAP_VOTE_WINDOW_MS - elapsedMs;
         if (leftMs < 0)
             return 0;
         return leftMs / 1000;
@@ -696,7 +733,6 @@ class NexoDM_HudData
             return;
         if (index < 0 || index >= GetMapVoteCount())
             return;
-        m_MapVoteSelected = index;
 
         DayZGame game = GetGame();
         if (!game)
@@ -708,6 +744,9 @@ class NexoDM_HudData
         PlayerBase player = PlayerBase.Cast(game.GetPlayer());
         if (!player)
             return;
+
+        // Only record the local selection once the vote can actually be sent.
+        m_MapVoteSelected = index;
 
         ScriptRPC rpc = new ScriptRPC();
         int serial = m_MapVoteSerial;
@@ -724,6 +763,22 @@ class NexoDM_HudData
     {
         m_MapVoteOpen = false;
         m_MapVoteSelected = -1;
+    }
+
+    // Mission change: drop the whole vote payload. Not called from Reset(), which also runs on
+    // respawn (NexoDM_PlayerBase.c:276) and must not cancel an in-flight vote window.
+    void ClearMapVote()
+    {
+        m_MapVoteOpen = false;
+        m_MapVoteSerial = 0;
+        m_MapVoteOpenedMs = 0;
+        m_MapVoteSelected = -1;
+        if (m_MapVoteNames)
+            m_MapVoteNames.Clear();
+        if (m_MapVoteImages)
+            m_MapVoteImages.Clear();
+        if (m_MapVoteCounts)
+            m_MapVoteCounts.Clear();
     }
 
     protected NexoDM_HudRoundResultRow RoundResultRow(int index)

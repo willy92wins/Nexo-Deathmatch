@@ -43,6 +43,10 @@ class NexoDM_Constants
     // routing only does post-birth stat reset + HUD sync, not teleport/equip. ms.
     static const int FRESH_CHAR_ROUTE_DELAY_MS = 0;
 
+    // F9: a map vote is only accepted for this long after OpenMapVote. The client uses the same
+    // window to close the vote menu. Code-only constant: no config key.
+    static const int MAP_VOTE_WINDOW_MS = 20000;
+
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
     // constant: no config key.
@@ -104,10 +108,12 @@ class NexoDM_Constants
     static const string MSG_ROUND_STARTED = "Juego de Armas iniciado. / Match started.";
     static const string MSG_ROUND_STOPPED = "Juego de Armas detenido. / Match stopped.";
     static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor. / Round not started: invalid config. Check the server log.";
+    static const string MSG_ROUND_NEXT = "Siguiente mapa. / Next map.";
 
     // F3 p1: chat commands (renamed from gungame/gungamestop).
     static const string CHAT_CMD_START = "nexodm";
     static const string CHAT_CMD_STOP = "nexodmstop";
+    static const string CHAT_CMD_NEXT = "nexodmnext";
 
     // F3 p5: scoring.
     static const int POINTS_PER_KILL = 100;

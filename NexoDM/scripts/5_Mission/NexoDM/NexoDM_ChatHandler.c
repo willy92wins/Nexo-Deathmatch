@@ -84,6 +84,39 @@ modded class LBChatHandler
             // F-27: return so a no-op gungamestop doesn't fall through to the block(s) below.
             return;
         }
+
+        if (cmd == NexoDM_Constants.CHAT_CMD_NEXT)
+        {
+            if (state == NexoDM_State.ACTIVE)
+            {
+                string nextReason = "admin_next";
+                string nextWinner = string.Empty;
+                manager.EndRound(nextReason, nextWinner);
+                string nextAck = NexoDM_Constants.MSG_ROUND_NEXT;
+                SendSimpleChatMessage(sender, nextAck, false);
+                return;
+            }
+
+            if (state == NexoDM_State.IDLE)
+            {
+                manager.StartGame();
+                if (manager.GetState() == NexoDM_State.ACTIVE)
+                {
+                    string nextStartedAck = NexoDM_Constants.MSG_ROUND_STARTED;
+                    SendSimpleChatMessage(sender, nextStartedAck, false);
+                }
+                else
+                {
+                    string nextRejectedAck = NexoDM_Constants.MSG_ROUND_START_REJECTED;
+                    SendSimpleChatMessage(sender, nextRejectedAck, false);
+                }
+                return;
+            }
+
+            string nextIgnoredMessage = "next ignored: round ending";
+            NexoDM_LogChat(nextIgnoredMessage);
+            return;
+        }
     }
 
     protected bool NexoDM_IsCommand(string cmd)
@@ -92,6 +125,9 @@ modded class LBChatHandler
             return true;
 
         if (cmd == NexoDM_Constants.CHAT_CMD_STOP)
+            return true;
+
+        if (cmd == NexoDM_Constants.CHAT_CMD_NEXT)
             return true;
 
         return false;

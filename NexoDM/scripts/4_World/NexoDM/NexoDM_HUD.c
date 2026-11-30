@@ -60,6 +60,11 @@ class NexoDM_HUD : Managed
     protected int m_RoundSerialSeen;
     protected float m_RoundHideAt;
     protected Widget m_GlobalGroup;
+    protected Widget m_EndTabs;
+    protected ImageWidget m_EndTabRoundBg;
+    protected TextWidget m_EndTabRoundText;
+    protected ImageWidget m_EndTabGlobalBg;
+    protected TextWidget m_EndTabGlobalText;
     protected ref array<Widget> m_GlobalRows;
     protected ref array<ImageWidget> m_GlobalRowBgs;
     protected ref array<TextWidget> m_GlobalRanks;
@@ -84,6 +89,10 @@ class NexoDM_HUD : Managed
     protected const int KILL_ICON_CACHE_MAX = 16;
     protected const float END_PANEL_SECONDS = 10.0;
     protected const float KILL_FEED_SECONDS = 6.0;
+    // F9: 32 px tall end-phase tab strip, expressed as a fraction of the 1080 px screen.
+    protected const float END_TABS_HEIGHT_FRAC = 0.02963;
+    protected const float END_TABS_X_NORMAL = 0.3333;
+    protected const float END_TABS_X_VOTE = 0.19167;
 
     void NexoDM_HUD()
     {
@@ -199,6 +208,11 @@ class NexoDM_HUD : Managed
         m_RoundTitle = null;
         m_RoundSub = null;
         m_GlobalGroup = null;
+        m_EndTabs = null;
+        m_EndTabRoundBg = null;
+        m_EndTabRoundText = null;
+        m_EndTabGlobalBg = null;
+        m_EndTabGlobalText = null;
         if (m_KillRows)
             m_KillRows.Clear();
         m_KillRows = null;
@@ -511,6 +525,18 @@ class NexoDM_HUD : Managed
         }
         if (m_GlobalGroup)
             m_GlobalGroup.Show(false);
+        m_EndTabs = m_Root.FindAnyWidget("EndTabs");
+        m_EndTabRoundBg = ImageWidget.Cast(m_Root.FindAnyWidget("EndTabRoundBg"));
+        m_EndTabRoundText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabRoundText"));
+        m_EndTabGlobalBg = ImageWidget.Cast(m_Root.FindAnyWidget("EndTabGlobalBg"));
+        m_EndTabGlobalText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabGlobalText"));
+        // HUD widgets come from workspace.CreateWidgets, where baked #STR_ keys do not resolve.
+        if (m_EndTabRoundText)
+            m_EndTabRoundText.SetText(Widget.TranslateString("#STR_NEXODM_END_TAB_ROUND"));
+        if (m_EndTabGlobalText)
+            m_EndTabGlobalText.SetText(Widget.TranslateString("#STR_NEXODM_END_TAB_GLOBAL"));
+        if (m_EndTabs)
+            m_EndTabs.Show(false);
     }
 
     protected void HideHudGroups()
@@ -1144,6 +1170,92 @@ class NexoDM_HUD : Managed
         m_GlobalGroup.Show(showGlobal);
         if (showGlobal && data)
             FillGlobalPanel(data);
+        UpdateEndTabs(showRound, showGlobal, data);
+    }
+
+    // F9: the phase tabs sit directly above the visible end table. While the map vote is open the
+    // round table, the global table and the tabs shift left so table (640) + gap (84) + vote list
+    // (460) are centered on the 1920 px screen; otherwise they return to their usual x.
+    protected void UpdateEndTabs(bool showRound, bool showGlobal, NexoDM_HudData data)
+    {
+        if (!m_EndTabs || !m_RoundGroup || !m_GlobalGroup)
+            return;
+
+        bool voteOpen = false;
+        if (data)
+            voteOpen = data.IsMapVoteOpen();
+
+        float targetX = END_TABS_X_NORMAL;
+        if (voteOpen)
+            targetX = END_TABS_X_VOTE;
+
+        PositionGroupX(m_RoundGroup, targetX);
+        PositionGroupX(m_GlobalGroup, targetX);
+
+        bool showTabs = false;
+        if (showRound || showGlobal)
+            showTabs = true;
+        m_EndTabs.Show(showTabs);
+        if (!showTabs)
+            return;
+
+        Widget basis = m_RoundGroup;
+        if (!showRound)
+            basis = m_GlobalGroup;
+
+        float basisX = 0;
+        float basisY = 0;
+        basis.GetPos(basisX, basisY);
+        float tabsY = basisY - END_TABS_HEIGHT_FRAC;
+        m_EndTabs.SetPos(targetX, tabsY, true);
+
+        ApplyEndTabState(showRound);
+    }
+
+    protected void PositionGroupX(Widget group, float x)
+    {
+        if (!group)
+            return;
+        float posX = 0;
+        float posY = 0;
+        group.GetPos(posX, posY);
+        float diff = posX - x;
+        if (diff > -0.0001 && diff < 0.0001)
+            return;
+        group.SetPos(x, posY, true);
+    }
+
+    protected void ApplyEndTabState(bool roundPhase)
+    {
+        // 0 0 0 0.90 active / 0 0 0 0.32 idle, as in the Neon mock.
+        int activeBg = ARGB(230, 0, 0, 0);
+        int idleBg = ARGB(82, 0, 0, 0);
+        int activeText = NexoDM_UIConst.COL_DANGER;
+        int idleText = NexoDM_UIConst.COL_MUTED;
+
+        if (m_EndTabRoundBg)
+            m_EndTabRoundBg.SetColor(idleBg);
+        if (m_EndTabGlobalBg)
+            m_EndTabGlobalBg.SetColor(idleBg);
+        if (m_EndTabRoundText)
+            m_EndTabRoundText.SetColor(idleText);
+        if (m_EndTabGlobalText)
+            m_EndTabGlobalText.SetColor(idleText);
+
+        if (roundPhase)
+        {
+            if (m_EndTabRoundBg)
+                m_EndTabRoundBg.SetColor(activeBg);
+            if (m_EndTabRoundText)
+                m_EndTabRoundText.SetColor(activeText);
+        }
+        else
+        {
+            if (m_EndTabGlobalBg)
+                m_EndTabGlobalBg.SetColor(activeBg);
+            if (m_EndTabGlobalText)
+                m_EndTabGlobalText.SetColor(activeText);
+        }
     }
 
     protected void FillRoundPanel(NexoDM_HudData data)

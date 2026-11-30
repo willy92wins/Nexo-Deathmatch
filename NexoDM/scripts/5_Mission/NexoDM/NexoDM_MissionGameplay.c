@@ -37,7 +37,12 @@ modded class MissionGameplay
         // (disconnect, return to menu) so a later connection never shows stale round data.
         NexoDM_HudData hudData = NexoDM_HudData.Get();
         if (hudData)
+        {
             hudData.Reset();
+            // F9: also drop the vote payload on a mission change. Reset() alone keeps the vote
+            // (it is also called on respawn in NexoDM_PlayerBase.c:276).
+            hudData.ClearMapVote();
+        }
 
         // F3 p3: never leak the killer camera past the mission.
         NexoDM_KillerCam killerCam = NexoDM_KillerCam.Get();
@@ -215,6 +220,12 @@ modded class MissionGameplay
         if (id == NexoDM_MenuIDs.SCOREBOARD)
         {
             menu = new NexoDM_Scoreboard();
+            return menu;
+        }
+
+        if (id == NexoDM_MenuIDs.MAP_VOTE)
+        {
+            menu = new NexoDM_MapVote();
             return menu;
         }
 

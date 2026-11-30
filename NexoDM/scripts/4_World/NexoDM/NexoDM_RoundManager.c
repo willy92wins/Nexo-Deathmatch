@@ -64,6 +64,7 @@ class NexoDM_RoundManager : Managed
     protected bool m_VoteOpen;
     protected int m_VoteSerial;
     protected int m_VoteOptionCount;
+    protected int m_VoteOpenedMs;
     protected ref map<string, int> m_MapVotes;
     protected int m_RoundEndsAtMs;
     protected int m_HudTop5LastSendMs;
@@ -93,6 +94,7 @@ class NexoDM_RoundManager : Managed
         m_VoteOpen = false;
         m_VoteSerial = 0;
         m_VoteOptionCount = 0;
+        m_VoteOpenedMs = 0;
         m_MapVotes = new map<string, int>;
         m_RoundEndsAtMs = 0;
         m_HudTop5LastSendMs = 0;
@@ -342,9 +344,18 @@ class NexoDM_RoundManager : Managed
         if (index < 0 || index >= m_VoteOptionCount)
             return;
 
+        DayZGame voteGame = GetGame();
+        if (!voteGame)
+            return;
+        // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+        int nowMs = voteGame.GetTime();
+        if (nowMs - m_VoteOpenedMs > NexoDM_Constants.MAP_VOTE_WINDOW_MS)
+            return;
+
         EnsureCollections();
         // R2: map.Set(TKey,TValue) in scripts/1_core/proto/enscript.c:883.
         m_MapVotes.Set(steamId, index);
+        BroadcastMapVoteCounts();
 #endif
     }
 
@@ -1374,7 +1385,8 @@ class NexoDM_RoundManager : Managed
     {
 #ifdef SERVER
         string adminStop = "admin_stop";
-        if (reason == adminStop)
+        string adminNext = "admin_next";
+        if (reason == adminStop || reason == adminNext)
             return;
 
         string winnerName = GetPlayerName(winnerSteamId);
@@ -1563,6 +1575,29 @@ class NexoDM_RoundManager : Managed
         return tied.Get(choice);
     }
 
+    // D5/D8: count the stored votes into one bucket per option. Shared by the result pick
+    // (ApplyMapVoteResult) and the live broadcast (BroadcastMapVoteCounts) so both agree.
+    protected array<int> BuildMapVoteCounts()
+    {
+        array<int> counts = new array<int>();
+#ifdef SERVER
+        int optionIndex = 0;
+        for (optionIndex = 0; optionIndex < m_VoteOptionCount; optionIndex = optionIndex + 1)
+            counts.Insert(0);
+
+        int keyIndex = 0;
+        for (keyIndex = 0; keyIndex < m_MapVotes.Count(); keyIndex = keyIndex + 1)
+        {
+            int votedIndex = m_MapVotes.GetElement(keyIndex);
+            if (votedIndex < 0 || votedIndex >= counts.Count())
+                continue;
+            int current = counts.Get(votedIndex);
+            counts.Set(votedIndex, current + 1);
+        }
+#endif
+        return counts;
+    }
+
     // D5: consume the vote tally right before BeginRound. Runs only on the path that reaches
     // BeginRound (StartGame already rejected every other start). The rotation fallback was set in EndRound.
     protected void ApplyMapVoteResult()
@@ -1573,22 +1608,11 @@ class NexoDM_RoundManager : Managed
 
         EnsureCollections();
 
-        array<int> counts = new array<int>();
-        int optionIndex = 0;
-        for (optionIndex = 0; optionIndex < m_VoteOptionCount; optionIndex = optionIndex + 1)
-            counts.Insert(0);
-
+        array<int> counts = BuildMapVoteCounts();
         int voteCount = 0;
-        int keyIndex = 0;
-        for (keyIndex = 0; keyIndex < m_MapVotes.Count(); keyIndex = keyIndex + 1)
-        {
-            int votedIndex = m_MapVotes.GetElement(keyIndex);
-            if (votedIndex < 0 || votedIndex >= counts.Count())
-                continue;
-            int current = counts.Get(votedIndex);
-            counts.Set(votedIndex, current + 1);
-            voteCount = voteCount + 1;
-        }
+        int countIndex = 0;
+        for (countIndex = 0; countIndex < counts.Count(); countIndex = countIndex + 1)
+            voteCount = voteCount + counts.Get(countIndex);
 
         int validCount = 0;
         if (m_Config)
@@ -3178,6 +3202,8 @@ class NexoDM_RoundManager : Managed
         DayZGame game = GetGame();
         if (!game)
             return;
+        // F9: the vote window is bounded from this instant (server-side deadline in OnMapVoteCast).
+        m_VoteOpenedMs = game.GetTime();
 
         array<Man> players = new array<Man>();
         // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
@@ -3228,12 +3254,62 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
+    // D8: push the live tally to every connected player after an accepted vote, same traversal as
+    // OpenMapVote. Payload: serial, option count, then one vote count per option.
+    protected void BroadcastMapVoteCounts()
+    {
+#ifdef SERVER
+        if (!m_VoteOpen)
+            return;
+
+        EnsureCollections();
+        array<int> counts = BuildMapVoteCounts();
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (!identity)
+                continue;
+
+            ScriptRPC rpc = new ScriptRPC();
+            int serial = m_VoteSerial;
+            int count = m_VoteOptionCount;
+            // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+            rpc.Write(serial);
+            rpc.Write(count);
+            int optionIndex = 0;
+            for (optionIndex = 0; optionIndex < count; optionIndex = optionIndex + 1)
+            {
+                int votes = 0;
+                if (optionIndex < counts.Count())
+                    votes = counts.Get(optionIndex);
+                rpc.Write(votes);
+            }
+            // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+            rpc.Send(player, NexoDM_RPC.MAP_VOTE_COUNTS, true, identity);
+        }
+#endif
+    }
+
     protected void BroadcastRoundResult(string mapName, string winnerSteamId, string reason)
     {
 #ifdef SERVER
         string winnerName = string.Empty;
         string adminStop = "admin_stop";
-        if (reason != adminStop && winnerSteamId != string.Empty)
+        string adminNext = "admin_next";
+        if (reason != adminStop && reason != adminNext && winnerSteamId != string.Empty)
         {
             winnerName = GetPlayerName(winnerSteamId);
             if (winnerName == string.Empty)
