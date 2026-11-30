@@ -67,6 +67,13 @@ class NexoDM_HudData
     protected ref array<ref NexoDM_HudRoundResultRow> m_RoundResult;
     protected int m_RoundResultSerial;
 
+    protected bool m_MapVoteOpen;
+    protected int m_MapVoteSerial;
+    protected int m_MapVoteOpenedMs;
+    protected int m_MapVoteSelected;
+    protected ref array<string> m_MapVoteNames;
+    protected ref array<string> m_MapVoteImages;
+
     void NexoDM_HudData()
     {
         m_HasVitals = false;
@@ -94,6 +101,12 @@ class NexoDM_HudData
         m_RoundResultKillsToWin = 0;
         m_RoundResult = new array<ref NexoDM_HudRoundResultRow>;
         m_RoundResultSerial = 0;
+        m_MapVoteOpen = false;
+        m_MapVoteSerial = 0;
+        m_MapVoteOpenedMs = 0;
+        m_MapVoteSelected = -1;
+        m_MapVoteNames = new array<string>;
+        m_MapVoteImages = new array<string>;
     }
 
     static NexoDM_HudData Get()
@@ -259,6 +272,8 @@ class NexoDM_HudData
         }
         if (!active)
             m_RoundSecondsAtRecv = 0;
+        if (active)
+            CloseMapVote();
     }
 
     bool HasRound()
@@ -580,6 +595,135 @@ class NexoDM_HudData
         if (!line)
             return string.Empty;
         return line.weaponClass;
+    }
+
+    // D2: the vote list lives for 20 s after the server opens it.
+    void SetMapVoteOptions(int serial, array<string> names, array<string> images)
+    {
+        m_MapVoteSerial = serial;
+        m_MapVoteOpen = true;
+        m_MapVoteSelected = -1;
+        if (!m_MapVoteNames)
+            m_MapVoteNames = new array<string>;
+        if (!m_MapVoteImages)
+            m_MapVoteImages = new array<string>;
+        m_MapVoteNames.Clear();
+        m_MapVoteImages.Clear();
+        if (names)
+        {
+            int index = 0;
+            for (index = 0; index < names.Count(); index = index + 1)
+                m_MapVoteNames.Insert(names.Get(index));
+        }
+        if (images)
+        {
+            int imageIndex = 0;
+            for (imageIndex = 0; imageIndex < images.Count(); imageIndex = imageIndex + 1)
+                m_MapVoteImages.Insert(images.Get(imageIndex));
+        }
+        m_MapVoteOpenedMs = 0;
+        DayZGame game = GetGame();
+        if (game)
+        {
+            // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+            m_MapVoteOpenedMs = game.GetTime();
+        }
+    }
+
+    bool IsMapVoteOpen()
+    {
+        if (!m_MapVoteOpen)
+            return false;
+        DayZGame game = GetGame();
+        if (!game)
+            return false;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            return true;
+        return elapsedMs < 20000;
+    }
+
+    int GetMapVoteCount()
+    {
+        if (!m_MapVoteNames)
+            return 0;
+        return m_MapVoteNames.Count();
+    }
+
+    string GetMapVoteName(int index)
+    {
+        if (!m_MapVoteNames)
+            return string.Empty;
+        if (index < 0 || index >= m_MapVoteNames.Count())
+            return string.Empty;
+        return m_MapVoteNames.Get(index);
+    }
+
+    string GetMapVoteImage(int index)
+    {
+        if (!m_MapVoteImages)
+            return string.Empty;
+        if (index < 0 || index >= m_MapVoteImages.Count())
+            return string.Empty;
+        return m_MapVoteImages.Get(index);
+    }
+
+    int GetMapVoteSelected()
+    {
+        return m_MapVoteSelected;
+    }
+
+    int GetMapVoteSecondsLeft()
+    {
+        if (!IsMapVoteOpen())
+            return 0;
+        DayZGame game = GetGame();
+        if (!game)
+            return 0;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            elapsedMs = 0;
+        int leftMs = 20000 - elapsedMs;
+        if (leftMs < 0)
+            return 0;
+        return leftMs / 1000;
+    }
+
+    void CastMapVote(int index)
+    {
+#ifndef SERVER
+        if (!IsMapVoteOpen())
+            return;
+        if (index < 0 || index >= GetMapVoteCount())
+            return;
+        m_MapVoteSelected = index;
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        // R2: DayZGame.IsDedicatedServer() in scripts/3_game/global/game.c:1127.
+        if (game.IsDedicatedServer())
+            return;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase player = PlayerBase.Cast(game.GetPlayer());
+        if (!player)
+            return;
+
+        ScriptRPC rpc = new ScriptRPC();
+        int serial = m_MapVoteSerial;
+        int voteIndex = index;
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        rpc.Write(serial);
+        rpc.Write(voteIndex);
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        rpc.Send(player, NexoDM_RPC.MAP_VOTE_CAST, true, null);
+#endif
+    }
+
+    void CloseMapVote()
+    {
+        m_MapVoteOpen = false;
+        m_MapVoteSelected = -1;
     }
 
     protected NexoDM_HudRoundResultRow RoundResultRow(int index)

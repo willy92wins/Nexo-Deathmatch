@@ -177,3 +177,13 @@ Historia durable de bugs que no deben regresar.
 - Consecuencia: el config por defecto (`MaxPlayers: 15`) no impide rondas de más de 15. Por eso F6 no compara
   `MinPlayersToScore` con `MaxPlayers` (decisión del 25-nov).
 - A decidir: quitar `MaxPlayers` del config o volver a usarlo para limitar la entrada a la ronda.
+
+## NDM-02 · Código de la congelación inicial sin llamador tras F9 (2026-11-30, abierto, no se borra)
+
+- Estado: abierto. Código muerto, apuntado por R20; no se borra en F9.
+- F9 (D1) quita de `BeginRound` la congelación y la cuenta atrás. Quedan sin llamador desde el inicio de ronda:
+  `BroadcastCountdown`, `EndFreeze`, `ApplyFreezeToPlayer` y `SetFreezeForEntries` en
+  `NexoDM/scripts/4_World/NexoDM/NexoDM_RoundManager.c`, `NexoDM_HUD.StartCountdown` en el cliente y el RPC `COUNTDOWN`
+  (`NexoDM_RPC.c`), que el servidor ya no envía. `m_FreezeActive` queda siempre en false, así que
+  `RevertFreezeIfApplied` y el camino de reaparición que mira `m_FreezeActive` ya no congelan a nadie.
+- A decidir: borrarlo en una fase de limpieza o reutilizarlo si vuelve una cuenta atrás.

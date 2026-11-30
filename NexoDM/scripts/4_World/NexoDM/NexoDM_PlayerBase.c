@@ -89,6 +89,21 @@ modded class PlayerBase
             return;
 #endif
         }
+
+        // Server side the handler body is compiled out, so a client-sent payload is dropped.
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_OPTIONS)
+        {
+            NexoDM_HandleMapVoteOptionsRPC(ctx);
+            return;
+        }
+
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_CAST)
+        {
+#ifdef SERVER
+            NexoDM_HandleMapVoteCastRPC(sender, ctx);
+#endif
+            return;
+        }
     }
 
     // R2: PlayerBase.EEDelete(EntityAI) in scripts/4_world/entities/manbase/playerbase.c:1393.
@@ -327,6 +342,61 @@ modded class PlayerBase
         NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
         if (manager)
             manager.OnScoreboardRequest(sender);
+#endif
+    }
+
+    protected void NexoDM_HandleMapVoteCastRPC(PlayerIdentity sender, ParamsReadContext ctx)
+    {
+#ifdef SERVER
+        if (!NexoDM_IsDedicatedServer())
+            return;
+
+        int serial;
+        int index;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(index))
+            return;
+
+        NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+        if (manager)
+            manager.OnMapVoteCast(sender, serial, index);
+#endif
+    }
+
+    protected void NexoDM_HandleMapVoteOptionsRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        int serial;
+        int count;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(count))
+            return;
+        if (count < 0 || count > 8)
+            return;
+
+        array<string> names = new array<string>();
+        array<string> images = new array<string>();
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            string name;
+            string image;
+            if (!ctx.Read(name))
+                return;
+            if (!ctx.Read(image))
+                return;
+            names.Insert(name);
+            images.Insert(image);
+        }
+
+        NexoDM_HudData data = NexoDM_HudData.Get();
+        if (!data)
+            return;
+        data.SetMapVoteOptions(serial, names, images);
 #endif
     }
 

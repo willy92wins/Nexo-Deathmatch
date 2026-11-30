@@ -111,3 +111,14 @@ Referencia: `dev/mocks/hud-nexo-mezcla.html` (v4).
 | 8.7 | Acabar una ronda | 10 s de clasificación de la ronda («Fin de partida · gana X», mapa, objetivo) y después 10 s del top 10 global, con el mismo aspecto | capturas |
 | 8.8 | Ronda con muchos jugadores | Comprobar cuántas filas caben a 1080p (ver `dev/F8B-REPORT.md`) | captura |
 | 8.9 | Salir al menú y volver a entrar | Sin restos del HUD ni de los iconos del killfeed; sin errores | log del cliente |
+
+## F9 · Sin cuenta atrás, final de 20 s y votación de mapa
+
+Plan: `dev/F9-voto-mapa-plan.md`. La lógica de servidor y RPC está hecha; el menú de votación (cambio 6) queda pendiente de que Guillermo elija mock (`dev/mocks/voto-*.html`). Las filas 9.2 y 9.4 solo se pueden probar con el menú.
+
+| # | Paso | Resultado esperado | Qué recoger |
+|---|---|---|---|
+| 9.1 | Empezar una ronda | No aparece la cuenta atrás y se puede mover y disparar desde el primer segundo; el HUD vanilla se ve | vídeo o capturas con hora |
+| 9.2 | Acabar una ronda | Tabla de la ronda 10 s, top global 10 s, y la lista de mapas con cursor a la derecha los 20 s (requiere el menú) | capturas |
+| 9.3 | Dos clientes votan mapas distintos y luego el mismo; en otra ronda, nadie vota | La siguiente ronda empieza en el votado (log `VOTE_RESULT` con el índice y los votos); sin votos rota como antes | log del servidor |
+| 9.4 | Un mapa con `"Image"` en `config.json` y otro sin ella | El primero muestra su imagen; el segundo, solo el nombre (requiere el menú) | captura |

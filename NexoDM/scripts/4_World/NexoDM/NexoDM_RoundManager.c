@@ -61,6 +61,10 @@ class NexoDM_RoundManager : Managed
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
     protected bool m_FreezeActive;
+    protected bool m_VoteOpen;
+    protected int m_VoteSerial;
+    protected int m_VoteOptionCount;
+    protected ref map<string, int> m_MapVotes;
     protected int m_RoundEndsAtMs;
     protected int m_HudTop5LastSendMs;
     protected int m_HudTop5Count;
@@ -86,6 +90,10 @@ class NexoDM_RoundManager : Managed
         m_ActiveMapIndex = 0;
         m_PreviousMapIndex = -1;
         m_FreezeActive = false;
+        m_VoteOpen = false;
+        m_VoteSerial = 0;
+        m_VoteOptionCount = 0;
+        m_MapVotes = new map<string, int>;
         m_RoundEndsAtMs = 0;
         m_HudTop5LastSendMs = 0;
         m_HudTop5Count = -1;
@@ -192,6 +200,7 @@ class NexoDM_RoundManager : Managed
         m_SpawnRoundRobinIdx = -1;
         EnrollConnectedParticipants();
         m_State = NexoDM_State.ACTIVE;
+        ApplyMapVoteResult();
         BeginRound();
         string startedMessage = "round entered active";
         LogRound(startedMessage);
@@ -267,6 +276,7 @@ class NexoDM_RoundManager : Managed
             ApplyRoundToLeaderboard();
             BroadcastRoundResult(finishedMapName, winnerSteamId, reason);
             BroadcastGlobalTop10();
+            OpenMapVote();
         }
 
         // #6: strip weapons/mags/ammo from every connected participant now, so
@@ -305,6 +315,36 @@ class NexoDM_RoundManager : Managed
         message = message + safeReason;
         LogRound(message);
         ScheduleIdleReset();
+#endif
+    }
+
+    // Vote intake from a client MAP_VOTE_CAST. Every guard returns before storing anything.
+    void OnMapVoteCast(PlayerIdentity sender, int serial, int index)
+    {
+#ifdef SERVER
+        if (!CanMutateState())
+            return;
+
+        if (!m_VoteOpen)
+            return;
+
+        if (!sender)
+            return;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string steamId = sender.GetPlainId();
+        if (steamId == string.Empty)
+            return;
+
+        if (serial != m_VoteSerial)
+            return;
+
+        if (index < 0 || index >= m_VoteOptionCount)
+            return;
+
+        EnsureCollections();
+        // R2: map.Set(TKey,TValue) in scripts/1_core/proto/enscript.c:883.
+        m_MapVotes.Set(steamId, index);
 #endif
     }
 
@@ -465,28 +505,10 @@ class NexoDM_RoundManager : Managed
 
             // F4: wipe lives inside EquipPlayer, after both presets resolve.
             EquipPlayer(player, entry.role);
-
-            if (entry.role == NexoDM_Role.PARTICIPANT)
-            {
-                // R2: Entity.DisableSimulation(bool) in scripts/3_game/entities/entity.c:3.
-                player.DisableSimulation(true);
-                // R2: Object.SetAllowDamage(bool) in scripts/3_game/entities/object.c:1192.
-                player.SetAllowDamage(false);
-            }
-
-            if (entry.role == NexoDM_Role.PARTICIPANT)
-            {
-                PlayerIdentity identity = player.GetIdentity();
-                if (identity)
-                    BroadcastCountdown(identity, 10);
-            }
         }
 
-        m_FreezeActive = true;
-        float freezeSeconds = 10.0;
-        string callbackName = "EndFreeze";
-        // R2: Timer.Run(float,Managed,string,Param,bool) in scripts/3_game/tools/tools.c:595.
-        m_FreezeTimer.Run(freezeSeconds, this, callbackName, NULL, false);
+        // D1: no initial freeze or countdown; participants spawn free to move and shoot.
+        m_FreezeActive = false;
 
         // I2: start the round-duration countdown; OnRoundTimeout ends the round by tiebreak.
         int roundDuration = m_Config.GetRoundDuration();
@@ -1502,6 +1524,103 @@ class NexoDM_RoundManager : Managed
                 return fallback;
         }
         return picked;
+    }
+
+    // D5: pure vote tally. Unknown/empty input falls back to the rotation pick. Ties are broken
+    // randomly among the tied indices; no votes also falls back.
+    int PickVotedMapIndex(array<int> counts, int fallback)
+    {
+        if (!counts || counts.Count() == 0)
+            return fallback;
+
+        int maxVotes = 0;
+        int index = 0;
+        for (index = 0; index < counts.Count(); index = index + 1)
+        {
+            int value = counts.Get(index);
+            if (value > maxVotes)
+                maxVotes = value;
+        }
+
+        if (maxVotes <= 0)
+            return fallback;
+
+        array<int> tied = new array<int>();
+        for (index = 0; index < counts.Count(); index = index + 1)
+        {
+            if (counts.Get(index) == maxVotes)
+                tied.Insert(index);
+        }
+
+        if (tied.Count() == 0)
+            return fallback;
+
+        if (tied.Count() == 1)
+            return tied.Get(0);
+
+        // R2: Math.RandomInt(int,int) max-exclusive in scripts/1_core/proto/enmath.c:38.
+        int choice = Math.RandomInt(0, tied.Count());
+        return tied.Get(choice);
+    }
+
+    // D5: consume the vote tally right before BeginRound. Runs only on the path that reaches
+    // BeginRound (StartGame already rejected every other start). The rotation fallback was set in EndRound.
+    protected void ApplyMapVoteResult()
+    {
+#ifdef SERVER
+        if (!m_VoteOpen)
+            return;
+
+        EnsureCollections();
+
+        array<int> counts = new array<int>();
+        int optionIndex = 0;
+        for (optionIndex = 0; optionIndex < m_VoteOptionCount; optionIndex = optionIndex + 1)
+            counts.Insert(0);
+
+        int voteCount = 0;
+        int keyIndex = 0;
+        for (keyIndex = 0; keyIndex < m_MapVotes.Count(); keyIndex = keyIndex + 1)
+        {
+            int votedIndex = m_MapVotes.GetElement(keyIndex);
+            if (votedIndex < 0 || votedIndex >= counts.Count())
+                continue;
+            int current = counts.Get(votedIndex);
+            counts.Set(votedIndex, current + 1);
+            voteCount = voteCount + 1;
+        }
+
+        int validCount = 0;
+        if (m_Config)
+        {
+            // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+            array<ref NexoDM_ParsedMap> validMaps = m_Config.GetValidMaps();
+            if (validMaps)
+                validCount = validMaps.Count();
+        }
+
+        if (m_VoteOptionCount > validCount)
+        {
+            string staleMessage = "vote ignored: config map count is now ";
+            staleMessage = staleMessage + validCount.ToString();
+            LogRule("W_VOTE_STALE", staleMessage);
+        }
+        else
+        {
+            int fallback = m_ActiveMapIndex;
+            int picked = PickVotedMapIndex(counts, fallback);
+            m_ActiveMapIndex = picked;
+            string resultMessage = "index ";
+            resultMessage = resultMessage + picked.ToString();
+            resultMessage = resultMessage + " votes ";
+            resultMessage = resultMessage + voteCount.ToString();
+            LogRule("VOTE_RESULT", resultMessage);
+        }
+
+        m_VoteOpen = false;
+        m_MapVotes.Clear();
+        m_VoteOptionCount = 0;
+#endif
     }
 
     protected NexoDM_ParsedMap GetActiveMap()
@@ -3018,6 +3137,97 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
+    // D7: open the vote for the next map. Options are the first up-to-8 valid maps; every
+    // connected player (not only participants) receives the option list.
+    protected void OpenMapVote()
+    {
+#ifdef SERVER
+        if (!m_Config)
+            return;
+
+        // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+        array<ref NexoDM_ParsedMap> validMaps = m_Config.GetValidMaps();
+        if (!validMaps || validMaps.Count() == 0)
+        {
+            m_VoteOpen = false;
+            return;
+        }
+
+        int availableCount = validMaps.Count();
+        int optionCount = availableCount;
+        if (optionCount > 8)
+        {
+            optionCount = 8;
+            string truncatedMessage = "valid maps exceed vote slots: ";
+            truncatedMessage = truncatedMessage + availableCount.ToString();
+            LogRule("W_VOTE_MAPS_TRUNCATED", truncatedMessage);
+        }
+
+        if (optionCount <= 0)
+        {
+            m_VoteOpen = false;
+            return;
+        }
+
+        EnsureCollections();
+        m_VoteOpen = true;
+        m_VoteSerial = m_VoteSerial + 1;
+        m_MapVotes.Clear();
+        m_VoteOptionCount = optionCount;
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (!identity)
+                continue;
+            SendMapVoteOptionsTo(player, identity, validMaps, optionCount);
+        }
+#endif
+    }
+
+    protected void SendMapVoteOptionsTo(PlayerBase player, PlayerIdentity identity, array<ref NexoDM_ParsedMap> maps, int optionCount)
+    {
+#ifdef SERVER
+        if (!player || !identity || !maps)
+            return;
+
+        ScriptRPC rpc = new ScriptRPC();
+        int serial = m_VoteSerial;
+        int count = optionCount;
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        rpc.Write(serial);
+        rpc.Write(count);
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            NexoDM_ParsedMap optionMap = maps.Get(index);
+            string optionName = string.Empty;
+            string optionImage = string.Empty;
+            if (optionMap)
+            {
+                optionName = optionMap.Name;
+                optionImage = optionMap.Image;
+            }
+            rpc.Write(optionName);
+            rpc.Write(optionImage);
+        }
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        rpc.Send(player, NexoDM_RPC.MAP_VOTE_OPTIONS, true, identity);
+#endif
+    }
+
     protected void BroadcastRoundResult(string mapName, string winnerSteamId, string reason)
     {
 #ifdef SERVER
@@ -3503,6 +3713,8 @@ class NexoDM_RoundManager : Managed
             m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         if (!m_WarnLog)
             m_WarnLog = new map<string, int>;
+        if (!m_MapVotes)
+            m_MapVotes = new map<string, int>;
     }
 
     protected void EnsureTimers()

@@ -1056,7 +1056,7 @@ class NexoDM_HUD : Managed
         if (game)
         {
             UIManager ui = game.GetUIManager();
-            if (ui && ui.GetMenu())
+            if (ui && ui.GetMenu() && ui.GetMenu().GetID() != NexoDM_MenuIDs.MAP_VOTE)
                 blocked = true;
             NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
             if (cam && cam.IsActive())

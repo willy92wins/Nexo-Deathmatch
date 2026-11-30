@@ -15,6 +15,7 @@ class NexoDM_MapConfig
 {
     string Name;
     string WorldName;
+    string Image;
     float SpawnRadius;
     ref array<ref NexoDM_SpawnGroupConfig> SpawnGroups;
 
@@ -41,6 +42,7 @@ class NexoDM_ParsedMap
 {
     string Name;
     string WorldName;
+    string Image;
     float SpawnRadius;
     ref array<ref NexoDM_ParsedSpawnGroup> SpawnGroups;
 
@@ -516,6 +518,7 @@ class NexoDM_Config
         NexoDM_ParsedMap parsed = new NexoDM_ParsedMap();
         parsed.Name = mapCfg.Name;
         parsed.WorldName = mapCfg.WorldName;
+        parsed.Image = mapCfg.Image;
         parsed.SpawnRadius = mapCfg.SpawnRadius;
 
         bool pointsOk = true;
