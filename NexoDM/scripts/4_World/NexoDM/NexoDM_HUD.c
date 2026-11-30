@@ -1016,14 +1016,16 @@ class NexoDM_HUD : Managed
         float rowW = 0;
         float rowH = 0;
         row.GetScreenSize(rowW, rowH);
-        float victimW = 0;
-        float textH = 0;
+        int victimW = 0;
+        int textH = 0;
         victim.GetTextSize(victimW, textH);
         // Sin medidas (primer frame) se queda la colocación del layout.
         if (rowW <= 0 || victimW <= 0)
             return;
         float gap = KILL_GAP_PX / rowW;
-        float victimX = 1 - victimW / rowW;
+        // GetTextSize da int; en Enforce el tipo lo marca el operando izquierdo, así que se pasa a float antes de dividir.
+        float victimWf = victimW;
+        float victimX = 1 - victimWf / rowW;
         float iconX = victimX - gap - KILL_ICON_SLOT;
         victim.SetPos(victimX, 0);
         if (preview)
