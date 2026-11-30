@@ -2064,9 +2064,9 @@ class NexoDM_RoundManager : Managed
 
         // Bandage on hotbar slot 3 (index 2). Independent of the Knife config (m1). Scope recorded in
         // product-spec Changelog 2026-06-14 (C3/F2 amended). F4: a BandageDressing already spawned by
-        // the preset is bound instead of creating another.
+        // the preset is bound instead of creating another; the preset's extra bandages are kept.
         string bandageType = "BandageDressing";
-        EntityAI bandageItem = GG_TakeSingleOfType(player, bandageType);
+        EntityAI bandageItem = GG_TakeSingleOfType(player, bandageType, false);
         if (!bandageItem)
         {
             // R2: GameInventory.CreateInInventory(string) in scripts/3_game/systems/inventory/inventory.c:876.
@@ -2078,8 +2078,8 @@ class NexoDM_RoundManager : Managed
     }
 
     // F4: first carried item of typeName stays; any further match is deleted so the hotbar slot
-    // binds a single object. Returns null when the player has none. Server-only.
-    protected EntityAI GG_TakeSingleOfType(PlayerBase player, string typeName)
+    // binds a single object (deleteExtras false: the extras stay). Returns null when the player has none. Server-only.
+    protected EntityAI GG_TakeSingleOfType(PlayerBase player, string typeName, bool deleteExtras = true)
     {
 #ifdef SERVER
         if (!player)
@@ -2111,6 +2111,9 @@ class NexoDM_RoundManager : Managed
             return null;
 
         EntityAI kept = matches.Get(0);
+        if (!deleteExtras)
+            return kept;
+
         DayZGame game = GetGame();
         int extraIndex = 1;
         for (extraIndex = 1; extraIndex < matches.Count(); extraIndex = extraIndex + 1)

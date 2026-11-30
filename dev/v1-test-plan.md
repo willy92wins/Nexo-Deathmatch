@@ -50,7 +50,7 @@ Hacen falta 2 clientes (A y B). La config tiene `RespawnDelay: 5`, `KillsToWin: 
 | # | Paso | Resultado esperado | Qué recoger |
 |---|---|---|---|
 | 4.1 | 20 respawns de B con 2 loadouts de 3 armas cada uno | Las 20 veces aparece con la ropa del preset y un arma en manos con bala en recámara; salen al menos 2 armas distintas | captura de 3 respawns, log `RESPAWN_EQUIPPED` |
-| 4.2 | Un loadout que trae su propia venda y su propio cuchillo | Hotbar 1 arma, 2 cuchillo, 3 venda, sin repetidos en el inventario | captura del inventario |
+| 4.2 | Un loadout que trae 2 vendas y su propio cuchillo | Hotbar 1 arma, 2 cuchillo, 3 venda; las 2 vendas del preset siguen en el inventario y el cuchillo no se repite | captura del inventario |
 | 4.3 | Matar a B y acercarse al cadáver a los 2 s | Ni armas, ni cargadores, ni munición, ni cajas de munición recogibles | captura |
 | 4.4 | Esperar junto al cadáver | Se borra a los max(10, RespawnDelay + 5) s, nunca antes de que acabe la cámara de B | log con hora de muerte y de borrado |
 | 4.5 | Escopeta (MP-133 o BK-43) en un loadout | La bala en recámara es letal, no `RubberSlug` | captura del arma |
