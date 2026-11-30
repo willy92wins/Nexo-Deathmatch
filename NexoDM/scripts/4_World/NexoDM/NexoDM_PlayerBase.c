@@ -118,7 +118,7 @@ modded class PlayerBase
         super.EEDelete(parent);
     }
 
-    // F7 short KO (server only, round or not): 1 s after unconsciousness starts, raise shock to
+    // F7 short KO (server only, round or not): 5 s after unconsciousness starts, raise shock to
     // max, then re-raise every 500 ms while still unconscious (a later hit can drop shock again
     // before vanilla wakes the player), capped at 10 s from the start; vanilla then wakes the
     // player under its own rules (incl. its ~2 s minimum).

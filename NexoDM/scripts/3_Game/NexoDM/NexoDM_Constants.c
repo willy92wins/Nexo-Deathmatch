@@ -46,7 +46,8 @@ class NexoDM_Constants
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
     // constant: no config key.
-    static const int KO_WAKE_DELAY_MS = 1000;
+    // 30-nov: 5 s (was 1 s) - players were getting up too fast.
+    static const int KO_WAKE_DELAY_MS = 5000;
     // F7 correction 1: while still unconscious, re-raise shock to max this often after the first
     // raise (a later hit can drop shock again before vanilla wakes the player), but never past
     // KO_WAKE_MAX_MS from the unconsciousness start, so the loop always terminates. Code-only.
