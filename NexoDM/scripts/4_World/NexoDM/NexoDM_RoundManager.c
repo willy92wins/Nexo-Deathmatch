@@ -625,9 +625,10 @@ class NexoDM_RoundManager : Managed
         if (!victim)
             return;
 
-        // Points and killer cam need a live identity. Anti-loot does not: a logout death
-        // can arrive with GetIdentity() == null. The steam id cached at equip still identifies
-        // the participant.
+        // A logout death can arrive with GetIdentity() == null (killed during the logout timer, or
+        // vanilla killing an unconscious player who disconnects). The steam id cached at equip still
+        // identifies the participant, so the death is scored and the killer credited as usual.
+        // Only the killer cam needs the live identity (SendKillerCam skips it).
         PlayerIdentity victimIdentity = victim.GetIdentity();
         string victimId = string.Empty;
         if (victimIdentity)
@@ -655,11 +656,16 @@ class NexoDM_RoundManager : Managed
             if (victim.m_GG_Role == NexoDM_Role.PARTICIPANT)
                 deadParticipant = true;
 
-            if (!deadParticipant && victim.m_GG_SteamId != string.Empty)
+            if (victim.m_GG_SteamId != string.Empty)
             {
                 NexoDM_PlayerEntry cachedEntry = GetEntry(victim.m_GG_SteamId);
                 if (cachedEntry && cachedEntry.role == NexoDM_Role.PARTICIPANT)
+                {
                     deadParticipant = true;
+                    victimId = victim.m_GG_SteamId;
+                    victimEntry = cachedEntry;
+                    scoreThisDeath = true;
+                }
             }
 
             if (!deadParticipant)
@@ -707,8 +713,10 @@ class NexoDM_RoundManager : Managed
             }
         }
 
+        // The killer may already be offline (left while the victim bled out or lay KO): the kill
+        // still counts on their entry; only the killer cam needs the live body (creditedKiller).
         PlayerBase creditedKiller = null;
-        if (killerPlayer && killerId != string.Empty && killerId != victimId)
+        if (killerId != string.Empty && killerId != victimId)
         {
             NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
             if (killerEntry && killerEntry.role == NexoDM_Role.PARTICIPANT)
@@ -732,7 +740,7 @@ class NexoDM_RoundManager : Managed
         if (!roundEndsByKills)
             SendKillerCam(victim, creditedKiller);
 
-        PublishKillHud(victim, victimEntry, creditedKiller, killerId, killer);
+        PublishKillHud(victim, victimEntry, creditedKiller, winningKillerId, killer);
 
         // S5.5 KB1-A: consume-once - evita un credito stale entre kill y respawn (P2-2).
         victimEntry.lastDamageWasKnife = false;
@@ -2714,6 +2722,15 @@ class NexoDM_RoundManager : Managed
                 killerName = killerIdentity.GetName();
         }
 
+        // killerId is the credited killer's steam id (empty if nobody was credited). An offline
+        // killer has no body to read the name from: use the name stored on their entry.
+        if (killerName == string.Empty && killerId != string.Empty)
+        {
+            NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
+            if (killerEntry)
+                killerName = killerEntry.playerName;
+        }
+
         string victimName = string.Empty;
         if (victim)
         {
@@ -2721,6 +2738,10 @@ class NexoDM_RoundManager : Managed
             if (victimIdentity)
                 victimName = victimIdentity.GetName();
         }
+
+        // Logout death: no identity left, use the name stored on the entry.
+        if (victimName == string.Empty)
+            victimName = victimEntry.playerName;
 
         string weaponClass = HudWeaponClass(killerObject, creditedKiller, victimEntry);
         BroadcastHudKill(killerName, victimName, weaponClass);
