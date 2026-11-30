@@ -76,11 +76,11 @@ FrameWidgetClass HudRoot {
   }
   FrameWidgetClass KdaGroup {
    position 0.05 0.05
-   size 0.20 0.06
+   size 252 52
    hexactpos 0
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     ImageWidgetClass KdaPanel {
@@ -95,7 +95,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaKillsLabel {
      position 0.05 0.10
-     size 0.26 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -104,6 +104,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 10
      "text halign" left
      "text valign" center
     }
@@ -118,6 +120,8 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 21
      "text halign" left
      "text valign" center
     }
@@ -133,7 +137,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaDeathsLabel {
      position 0.37 0.10
-     size 0.26 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -142,6 +146,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 10
      "text halign" left
      "text valign" center
     }
@@ -156,6 +162,8 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 21
      "text halign" left
      "text valign" center
     }
@@ -171,7 +179,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaAssistsLabel {
      position 0.70 0.10
-     size 0.28 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -180,6 +188,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 10
      "text halign" left
      "text valign" center
     }
@@ -194,6 +204,8 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 21
      "text halign" left
      "text valign" center
     }
