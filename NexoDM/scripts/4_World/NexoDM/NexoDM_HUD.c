@@ -81,6 +81,7 @@ class NexoDM_HUD : Managed
     protected int m_KillSeenCount;
     protected ref array<float> m_KillTimes;
     protected bool m_HudVisible;
+    protected string m_LastHiddenReason;
 
     protected const int KILL_ROWS = 4;
     protected const int TOP_ROWS = 5;
@@ -93,6 +94,10 @@ class NexoDM_HUD : Managed
     protected const float END_TABS_HEIGHT_FRAC = 0.02963;
     protected const float END_TABS_X_NORMAL = 0.3333;
     protected const float END_TABS_X_VOTE = 0.19167;
+    // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
+    protected const float KILL_GAP_PX = 10.0;
+    protected const float KILL_ICON_SLOT = 0.10;
+    protected const float KILL_KILLER_W = 0.38;
 
     void NexoDM_HUD()
     {
@@ -556,45 +561,73 @@ class NexoDM_HUD : Managed
 
     protected bool CanShowHud()
     {
+        return HiddenReason() == "";
+    }
+
+    // "" = our HUD may show; otherwise why it is hidden (logged on change
+    // so an in-game test shows which rule hides it).
+    protected string HiddenReason()
+    {
         DayZGame game = GetGame();
         if (!game)
-            return false;
+            return "!game";
         if (game.IsDedicatedServer())
-            return false;
+            return "game.IsDedicatedServer()";
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
-            return false;
+            return "!data";
         if (!data.IsRoundActive())
-            return false;
+            return "!data.IsRoundActive()";
         if (m_CountdownActive)
-            return false;
+            return "m_CountdownActive";
         PlayerBase player = PlayerBase.Cast(game.GetPlayer());
         if (!player)
-            return false;
+            return "!player";
         if (player.m_GG_Role != NexoDM_Role.PARTICIPANT)
-            return false;
+            return "player.m_GG_Role != NexoDM_Role.PARTICIPANT";
         if (!player.IsAlive())
-            return false;
+            return "!player.IsAlive()";
         if (player.IsUnconscious())
-            return false;
+            return "player.IsUnconscious()";
         NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
         if (cam && cam.IsActive())
-            return false;
+            return "cam && cam.IsActive()";
         if (cam && cam.IsSuppressingDeathScreen())
-            return false;
+            return "cam && cam.IsSuppressingDeathScreen()";
         Mission mission = game.GetMission();
         if (mission && mission.IsPlayerRespawning())
-            return false;
+            return "mission && mission.IsPlayerRespawning()";
         UIManager ui = game.GetUIManager();
-        if (ui && ui.GetMenu())
+        if (IsVisibleMenuOpen(ui))
+            return "menu " + ui.GetMenu().ClassName();
+        return "";
+    }
+
+    // LBmaster persistent menus (Groups map, SavePersistentState true) close
+    // with UIManager.HideScriptedMenu (LBmaster_Core LBMenuBase.c CloseMe), so
+    // GetMenu() can still return the hidden menu and our HUD never came back.
+    // R2: UIManager.GetMenu() scripts/3_game/tools/uimanager.c:59;
+    // UIMenuPanel.IsVisible() scripts/3_game/tools/uiscriptedmenu.c:16.
+    protected bool IsVisibleMenuOpen(UIManager ui)
+    {
+        if (!ui)
             return false;
-        return true;
+        UIScriptedMenu menu = ui.GetMenu();
+        if (!menu)
+            return false;
+        return menu.IsVisible();
     }
 
     protected void UpdateHud(float timeslice)
     {
         m_HudTime = m_HudTime + timeslice;
-        if (!CanShowHud())
+        string hiddenReason = HiddenReason();
+        if (hiddenReason != m_LastHiddenReason)
+        {
+            NexoDM_Debug.Log("HUD hidden reason: '" + m_LastHiddenReason + "' -> '" + hiddenReason + "'");
+            m_LastHiddenReason = hiddenReason;
+        }
+        if (hiddenReason != "")
         {
             if (m_HudVisible)
                 HideHudGroups();
@@ -605,6 +638,13 @@ class NexoDM_HUD : Managed
             return;
         m_RefreshAcc = 0;
         m_HudVisible = true;
+        // Self-heal: if anything outside this class hid our root (only
+        // MissionGameplay.OnInit shows it), bring it back.
+        if (m_Root && !m_Root.IsVisible())
+        {
+            NexoDM_Debug.Log("HUD root was hidden externally; showing it again");
+            m_Root.Show(true);
+        }
         if (m_KdaGroup)
             m_KdaGroup.Show(true);
         if (m_ClockGroup)
@@ -901,6 +941,7 @@ class NexoDM_HUD : Managed
                 victimWidget = m_KillVictims.Get(slot);
             if (victimWidget)
                 victimWidget.SetText(data.GetKillVictim(feedIndex));
+            AlignKillRow(row, killerWidget, victimWidget, preview, fallback, weaponText);
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
@@ -966,6 +1007,32 @@ class NexoDM_HUD : Managed
                 }
             }
         }
+    }
+
+    protected void AlignKillRow(Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    {
+        if (!row || !killer || !victim)
+            return;
+        float rowW = 0;
+        float rowH = 0;
+        row.GetScreenSize(rowW, rowH);
+        float victimW = 0;
+        float textH = 0;
+        victim.GetTextSize(victimW, textH);
+        // Sin medidas (primer frame) se queda la colocación del layout.
+        if (rowW <= 0 || victimW <= 0)
+            return;
+        float gap = KILL_GAP_PX / rowW;
+        float victimX = 1 - victimW / rowW;
+        float iconX = victimX - gap - KILL_ICON_SLOT;
+        victim.SetPos(victimX, 0);
+        if (preview)
+            preview.SetPos(iconX, 0.2);
+        if (fallback)
+            fallback.SetPos(iconX, 0.2);
+        if (weaponText)
+            weaponText.SetPos(iconX, 0);
+        killer.SetPos(iconX - gap - KILL_KILLER_W, 0);
     }
 
     protected void UpdateTop5()
@@ -1082,7 +1149,7 @@ class NexoDM_HUD : Managed
         if (game)
         {
             UIManager ui = game.GetUIManager();
-            if (ui && ui.GetMenu() && ui.GetMenu().GetID() != NexoDM_MenuIDs.MAP_VOTE)
+            if (IsVisibleMenuOpen(ui) && ui.GetMenu().GetID() != NexoDM_MenuIDs.MAP_VOTE)
                 blocked = true;
             NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
             if (cam && cam.IsActive())

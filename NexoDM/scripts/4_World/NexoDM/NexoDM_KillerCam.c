@@ -289,11 +289,24 @@ class NexoDM_KillerCam : Managed
             float cx = feetPos[0] - (dir[0] * 4.5);
             float cz = feetPos[2] - (dir[2] * 4.5);
             // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
-            return Vector(cx, feetPos[1] + 2.0, cz);
+            return Vector(cx, AboveTerrain(game, cx, cz, feetPos[1] + 2.0), cz);
         }
         // Corpse fallback: 2m above the corpse's feet, fixed diagonal offset.
+        float fx = m_CorpsePos[0] + 3.0;
+        float fz = m_CorpsePos[2] + 3.0;
         // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
-        return Vector(m_CorpsePos[0] + 3.0, m_CorpsePos[1] + 2.0, m_CorpsePos[2] + 3.0);
+        return Vector(fx, AboveTerrain(game, fx, fz, m_CorpsePos[1] + 2.0), fz);
+    }
+
+    // On a slope the ground behind the target can rise above feet+2m, putting the camera
+    // under the terrain. Keep it at least 1m above the terrain at its own (x,z).
+    protected float AboveTerrain(DayZGame game, float x, float z, float y)
+    {
+        // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
+        float minY = game.SurfaceY(x, z) + 1.0;
+        if (y < minY)
+            return minY;
+        return y;
     }
 
     protected void ClearDeadScreen()
