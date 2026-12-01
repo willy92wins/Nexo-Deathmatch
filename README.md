@@ -13,8 +13,9 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 - `disableRespawnDialog = 1;`: personaje aleatorio, sin el diálogo de elegir personaje.
 
 ## Imagen de mapa en la votación
-- Clave opcional `"Image"` en cada entrada de `Maps` del `config.json`: ruta de una textura dentro de un PBO que carguen los clientes, sin barra inicial, p. ej. `"Image": "NexoDM/gui/maps/cherno.edds"` (el archivo va en `NexoDM/gui/maps/` del mod, o en cualquier otro mod del servidor con su prefijo).
-- Formato `.edds` (el que lee `ImageWidget.LoadImageFile`). Se dibuja a 64x36 px en 1080p: una imagen 16:9 (p. ej. 256x144) se ve sin deformar.
+- Clave opcional `"Image"` en cada entrada de `Maps` del `config.json`: ruta de una textura dentro de un PBO que carguen los clientes, sin barra inicial, p. ej. `"Image": "NexoDM/gui/maps/kamyshovo.paa"` (el archivo va en `NexoDM/gui/maps/` del mod, o en cualquier otro mod del servidor con su prefijo).
+- El mod trae vistas cenitales de los cuatro mapas por defecto: `NexoDM/gui/maps/kamyshovo.paa`, `vybor.paa`, `pavlovo_militar.paa` y `grishino.paa`. Los mapas por defecto ya las usan; un `config.json` propio tiene que poner su `"Image"`.
+- Formato `.paa` hecho con `ImageToPAA` de DayZ Tools, con lados potencia de dos: 256x128 con la vista 16:9 estirada a ese tamaño. Se dibuja a 80x44 en 1080p (64x36 con 7 u 8 mapas), así que recupera la proporción.
 - Sin `"Image"`, o con una ruta que no existe en ningún PBO, la fila sale solo con el nombre: la miniatura queda oculta. Una ruta rota deja en el RPT del cliente `ImageWidget::LoadImageFile can't load '<ruta>'` cada vez que se abre la votación.
 
 ## Comandos de admin (chat)

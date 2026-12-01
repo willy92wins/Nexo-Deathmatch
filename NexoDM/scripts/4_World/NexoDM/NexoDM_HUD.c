@@ -62,6 +62,7 @@ class NexoDM_HUD : Managed
     protected Widget m_GlobalGroup;
     protected TextWidget m_GlobalEmpty;
     protected Widget m_EndTabs;
+    protected Widget m_EndFrame;
     protected Widget m_EndTabRoundBg;
     protected TextWidget m_EndTabRoundText;
     protected Widget m_EndTabGlobalBg;
@@ -92,12 +93,12 @@ class NexoDM_HUD : Managed
     protected const int KILL_ICON_CACHE_MAX = 16;
     protected const float END_PANEL_SECONDS = 10.0;
     protected const float KILL_FEED_SECONDS = 6.0;
-    // F10: tabs and tables are exact-unit groups centred on screen (halign/valign center_ref), so
-    // x is the offset of the 640 px box from the screen centre: 0 alone, -272 beside the 460 px vote
-    // list (640 + 84 gap + 460 = 1184 px centred on 1920). The tabs are the top 32 px of the 472 px box.
-    protected const float END_TABS_X_NORMAL = 0;
-    protected const float END_TABS_X_VOTE = -272;
-    protected const float END_TABS_Y = -220;
+    // EndArea is the 1184x472 exact box centred on screen (table 640 + gap 84 + vote list 460). EndFrame
+    // holds the tables and the tabs and moves inside it in fractions of EndArea: centred alone
+    // ((1184 - 640) / 2 / 1184), at its left edge beside the vote list. A script SetPos on an exact
+    // widget takes screen pixels, not the layout's 1/1080 units, so only proportional x is set here.
+    protected const float END_FRAME_X_NORMAL = 0.22973;
+    protected const float END_FRAME_X_VOTE = 0;
     // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
     protected const float KILL_GAP_PX = 10.0;
     protected const float KILL_ICON_SLOT = 0.10;
@@ -219,6 +220,7 @@ class NexoDM_HUD : Managed
         m_GlobalGroup = null;
         m_GlobalEmpty = null;
         m_EndTabs = null;
+        m_EndFrame = null;
         m_EndTabRoundBg = null;
         m_EndTabRoundText = null;
         m_EndTabGlobalBg = null;
@@ -542,6 +544,7 @@ class NexoDM_HUD : Managed
         if (m_GlobalGroup)
             m_GlobalGroup.Show(false);
         m_EndTabs = m_Root.FindAnyWidget("EndTabs");
+        m_EndFrame = m_Root.FindAnyWidget("EndFrame");
         m_EndTabRoundBg = m_Root.FindAnyWidget("EndTabRoundBg");
         m_EndTabRoundText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabRoundText"));
         m_EndTabGlobalBg = m_Root.FindAnyWidget("EndTabGlobalBg");
@@ -1275,12 +1278,20 @@ class NexoDM_HUD : Managed
             }
         }
 
-        float targetX = END_TABS_X_NORMAL;
+        float targetX = END_FRAME_X_NORMAL;
         if (voteOpen)
-            targetX = END_TABS_X_VOTE;
+            targetX = END_FRAME_X_VOTE;
 
-        PositionGroupX(m_RoundGroup, targetX);
-        PositionGroupX(m_GlobalGroup, targetX);
+        if (m_EndFrame)
+        {
+            float posX = 0;
+            float posY = 0;
+            // R2: Widget.GetPos/SetPos in scripts/1_core/proto/enwidgets.c:140,152.
+            m_EndFrame.GetPos(posX, posY);
+            float diff = posX - targetX;
+            if (diff < -0.0001 || diff > 0.0001)
+                m_EndFrame.SetPos(targetX, 0);
+        }
 
         bool showTabs = false;
         if (showRound || showGlobal)
@@ -1289,29 +1300,14 @@ class NexoDM_HUD : Managed
         if (!showTabs)
             return;
 
-        m_EndTabs.SetPos(targetX, END_TABS_Y, true);
-
         ApplyEndTabState(showRound);
-    }
-
-    protected void PositionGroupX(Widget group, float x)
-    {
-        if (!group)
-            return;
-        float posX = 0;
-        float posY = 0;
-        group.GetPos(posX, posY);
-        float diff = posX - x;
-        if (diff > -0.0001 && diff < 0.0001)
-            return;
-        group.SetPos(x, posY, true);
     }
 
     protected void ApplyEndTabState(bool roundPhase)
     {
-        // 0 0 0 0.90 active / 0 0 0 0.32 idle, as in the Neon mock.
-        int activeBg = ARGB(230, 0, 0, 0);
-        int idleBg = ARGB(82, 0, 0, 0);
+        // Neon mock 0.90 active / 0.32 idle, compensated for linear blending (NexoDM_UIConst).
+        int activeBg = NexoDM_UIConst.COL_END_SELECTED;
+        int idleBg = NexoDM_UIConst.COL_END_TAB_IDLE;
         int activeText = NexoDM_UIConst.COL_DANGER;
         int idleText = NexoDM_UIConst.COL_MUTED;
 
@@ -1407,16 +1403,16 @@ class NexoDM_HUD : Managed
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(230, 0, 0, 0));
+                    bg.SetColor(NexoDM_UIConst.COL_END_SELECTED);
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
             int textColor = ARGB(255, 255, 255, 255);
-            int dimColor = ARGB(200, 255, 255, 255);
+            int dimColor = NexoDM_UIConst.COL_END_TEXT_DIM;
             if (isMe)
             {
-                textColor = ARGB(255, 255, 0, 0);
-                dimColor = ARGB(255, 255, 0, 0);
+                textColor = NexoDM_UIConst.COL_DANGER;
+                dimColor = NexoDM_UIConst.COL_DANGER;
             }
             TextWidget rankWidget = null;
             if (rowIndex < m_RoundRanks.Count())
@@ -1490,16 +1486,16 @@ class NexoDM_HUD : Managed
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(230, 0, 0, 0));
+                    bg.SetColor(NexoDM_UIConst.COL_END_SELECTED);
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
             int textColor = ARGB(255, 255, 255, 255);
-            int dimColor = ARGB(200, 255, 255, 255);
+            int dimColor = NexoDM_UIConst.COL_END_TEXT_DIM;
             if (isMe)
             {
-                textColor = ARGB(255, 255, 0, 0);
-                dimColor = ARGB(255, 255, 0, 0);
+                textColor = NexoDM_UIConst.COL_DANGER;
+                dimColor = NexoDM_UIConst.COL_DANGER;
             }
             TextWidget rankWidget = null;
             if (rowIndex < m_GlobalRanks.Count())

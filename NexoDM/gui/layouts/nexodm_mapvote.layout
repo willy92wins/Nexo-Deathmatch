@@ -27,7 +27,7 @@ FrameWidgetClass MapVoteRoot {
      hexactsize 0
      vexactsize 0
      ignorepointer 1
-     color 0 0 0 0.55
+     color 0 0 0 0.808
     }
     TextWidgetClass MapVoteTitle {
      position 0.034783 0.029661
@@ -70,7 +70,7 @@ FrameWidgetClass MapVoteRoot {
      hexactsize 0
      vexactsize 0
      ignorepointer 1
-     color 0 0 0 0.5
+     color 0 0 0 0.764
     }
     ImageWidgetClass MapVoteBarFill {
      position 0 0.152542
@@ -84,7 +84,7 @@ FrameWidgetClass MapVoteRoot {
     }
     ButtonWidgetClass MapVoteBtn0 {
      position 0 0.167373
-     size 1 0.09322
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -106,8 +106,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg0 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -150,8 +150,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn1 {
-     position 0 0.260593
-     size 1 0.09322
+     position 0 0.294492
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -173,8 +173,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg1 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -217,8 +217,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn2 {
-     position 0 0.353814
-     size 1 0.09322
+     position 0 0.421610
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -240,8 +240,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg2 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -284,8 +284,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn3 {
-     position 0 0.447034
-     size 1 0.09322
+     position 0 0.548729
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -307,8 +307,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg3 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -351,8 +351,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn4 {
-     position 0 0.540254
-     size 1 0.09322
+     position 0 0.675847
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -374,8 +374,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg4 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -418,8 +418,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn5 {
-     position 0 0.633475
-     size 1 0.09322
+     position 0 0.802966
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -441,8 +441,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg5 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -485,8 +485,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn6 {
-     position 0 0.726695
-     size 1 0.09322
+     position 0 0.802966
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -508,8 +508,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg6 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -552,8 +552,8 @@ FrameWidgetClass MapVoteRoot {
      }
     }
     ButtonWidgetClass MapVoteBtn7 {
-     position 0 0.819915
-     size 1 0.09322
+     position 0 0.802966
+     size 1 0.118644
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -575,8 +575,8 @@ FrameWidgetClass MapVoteRoot {
       }
       ImageWidgetClass MapVoteImg7 {
        visible 0
-       position 0.034783 0.090909
-       size 0.13913 0.818182
+       position 0.034783 0.107143
+       size 0.173913 0.785714
        hexactpos 0
        vexactpos 0
        hexactsize 0
@@ -627,7 +627,7 @@ FrameWidgetClass MapVoteRoot {
      hexactsize 0
      vexactsize 0
      ignorepointer 1
-     color 0 0 0 0.25
+     color 0 0 0 0.46
     }
     TextWidgetClass MapVoteEscHint {
      position 0.034783 0.923729

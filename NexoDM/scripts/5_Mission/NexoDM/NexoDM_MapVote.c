@@ -5,6 +5,13 @@
 class NexoDM_MapVote extends UIScriptedMenu
 {
     protected const int MAX_ROWS = 8;
+    // Row geometry of the 460x472 list, as in the Neon mock: up to 6 options take 56 px rows every
+    // 60 px from y 79 with an 80x44 thumbnail; 7 or 8 options (F9 D7) share the same 356 px band
+    // in 44 px rows with a 64x36 thumbnail.
+    protected const int ROOMY_ROWS = 6;
+    protected const float LIST_TOP = 79.0;
+    protected const float GROUP_W = 460.0;
+    protected const float GROUP_H = 472.0;
 
     protected TextWidget m_Timer;
     protected ImageWidget m_BarFill;
@@ -273,7 +280,8 @@ class NexoDM_MapVote extends UIScriptedMenu
             if (countText)
                 countText.SetText(FormatVotes(votes));
 
-            UpdateRowImage(data, index, rowImage, nameText);
+            PlaceRow(index, count, rowButton, rowImage);
+            UpdateRowImage(data, index, rowImage, nameText, count);
 
             bool isSelected = false;
             if (index == selected)
@@ -284,9 +292,9 @@ class NexoDM_MapVote extends UIScriptedMenu
 
             int bgColor = ARGB(0, 0, 0, 0);
             if (isSelected)
-                bgColor = ARGB(230, 0, 0, 0);
+                bgColor = NexoDM_UIConst.COL_END_SELECTED;
             else if (isHover)
-                bgColor = ARGB(184, 0, 0, 0);
+                bgColor = NexoDM_UIConst.COL_END_HOVER;
             if (rowBg)
                 rowBg.SetColor(bgColor);
 
@@ -306,9 +314,33 @@ class NexoDM_MapVote extends UIScriptedMenu
 
     // Loads the thumbnail once per option path. The thumbnail is shown only after LoadImageFile
     // succeeds; an empty or unloadable path keeps it hidden and the name starts at the left margin.
-    // With a thumbnail the name follows it. Coordinates are fractions of the 460x44 row:
-    // thumbnail 64x36 at x 16, name at x 94 (16 + 64 + 14) up to the vote count at x 366.
-    protected void UpdateRowImage(NexoDM_HudData data, int index, ImageWidget rowImage, TextWidget nameText)
+    // With a thumbnail the name follows it (PlaceRow sets the thumbnail size).
+    protected void PlaceRow(int index, int count, ButtonWidget rowButton, ImageWidget rowImage)
+    {
+        float pitch = 60.0;
+        float rowH = 56.0;
+        float thumbW = 80.0;
+        float thumbH = 44.0;
+        if (count > ROOMY_ROWS)
+        {
+            pitch = 44.5;
+            rowH = 44.0;
+            thumbW = 64.0;
+            thumbH = 36.0;
+        }
+        float rowY = LIST_TOP + pitch * index;
+        // R2: Widget.SetPos/SetSize(float,float,bool) in scripts/1_core/proto/enwidgets.c:140/141.
+        // Every widget here is proportional, so the values are fractions of the parent.
+        rowButton.SetPos(0, rowY / GROUP_H);
+        rowButton.SetSize(1, rowH / GROUP_H);
+        if (rowImage)
+        {
+            rowImage.SetPos(16.0 / GROUP_W, ((rowH - thumbH) * 0.5) / rowH);
+            rowImage.SetSize(thumbW / GROUP_W, thumbH / rowH);
+        }
+    }
+
+    protected void UpdateRowImage(NexoDM_HudData data, int index, ImageWidget rowImage, TextWidget nameText, int count)
     {
         if (!rowImage || !nameText)
             return;
@@ -354,8 +386,12 @@ class NexoDM_MapVote extends UIScriptedMenu
         if (hasImage == 1)
         {
             // R2: Widget.SetPos/SetSize in scripts/1_core/proto/enwidgets.c:140/141.
-            nameText.SetPos(0.204348, 0, true);
-            nameText.SetSize(0.591304, 1, true);
+            // Name 14 px after the thumbnail, up to the vote count at x 366.
+            float nameX = 110.0;
+            if (count > ROOMY_ROWS)
+                nameX = 94.0;
+            nameText.SetPos(nameX / GROUP_W, 0, true);
+            nameText.SetSize((366.0 - nameX) / GROUP_W, 1, true);
         }
         else
         {

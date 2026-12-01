@@ -673,6 +673,7 @@ class NexoDM_Config
     protected static void AddDefaultMaps(NexoDM_Config config)
     {
         NexoDM_MapConfig kamyshovo = AddMap(config, "Kamyshovo", "ChernarusPlus");
+        kamyshovo.Image = "NexoDM/gui/maps/kamyshovo.paa";
         NexoDM_SpawnGroupConfig kamyshovoEste = AddGroup(kamyshovo, "Este");
         kamyshovoEste.Points.Insert("12252.5,5.7,3513.9");
         kamyshovoEste.Points.Insert("12239.5,5.4,3539.2");
@@ -687,6 +688,7 @@ class NexoDM_Config
         kamyshovoCentro.Points.Insert("12156.1,5.8,3545.5");
 
         NexoDM_MapConfig vybor = AddMap(config, "Vybor", "ChernarusPlus");
+        vybor.Image = "NexoDM/gui/maps/vybor.paa";
         NexoDM_SpawnGroupConfig vyborSureste = AddGroup(vybor, "Sureste");
         vyborSureste.Points.Insert("3980.4,321.2,8938.5");
         vyborSureste.Points.Insert("3968.8,320.8,8935.0");
@@ -707,6 +709,7 @@ class NexoDM_Config
         vyborSuroeste.Points.Insert("3871.9,310.8,8974.5");
 
         NexoDM_MapConfig pavlovo = AddMap(config, "Pavlovo_Militar", "ChernarusPlus");
+        pavlovo.Image = "NexoDM/gui/maps/pavlovo_militar.paa";
         NexoDM_SpawnGroupConfig pavlovoSur = AddGroup(pavlovo, "Sur");
         pavlovoSur.Points.Insert("2004.8,107.4,3320.4");
         pavlovoSur.Points.Insert("1994.2,110.0,3333.1");
@@ -721,6 +724,7 @@ class NexoDM_Config
         pavlovoEste.Points.Insert("2112.8,92.8,3390.7");
 
         NexoDM_MapConfig grishino = AddMap(config, "Grishino", "ChernarusPlus");
+        grishino.Image = "NexoDM/gui/maps/grishino.paa";
         NexoDM_SpawnGroupConfig grishinoNoreste = AddGroup(grishino, "Noreste");
         grishinoNoreste.Points.Insert("6068.6,271.9,10314.3");
         grishinoNoreste.Points.Insert("6048.4,270.2,10318.6");
