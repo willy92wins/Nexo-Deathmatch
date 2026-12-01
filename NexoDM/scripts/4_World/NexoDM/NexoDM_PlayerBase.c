@@ -129,7 +129,13 @@ modded class PlayerBase
 #ifndef SERVER
         DayZGame game = GetGame();
         // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (game && this == PlayerBase.Cast(game.GetPlayer()))
+        // Skip dead bodies: the server deletes our corpse at max(10s,
+        // RespawnDelay+5) (RoundManager CleanupDeathFinal) and, on a slow
+        // respawn, GetPlayer() can still be that corpse, so the reset wiped
+        // m_RoundActive after the new character's HUD_ROUND had arrived and
+        // our overlay stayed hidden. Round end/leave already send an inactive
+        // HUD_ROUND. R2: Object.IsAlive() scripts/3_game/entities/object.c:517.
+        if (game && IsAlive() && this == PlayerBase.Cast(game.GetPlayer()))
         {
             NexoDM_HudData data = NexoDM_HudData.Get();
             if (data)
