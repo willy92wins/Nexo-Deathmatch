@@ -2440,6 +2440,11 @@ class NexoDM_RoundManager : Managed
         if (!equipped)
             return;
 
+        // Role in the birth snapshot: OnPlayerReady applies it one tick later,
+        // and until that netsync delta arrives the client HUD hides itself
+        // (HiddenReason role check), sometimes for seconds under load.
+        ApplyRoleToPlayer(player, NexoDM_Role.PARTICIPANT);
+
         if (!m_GG_BirthEquipped)
             m_GG_BirthEquipped = new set<string>();
         if (steamId != string.Empty && m_GG_BirthEquipped.Find(steamId) < 0)
