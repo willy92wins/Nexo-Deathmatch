@@ -18,11 +18,12 @@ class NexoDM_MapVote extends UIScriptedMenu
     protected float m_BarHeight;
     protected ref array<ButtonWidget> m_RowButtons;
     protected ref array<Widget> m_RowBgs;
-    protected ref array<ImageWidget> m_RowImages;
+    protected ref array<MapWidget> m_RowMaps;
     protected ref array<TextWidget> m_RowNames;
     protected ref array<TextWidget> m_RowCounts;
-    protected ref array<string> m_ImageLoaded;
-    protected ref array<int> m_HasImage;
+    // F12 (D12): 1 once the row map is framed and logged for the current option list.
+    protected ref array<int> m_MapFramed;
+    protected int m_FramedSerial;
     protected int m_HoverIndex;
 
     void NexoDM_MapVote()
@@ -31,18 +32,15 @@ class NexoDM_MapVote extends UIScriptedMenu
         m_HoverIndex = -1;
         m_RowButtons = new array<ButtonWidget>;
         m_RowBgs = new array<Widget>;
-        m_RowImages = new array<ImageWidget>;
+        m_RowMaps = new array<MapWidget>;
         m_RowNames = new array<TextWidget>;
         m_RowCounts = new array<TextWidget>;
-        m_ImageLoaded = new array<string>;
-        m_HasImage = new array<int>;
+        m_MapFramed = new array<int>;
+        m_FramedSerial = -1;
 
         int index = 0;
         for (index = 0; index < MAX_ROWS; index = index + 1)
-        {
-            m_ImageLoaded.Insert(string.Empty);
-            m_HasImage.Insert(-1);
-        }
+            m_MapFramed.Insert(0);
     }
 
     // The player votes with the cursor. Keyboard stays ungrabbed like the scoreboard, so the menu
@@ -107,7 +105,7 @@ class NexoDM_MapVote extends UIScriptedMenu
             string suffix = index.ToString();
             m_RowButtons.Insert(ButtonWidget.Cast(layoutRoot.FindAnyWidget("MapVoteBtn" + suffix)));
             m_RowBgs.Insert(layoutRoot.FindAnyWidget("MapVoteRowBg" + suffix));
-            m_RowImages.Insert(ImageWidget.Cast(layoutRoot.FindAnyWidget("MapVoteImg" + suffix)));
+            m_RowMaps.Insert(MapWidget.Cast(layoutRoot.FindAnyWidget("MapVoteMap" + suffix)));
             m_RowNames.Insert(TextWidget.Cast(layoutRoot.FindAnyWidget("MapVoteName" + suffix)));
             m_RowCounts.Insert(TextWidget.Cast(layoutRoot.FindAnyWidget("MapVoteCount" + suffix)));
         }
@@ -254,6 +252,16 @@ class NexoDM_MapVote extends UIScriptedMenu
         int count = data.GetMapVoteCount();
         int selected = data.GetMapVoteSelected();
 
+        // A new option list (new vote) frames every row map again.
+        int serial = data.GetMapVoteSerial();
+        if (serial != m_FramedSerial)
+        {
+            m_FramedSerial = serial;
+            int resetIndex = 0;
+            for (resetIndex = 0; resetIndex < MAX_ROWS; resetIndex = resetIndex + 1)
+                m_MapFramed.Set(resetIndex, 0);
+        }
+
         int index = 0;
         for (index = 0; index < MAX_ROWS; index = index + 1)
         {
@@ -269,7 +277,7 @@ class NexoDM_MapVote extends UIScriptedMenu
                 continue;
 
             Widget rowBg = m_RowBgs.Get(index);
-            ImageWidget rowImage = m_RowImages.Get(index);
+            MapWidget rowMap = m_RowMaps.Get(index);
             TextWidget nameText = m_RowNames.Get(index);
             TextWidget countText = m_RowCounts.Get(index);
 
@@ -280,8 +288,8 @@ class NexoDM_MapVote extends UIScriptedMenu
             if (countText)
                 countText.SetText(FormatVotes(votes));
 
-            PlaceRow(index, count, rowButton, rowImage);
-            UpdateRowImage(data, index, rowImage, nameText, count);
+            PlaceRow(index, count, rowButton, rowMap);
+            UpdateRowMap(data, index, rowMap, nameText, count);
 
             bool isSelected = false;
             if (index == selected)
@@ -312,10 +320,9 @@ class NexoDM_MapVote extends UIScriptedMenu
         }
     }
 
-    // Loads the thumbnail once per option path. The thumbnail is shown only after LoadImageFile
-    // succeeds; an empty or unloadable path keeps it hidden and the name starts at the left margin.
-    // With a thumbnail the name follows it (PlaceRow sets the thumbnail size).
-    protected void PlaceRow(int index, int count, ButtonWidget rowButton, ImageWidget rowImage)
+    // Row geometry. With a map view the thumbnail sits at x 16 and the name follows it
+    // (UpdateRowMap); without one the thumbnail stays hidden and the name starts at the left margin.
+    protected void PlaceRow(int index, int count, ButtonWidget rowButton, MapWidget rowMap)
     {
         float pitch = 60.0;
         float rowH = 56.0;
@@ -333,58 +340,31 @@ class NexoDM_MapVote extends UIScriptedMenu
         // Every widget here is proportional, so the values are fractions of the parent.
         rowButton.SetPos(0, rowY / GROUP_H);
         rowButton.SetSize(1, rowH / GROUP_H);
-        if (rowImage)
+        if (rowMap)
         {
-            rowImage.SetPos(16.0 / GROUP_W, ((rowH - thumbH) * 0.5) / rowH);
-            rowImage.SetSize(thumbW / GROUP_W, thumbH / rowH);
+            rowMap.SetPos(16.0 / GROUP_W, ((rowH - thumbH) * 0.5) / rowH);
+            rowMap.SetSize(thumbW / GROUP_W, thumbH / rowH);
         }
     }
 
-    protected void UpdateRowImage(NexoDM_HudData data, int index, ImageWidget rowImage, TextWidget nameText, int count)
+    // F12 (D12): the thumbnail is the game map (as on M) centred on the arena. The server sends the
+    // centre and half-extents of the spawn area; the scale is fitted from the widget's own
+    // projection, so it holds at any resolution and row size. Position and scale are applied every
+    // frame and the widget ignores the pointer, so it cannot be dragged or zoomed.
+    protected void UpdateRowMap(NexoDM_HudData data, int index, MapWidget rowMap, TextWidget nameText, int count)
     {
-        if (!rowImage || !nameText)
+        if (!rowMap || !nameText)
             return;
 
-        string imagePath = data.GetMapVoteImage(index);
-        string loadedPath = string.Empty;
-        if (m_ImageLoaded)
-            loadedPath = m_ImageLoaded.Get(index);
+        vector center;
+        vector halfExtents;
+        bool hasView = data.GetMapVoteView(index, center, halfExtents);
+        rowMap.Show(hasView);
 
-        bool firstPass = false;
-        if (m_HasImage && m_HasImage.Get(index) < 0)
-            firstPass = true;
-
-        int hasImage = 0;
-        if (firstPass || imagePath != loadedPath)
+        if (hasView)
         {
-            if (m_ImageLoaded)
-                m_ImageLoaded.Set(index, imagePath);
+            FitRowMap(index, rowMap, center, halfExtents);
 
-            if (imagePath != string.Empty)
-            {
-                // R2: ImageWidget.LoadImageFile(int,string,bool) in scripts/1_core/proto/enwidgets.c:257.
-                bool loaded = rowImage.LoadImageFile(0, imagePath);
-                if (loaded)
-                {
-                    // R2: ImageWidget.SetImage(int) in scripts/1_core/proto/enwidgets.c:267.
-                    rowImage.SetImage(0);
-                    hasImage = 1;
-                }
-            }
-
-            if (m_HasImage)
-                m_HasImage.Set(index, hasImage);
-        }
-        else
-        {
-            if (m_HasImage)
-                hasImage = m_HasImage.Get(index);
-        }
-
-        rowImage.Show(hasImage == 1);
-
-        if (hasImage == 1)
-        {
             // R2: Widget.SetPos/SetSize in scripts/1_core/proto/enwidgets.c:140/141.
             // Name 14 px after the thumbnail, up to the vote count at x 366.
             float nameX = 110.0;
@@ -398,6 +378,63 @@ class NexoDM_MapVote extends UIScriptedMenu
             nameText.SetPos(0.034783, 0, true);
             nameText.SetSize(0.76087, 1, true);
         }
+    }
+
+    // Measures the current projection (pixels per metre along x, from MapToScreen of two points
+    // 100 m apart) and rescales so the whole spawn area fits: metres per pixel = the larger of
+    // width and depth over the widget size. The MapWidget scale is proportional to metres per pixel
+    // (a smaller scale zooms in), so one measure gives the scale that fits.
+    // Until the widget has a size on screen the measure is 0 and the fit waits for the next frame.
+    protected void FitRowMap(int index, MapWidget rowMap, vector center, vector halfExtents)
+    {
+        vector mapPos = Vector(center[0], 0, center[2]);
+        // R2: MapWidget.SetMapPos(vector)/GetScale()/SetScale(float)/MapToScreen(vector) in
+        // scripts/3_game/gameplay.c:327-332.
+        rowMap.SetMapPos(mapPos);
+
+        float widthPx = 0;
+        float heightPx = 0;
+        // R2: Widget.GetScreenSize(out float,out float) in scripts/1_core/proto/enwidgets.c:154.
+        rowMap.GetScreenSize(widthPx, heightPx);
+        if (widthPx <= 1 || heightPx <= 1)
+            return;
+
+        float metresPerPx = (halfExtents[0] * 2.0) / widthPx;
+        float depthPerPx = (halfExtents[2] * 2.0) / heightPx;
+        if (depthPerPx > metresPerPx)
+            metresPerPx = depthPerPx;
+        if (metresPerPx <= 0)
+            return;
+
+        vector screenA = rowMap.MapToScreen(mapPos);
+        vector screenB = rowMap.MapToScreen(Vector(center[0] + 100.0, 0, center[2]));
+        float measuredPxPerM = Math.AbsFloat(screenB[0] - screenA[0]) / 100.0;
+        if (measuredPxPerM <= 0)
+            return;
+
+        // fitScale just frames the spawn area; the view then zooms out while roads are still drawn.
+        float scale = rowMap.GetScale();
+        float fitScale = scale * measuredPxPerM * metresPerPx;
+        float targetScale = fitScale * NexoDM_Constants.MAP_VOTE_VIEW_ZOOM_OUT;
+        if (targetScale > NexoDM_Constants.MAP_VOTE_ROAD_SCALE)
+            targetScale = NexoDM_Constants.MAP_VOTE_ROAD_SCALE;
+        if (targetScale < fitScale)
+            targetScale = fitScale;
+        if (Math.AbsFloat(targetScale - scale) > targetScale * 0.01)
+        {
+            rowMap.SetScale(targetScale);
+            return;
+        }
+
+        if (m_MapFramed.Get(index) == 1)
+            return;
+        m_MapFramed.Set(index, 1);
+        string detail = "vote map row " + index.ToString();
+        detail = detail + " center " + center[0].ToString() + "," + center[2].ToString();
+        detail = detail + " half " + halfExtents[0].ToString() + "," + halfExtents[2].ToString();
+        detail = detail + " px " + widthPx.ToString() + "x" + heightPx.ToString();
+        detail = detail + " fit " + fitScale.ToString() + " scale " + scale.ToString();
+        NexoDM_Debug.Log(detail);
     }
 
     protected string FormatVotes(int n)

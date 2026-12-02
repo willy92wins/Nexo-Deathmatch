@@ -390,25 +390,36 @@ modded class PlayerBase
         if (count < 0 || count > 8)
             return;
 
+        // F12 (D12): per option the name and the map view (centre x, z and half-extents in metres).
         array<string> names = new array<string>();
-        array<string> images = new array<string>();
+        array<vector> views = new array<vector>();
         int index = 0;
         for (index = 0; index < count; index = index + 1)
         {
             string name;
-            string image;
+            float viewX;
+            float viewZ;
+            float viewHalfX;
+            float viewHalfZ;
             if (!ctx.Read(name))
                 return;
-            if (!ctx.Read(image))
+            if (!ctx.Read(viewX))
+                return;
+            if (!ctx.Read(viewZ))
+                return;
+            if (!ctx.Read(viewHalfX))
+                return;
+            if (!ctx.Read(viewHalfZ))
                 return;
             names.Insert(name);
-            images.Insert(image);
+            views.Insert(Vector(viewX, 0, viewZ));
+            views.Insert(Vector(viewHalfX, 0, viewHalfZ));
         }
 
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
             return;
-        data.SetMapVoteOptions(serial, names, images);
+        data.SetMapVoteOptions(serial, names, views);
 
         // F9: open the vote menu on the local client when no other menu is up. No reopen attempt:
         // if a menu was already open when the options arrived, the list stays closed.

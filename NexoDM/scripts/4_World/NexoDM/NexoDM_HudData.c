@@ -72,7 +72,8 @@ class NexoDM_HudData
     protected int m_MapVoteOpenedMs;
     protected int m_MapVoteSelected;
     protected ref array<string> m_MapVoteNames;
-    protected ref array<string> m_MapVoteImages;
+    // F12 (D12): two vectors per option: map centre (x, 0, z), then half-extents (x, 0, z) in metres.
+    protected ref array<vector> m_MapVoteViews;
     protected ref array<int> m_MapVoteCounts;
 
     void NexoDM_HudData()
@@ -107,7 +108,7 @@ class NexoDM_HudData
         m_MapVoteOpenedMs = 0;
         m_MapVoteSelected = -1;
         m_MapVoteNames = new array<string>;
-        m_MapVoteImages = new array<string>;
+        m_MapVoteViews = new array<vector>;
         m_MapVoteCounts = new array<int>;
     }
 
@@ -600,19 +601,19 @@ class NexoDM_HudData
     }
 
     // D2: the vote list lives for 20 s after the server opens it.
-    void SetMapVoteOptions(int serial, array<string> names, array<string> images)
+    void SetMapVoteOptions(int serial, array<string> names, array<vector> views)
     {
         m_MapVoteSerial = serial;
         m_MapVoteOpen = true;
         m_MapVoteSelected = -1;
         if (!m_MapVoteNames)
             m_MapVoteNames = new array<string>;
-        if (!m_MapVoteImages)
-            m_MapVoteImages = new array<string>;
+        if (!m_MapVoteViews)
+            m_MapVoteViews = new array<vector>;
         if (!m_MapVoteCounts)
             m_MapVoteCounts = new array<int>;
         m_MapVoteNames.Clear();
-        m_MapVoteImages.Clear();
+        m_MapVoteViews.Clear();
         m_MapVoteCounts.Clear();
         if (names)
         {
@@ -620,11 +621,11 @@ class NexoDM_HudData
             for (index = 0; index < names.Count(); index = index + 1)
                 m_MapVoteNames.Insert(names.Get(index));
         }
-        if (images)
+        if (views)
         {
-            int imageIndex = 0;
-            for (imageIndex = 0; imageIndex < images.Count(); imageIndex = imageIndex + 1)
-                m_MapVoteImages.Insert(images.Get(imageIndex));
+            int viewIndex = 0;
+            for (viewIndex = 0; viewIndex < views.Count(); viewIndex = viewIndex + 1)
+                m_MapVoteViews.Insert(views.Get(viewIndex));
         }
         // A fresh option list starts with zero votes per option.
         int countIndex = 0;
@@ -668,13 +669,17 @@ class NexoDM_HudData
         return m_MapVoteNames.Get(index);
     }
 
-    string GetMapVoteImage(int index)
+    // F12 (D12): false when the option has no view (the row then shows only the name).
+    bool GetMapVoteView(int index, out vector center, out vector halfExtents)
     {
-        if (!m_MapVoteImages)
-            return string.Empty;
-        if (index < 0 || index >= m_MapVoteImages.Count())
-            return string.Empty;
-        return m_MapVoteImages.Get(index);
+        if (!m_MapVoteViews)
+            return false;
+        int first = index * 2;
+        if (index < 0 || first + 1 >= m_MapVoteViews.Count())
+            return false;
+        center = m_MapVoteViews.Get(first);
+        halfExtents = m_MapVoteViews.Get(first + 1);
+        return true;
     }
 
     int GetMapVoteSelected()
@@ -775,8 +780,8 @@ class NexoDM_HudData
         m_MapVoteSelected = -1;
         if (m_MapVoteNames)
             m_MapVoteNames.Clear();
-        if (m_MapVoteImages)
-            m_MapVoteImages.Clear();
+        if (m_MapVoteViews)
+            m_MapVoteViews.Clear();
         if (m_MapVoteCounts)
             m_MapVoteCounts.Clear();
     }

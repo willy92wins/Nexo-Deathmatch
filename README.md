@@ -12,11 +12,11 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 - `respawnTime = 0;`: el mod ya respawnea solo al acabar la cámara del asesino (`RespawnDelay`). La espera vanilla de `respawnTime` la aplica el motor después y no se puede cambiar desde script (`CGame.RespawnPlayer`/`CanRespawnPlayer` son nativos y la cuenta atrás llega como `RespawnEventTypeID`), así que se quita aquí.
 - `disableRespawnDialog = 1;`: personaje aleatorio, sin el diálogo de elegir personaje.
 
-## Imagen de mapa en la votación
-- Clave opcional `"Image"` en cada entrada de `Maps` del `config.json`: ruta de una textura dentro de un PBO que carguen los clientes, sin barra inicial, p. ej. `"Image": "NexoDM/gui/maps/kamyshovo.paa"` (el archivo va en `NexoDM/gui/maps/` del mod, o en cualquier otro mod del servidor con su prefijo).
-- El mod trae vistas cenitales de los cuatro mapas por defecto: `NexoDM/gui/maps/kamyshovo.paa`, `vybor.paa`, `pavlovo_militar.paa` y `grishino.paa`. Los mapas por defecto ya las usan; un `config.json` propio tiene que poner su `"Image"`.
-- Formato `.paa` hecho con `ImageToPAA` de DayZ Tools, con lados potencia de dos: 256x128 con la vista 16:9 estirada a ese tamaño. Se dibuja a 80x44 en 1080p (64x36 con 7 u 8 mapas), así que recupera la proporción.
-- Sin `"Image"`, o con una ruta que no existe en ningún PBO, la fila sale solo con el nombre: la miniatura queda oculta. Una ruta rota deja en el RPT del cliente `ImageWidget::LoadImageFile can't load '<ruta>'` cada vez que se abre la votación.
+## Miniatura de mapa en la votación
+- Cada fila de la votación muestra el mapa del juego (el de la tecla M) centrado en la arena: el centro de todos los puntos de spawn de ese mapa, con el zoom justo para que quepan todos y un margen. No hay imágenes ni nada que configurar: una zona nueva añadida solo en `config.json` sale con su trozo de mapa sin tocar el PBO.
+- El margen es fijo en el código (`NexoDM_Constants.MAP_VOTE_VIEW_*`): la caja de los spawns ×1,25, más `SpawnRadius` y 30 m por lado, con al menos 75 m de semieje. Sobre eso se aleja hasta ×1,5 (`MAP_VOTE_VIEW_ZOOM_OUT`), pero sin pasar de la escala a partir de la que el juego deja de dibujar los caminos (`MAP_VOTE_ROAD_SCALE`). Una arena tan grande que no quepa por debajo de esa escala sale entera, aunque sin caminos.
+- La miniatura no se puede arrastrar ni hacer zoom, y no lleva marcadores.
+- Configs de versiones anteriores con `"Image"` siguen cargando; esa clave ya no se usa.
 
 ## Comandos de admin (chat)
 - `!nexodm`: arranca una ronda si no hay ninguna.

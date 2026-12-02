@@ -104,8 +104,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg0 {
+      MapWidgetClass MapVoteMap0 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -113,7 +114,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName0 {
        position 0.034783 0
@@ -171,8 +171,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg1 {
+      MapWidgetClass MapVoteMap1 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -180,7 +181,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName1 {
        position 0.034783 0
@@ -238,8 +238,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg2 {
+      MapWidgetClass MapVoteMap2 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -247,7 +248,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName2 {
        position 0.034783 0
@@ -305,8 +305,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg3 {
+      MapWidgetClass MapVoteMap3 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -314,7 +315,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName3 {
        position 0.034783 0
@@ -372,8 +372,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg4 {
+      MapWidgetClass MapVoteMap4 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -381,7 +382,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName4 {
        position 0.034783 0
@@ -439,8 +439,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg5 {
+      MapWidgetClass MapVoteMap5 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -448,7 +449,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName5 {
        position 0.034783 0
@@ -506,8 +506,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg6 {
+      MapWidgetClass MapVoteMap6 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -515,7 +516,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName6 {
        position 0.034783 0
@@ -573,8 +573,9 @@ FrameWidgetClass MapVoteRoot {
        ignorepointer 1
        color 0 0 0 0
       }
-      ImageWidgetClass MapVoteImg7 {
+      MapWidgetClass MapVoteMap7 {
        visible 0
+       clipchildren 1
        position 0.034783 0.107143
        size 0.173913 0.785714
        hexactpos 0
@@ -582,7 +583,6 @@ FrameWidgetClass MapVoteRoot {
        hexactsize 0
        vexactsize 0
        ignorepointer 1
-       color 1 1 1 1
       }
       TextWidgetClass MapVoteName7 {
        position 0.034783 0

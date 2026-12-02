@@ -15,7 +15,6 @@ class NexoDM_MapConfig
 {
     string Name;
     string WorldName;
-    string Image;
     float SpawnRadius;
     ref array<ref NexoDM_SpawnGroupConfig> SpawnGroups;
 
@@ -42,13 +41,56 @@ class NexoDM_ParsedMap
 {
     string Name;
     string WorldName;
-    string Image;
     float SpawnRadius;
     ref array<ref NexoDM_ParsedSpawnGroup> SpawnGroups;
 
     void NexoDM_ParsedMap()
     {
         SpawnGroups = new array<ref NexoDM_ParsedSpawnGroup>();
+    }
+
+    // F12 (D12): area the vote thumbnail shows. Centre of the bounding box of every spawn point
+    // (world x, z) and half-extents in metres with the margin from NexoDM_Constants.
+    void GetVoteView(out float centerX, out float centerZ, out float halfX, out float halfZ)
+    {
+        float minX = 0;
+        float maxX = 0;
+        float minZ = 0;
+        float maxZ = 0;
+        bool hasPoint = false;
+        int groupIndex = 0;
+        for (groupIndex = 0; groupIndex < SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = SpawnGroups.Get(groupIndex);
+            if (!group || !group.Points)
+                continue;
+            int pointIndex = 0;
+            for (pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector point = group.Points.Get(pointIndex);
+                float px = point[0];
+                float pz = point[2];
+                if (!hasPoint || px < minX)
+                    minX = px;
+                if (!hasPoint || px > maxX)
+                    maxX = px;
+                if (!hasPoint || pz < minZ)
+                    minZ = pz;
+                if (!hasPoint || pz > maxZ)
+                    maxZ = pz;
+                hasPoint = true;
+            }
+        }
+
+        centerX = (minX + maxX) * 0.5;
+        centerZ = (minZ + maxZ) * 0.5;
+        float pad = SpawnRadius + NexoDM_Constants.MAP_VOTE_VIEW_PAD_M;
+        halfX = (maxX - minX) * 0.5 * NexoDM_Constants.MAP_VOTE_VIEW_SCALE + pad;
+        halfZ = (maxZ - minZ) * 0.5 * NexoDM_Constants.MAP_VOTE_VIEW_SCALE + pad;
+        if (halfX < NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M)
+            halfX = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+        if (halfZ < NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M)
+            halfZ = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
     }
 }
 
@@ -538,7 +580,6 @@ class NexoDM_Config
         NexoDM_ParsedMap parsed = new NexoDM_ParsedMap();
         parsed.Name = mapCfg.Name;
         parsed.WorldName = mapCfg.WorldName;
-        parsed.Image = mapCfg.Image;
         parsed.SpawnRadius = mapCfg.SpawnRadius;
 
         bool pointsOk = true;
@@ -673,7 +714,6 @@ class NexoDM_Config
     protected static void AddDefaultMaps(NexoDM_Config config)
     {
         NexoDM_MapConfig kamyshovo = AddMap(config, "Kamyshovo", "ChernarusPlus");
-        kamyshovo.Image = "NexoDM/gui/maps/kamyshovo.paa";
         NexoDM_SpawnGroupConfig kamyshovoEste = AddGroup(kamyshovo, "Este");
         kamyshovoEste.Points.Insert("12252.5,5.7,3513.9");
         kamyshovoEste.Points.Insert("12239.5,5.4,3539.2");
@@ -688,7 +728,6 @@ class NexoDM_Config
         kamyshovoCentro.Points.Insert("12156.1,5.8,3545.5");
 
         NexoDM_MapConfig vybor = AddMap(config, "Vybor", "ChernarusPlus");
-        vybor.Image = "NexoDM/gui/maps/vybor.paa";
         NexoDM_SpawnGroupConfig vyborSureste = AddGroup(vybor, "Sureste");
         vyborSureste.Points.Insert("3980.4,321.2,8938.5");
         vyborSureste.Points.Insert("3968.8,320.8,8935.0");
@@ -709,7 +748,6 @@ class NexoDM_Config
         vyborSuroeste.Points.Insert("3871.9,310.8,8974.5");
 
         NexoDM_MapConfig pavlovo = AddMap(config, "Pavlovo_Militar", "ChernarusPlus");
-        pavlovo.Image = "NexoDM/gui/maps/pavlovo_militar.paa";
         NexoDM_SpawnGroupConfig pavlovoSur = AddGroup(pavlovo, "Sur");
         pavlovoSur.Points.Insert("2004.8,107.4,3320.4");
         pavlovoSur.Points.Insert("1994.2,110.0,3333.1");
@@ -724,7 +762,6 @@ class NexoDM_Config
         pavlovoEste.Points.Insert("2112.8,92.8,3390.7");
 
         NexoDM_MapConfig grishino = AddMap(config, "Grishino", "ChernarusPlus");
-        grishino.Image = "NexoDM/gui/maps/grishino.paa";
         NexoDM_SpawnGroupConfig grishinoNoreste = AddGroup(grishino, "Noreste");
         grishinoNoreste.Points.Insert("6068.6,271.9,10314.3");
         grishinoNoreste.Points.Insert("6048.4,270.2,10318.6");

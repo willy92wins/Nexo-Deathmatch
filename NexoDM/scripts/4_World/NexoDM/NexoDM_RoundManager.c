@@ -3401,14 +3401,21 @@ class NexoDM_RoundManager : Managed
         {
             NexoDM_ParsedMap optionMap = maps.Get(index);
             string optionName = string.Empty;
-            string optionImage = string.Empty;
+            // F12 (D12): the thumbnail is the game map around the arena, framed from the spawn points.
+            float viewX = 0;
+            float viewZ = 0;
+            float viewHalfX = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+            float viewHalfZ = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
             if (optionMap)
             {
                 optionName = optionMap.Name;
-                optionImage = optionMap.Image;
+                optionMap.GetVoteView(viewX, viewZ, viewHalfX, viewHalfZ);
             }
             rpc.Write(optionName);
-            rpc.Write(optionImage);
+            rpc.Write(viewX);
+            rpc.Write(viewZ);
+            rpc.Write(viewHalfX);
+            rpc.Write(viewHalfZ);
         }
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
         rpc.Send(player, NexoDM_RPC.MAP_VOTE_OPTIONS, true, identity);
