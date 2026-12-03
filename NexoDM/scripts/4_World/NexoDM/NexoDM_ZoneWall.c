@@ -133,7 +133,7 @@ class NexoDM_ZoneWall : Managed
         float half = NexoDM_Constants.ZONE_COLLIDER_HALF_THICK_M;
         vector pos = Vector(midX - inward[0] * half, lowY - NexoDM_Constants.ZONE_COLLIDER_SINK_M, midZ - inward[2] * half);
         // Yaw that turns the model's +Z (box normal) towards the centre, in the engine's own convention.
-        // R2: vector.VectorToAngles() in scripts/1_core/proto/enconvert.c (line to confirm).
+        // R2: vector.VectorToAngles() in scripts/1_core/proto/enconvert.c:353 (yaw 0 = +Z, growing towards +X: enconvert.c:356-368).
         vector angles = inward.VectorToAngles();
         vector orientation = Vector(angles[0], 0, 0);
         // R2: CGame.CreateStaticObjectUsingP3D(string,vector,vector,float,bool,bool) in

@@ -20,7 +20,7 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 - Configs de versiones anteriores con `"Image"` siguen cargando; esa clave ya no se usa.
 
 ## Zona de juego (muro rojo)
-- Cada mapa tiene un círculo fijo: el cliente pinta un muro rojo translúcido en su borde (paneles de 20 × 15 m, `NexoDM/data/zonewall.p3d`, solo visual y sin colisión) y el servidor no deja salir: 5 veces por segundo devuelve a 1,5 m dentro del borde a cualquier participante vivo que lo haya cruzado.
+- Cada mapa tiene un círculo fijo: el cliente pinta un muro rojo translúcido en su borde (paneles de 20 × 15 m, `NexoDM/data/zonewall.p3d`, solo visual) y la barrera son cajas invisibles con colisión (`NexoDM/data/zonewall_col.p3d`) que crean igual el servidor y cada cliente. Las balas no chocan con ellas. Solo como rescate, el servidor mira una vez por segundo y devuelve a 1,5 m dentro del borde a quien esté a más de 5 m fuera.
 - Solo con la ronda activa. En la pantalla final y sin ronda no hay muro ni límite.
 - Por defecto no hay que configurar nada: centro = centro de los spawns del mapa, radio = spawn más lejano + `SpawnRadius` + 40 m (mínimo 50 m).
 - Para ajustarlo, en cada mapa de `config.json`: `"ZoneCenter": "x,y,z"` (la y se ignora) y `"ZoneRadius"` en metros. Vacío o 0 = automático. Un `ZoneCenter` mal escrito avisa `W_CFG_ZONE` y usa el automático; si queda algún spawn fuera del círculo avisa `W_CFG_ZONE_SPAWN_OUTSIDE`.
