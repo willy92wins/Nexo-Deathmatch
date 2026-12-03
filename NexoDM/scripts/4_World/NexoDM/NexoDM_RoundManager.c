@@ -172,7 +172,7 @@ class NexoDM_RoundManager : Managed
         float centerZ = zoneMap.ZoneCenter[2];
         // One player list per tick; the role is the synced field ApplyRoleToPlayer sets.
         array<Man> players = new array<Man>();
-        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:945.
         game.GetPlayers(players);
         int index = 0;
         for (index = 0; index < players.Count(); index = index + 1)
@@ -180,7 +180,7 @@ class NexoDM_RoundManager : Managed
             PlayerBase player = PlayerBase.Cast(players.Get(index));
             if (!player || player.m_GG_Role != NexoDM_Role.PARTICIPANT)
                 continue;
-            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:517.
             if (!player.IsAlive())
                 continue;
 
@@ -197,10 +197,10 @@ class NexoDM_RoundManager : Managed
             float inside = (radius - NexoDM_Constants.ZONE_PUSHBACK_M) / dist;
             float backX = centerX + dx * inside;
             float backZ = centerZ + dz * inside;
-            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
+            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1176.
             float backY = game.SurfaceY(backX, backZ);
             // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18;
-            // Object.SetPosition(vector) in scripts/3_game/entities/object.c:300.
+            // Object.SetPosition(vector) in scripts/3_game/entities/object.c:294.
             player.SetPosition(Vector(backX, backY, backZ));
         }
 #endif

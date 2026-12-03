@@ -114,7 +114,7 @@ class NexoDM_ZoneWall : Managed
             float midX = (x0 + x1) * 0.5;
             float midZ = (z0 + z1) * 0.5;
             vector inward = Vector(m_CenterX - midX, 0, m_CenterZ - midZ);
-            // R2: vector.Normalized() in scripts/1_core/proto/enconvert.c (vector proto).
+            // R2: vector.Normalized() in scripts/1_core/proto/enconvert.c:156.
             inward = inward.Normalized();
 
             vector mat[4];
