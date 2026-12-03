@@ -519,6 +519,7 @@ modded class PlayerBase
             int assists;
             int deaths;
             int points;
+            int isMe;
             if (!ctx.Read(name))
                 return;
             if (!ctx.Read(kills))
@@ -529,6 +530,8 @@ modded class PlayerBase
                 return;
             if (!ctx.Read(points))
                 return;
+            if (!ctx.Read(isMe))
+                return;
 
             NexoDM_ScoreRow row = new NexoDM_ScoreRow();
             row.name = name;
@@ -536,6 +539,7 @@ modded class PlayerBase
             row.assists = assists;
             row.deaths = deaths;
             row.points = points;
+            row.isMe = (isMe != 0);
             rows.Insert(row);
         }
 

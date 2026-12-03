@@ -10,6 +10,7 @@ class NexoDM_ScoreRow : Managed
     int assists;
     int deaths;
     int points;
+    bool isMe;
 }
 
 class NexoDM_Scoreboard extends UIScriptedMenu
@@ -118,12 +119,15 @@ class NexoDM_Scoreboard extends UIScriptedMenu
             return;
 
         string rowLayout = "NexoDM/gui/layouts/nexodm_scoreboard_row.layout";
+        string rowBgName = "RowBg";
         string rankName = "RankText";
         string nameName = "NameText";
         string kName = "KText";
         string aName = "AText";
         string dName = "DText";
         string pName = "PText";
+        int ownBgColor = ARGB(230, 0, 0, 0);
+        int ownTextColor = ARGB(255, 255, 0, 0);
 
         // Rows arrive ranked best-first (points, then fewer deaths, then earlier score).
         int index = 0;
@@ -150,6 +154,17 @@ class NexoDM_Scoreboard extends UIScriptedMenu
             SetRowText(row, dName, dStr);
             string pStr = data.points.ToString();
             SetRowText(row, pName, pStr);
+
+            if (data.isMe)
+            {
+                SetRowColor(row, rowBgName, ownBgColor);
+                SetRowColor(row, rankName, ownTextColor);
+                SetRowColor(row, nameName, ownTextColor);
+                SetRowColor(row, kName, ownTextColor);
+                SetRowColor(row, aName, ownTextColor);
+                SetRowColor(row, dName, ownTextColor);
+                SetRowColor(row, pName, ownTextColor);
+            }
 
             m_Rows.Insert(row);
         }
@@ -185,6 +200,17 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         TextWidget t = TextWidget.Cast(root.FindAnyWidget(widgetName));
         if (t)
             t.SetText(value);
+    }
+
+    protected void SetRowColor(Widget root, string widgetName, int color)
+    {
+        if (!root)
+            return;
+
+        // R2: Widget.FindAnyWidget(string) in scripts/1_core/proto/enwidgets.c:169; Widget.SetColor(int) in enwidgets.c:144; ARGB in scripts/1_core/proto/proto.c:322.
+        Widget w = root.FindAnyWidget(widgetName);
+        if (w)
+            w.SetColor(color);
     }
 
     void RequestData()
