@@ -90,6 +90,13 @@ modded class PlayerBase
 #endif
         }
 
+        if (rpc_type == NexoDM_RPC.ZONE)
+        {
+            // Server side the body is compiled out, so a client-sent payload is dropped.
+            NexoDM_HandleZoneRPC(ctx);
+            return;
+        }
+
         // Server side the handler body is compiled out, so a client-sent payload is dropped.
         if (rpc_type == NexoDM_RPC.MAP_VOTE_OPTIONS)
         {
@@ -771,6 +778,20 @@ modded class PlayerBase
         if (payload.param3 == 1)
             active = true;
         data.SetRound(payload.param1, payload.param2, active);
+#endif
+    }
+
+    // Fixed play area: x, z, radius of the circle; radius 0 = no wall.
+    protected void NexoDM_HandleZoneRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        Param3<float, float, float> payload = new Param3<float, float, float>(0, 0, 0);
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(payload))
+            return;
+        NexoDM_ZoneWall wall = NexoDM_ZoneWall.Get();
+        if (wall)
+            wall.SetZone(payload.param1, payload.param2, payload.param3);
 #endif
     }
 

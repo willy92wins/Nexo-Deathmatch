@@ -51,6 +51,8 @@ class NexoDM_RoundManager : Managed
     protected ref Timer m_EndStateTimer;
     protected ref Timer m_FreezeTimer;
     protected ref Timer m_AutostartTimer;
+    // Fixed play area: repeating check that keeps participants inside the active map's circle.
+    protected ref Timer m_ZoneTimer;
     protected ref map<string, ref NexoDM_PlayerEntry> m_PlayerEntries;
     protected ref map<string, int> m_WarnLog;
     // GG-01v5: steamIds whose fresh respawn character was equipped DURING creation
@@ -88,6 +90,7 @@ class NexoDM_RoundManager : Managed
         m_EndStateTimer = new Timer();
         m_FreezeTimer = new Timer();
         m_AutostartTimer = new Timer();
+        m_ZoneTimer = new Timer();
         m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         m_WarnLog = new map<string, int>;
         m_GG_BirthEquipped = new set<string>();
@@ -144,6 +147,62 @@ class NexoDM_RoundManager : Managed
 
         EnsureCollections();
         EnsureTimers();
+        // R2: Timer.Run(float,Managed,string,Param,bool) in scripts/3_game/tools/tools.c:595.
+        m_ZoneTimer.Run(NexoDM_Constants.ZONE_CHECK_SEC, this, "TickZone", NULL, true);
+#endif
+    }
+
+    // Fixed play area barrier (server). While a round is ACTIVE, a living participant whose ground
+    // position is past the active map's circle is put back ZONE_PUSHBACK_M inside it, on the same
+    // radial line, on the terrain. The red wall the client draws is only the visual.
+    void TickZone()
+    {
+#ifdef SERVER
+        if (m_State != NexoDM_State.ACTIVE)
+            return;
+        NexoDM_ParsedMap zoneMap = GetActiveMap();
+        if (!zoneMap || zoneMap.ZoneRadius <= 0)
+            return;
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+
+        float radius = zoneMap.ZoneRadius;
+        float centerX = zoneMap.ZoneCenter[0];
+        float centerZ = zoneMap.ZoneCenter[2];
+        // One player list per tick; the role is the synced field ApplyRoleToPlayer sets.
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player || player.m_GG_Role != NexoDM_Role.PARTICIPANT)
+                continue;
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+            if (!player.IsAlive())
+                continue;
+
+            // R2: Object.GetPosition() in scripts/3_game/entities/object.c:287.
+            vector pos = player.GetPosition();
+            float dx = pos[0] - centerX;
+            float dz = pos[2] - centerZ;
+            float distSq = dx * dx + dz * dz;
+            if (distSq <= radius * radius)
+                continue;
+
+            // R2: Math.Sqrt(float) in scripts/1_core/proto/enmath.c:305.
+            float dist = Math.Sqrt(distSq);
+            float inside = (radius - NexoDM_Constants.ZONE_PUSHBACK_M) / dist;
+            float backX = centerX + dx * inside;
+            float backZ = centerZ + dz * inside;
+            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
+            float backY = game.SurfaceY(backX, backZ);
+            // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18;
+            // Object.SetPosition(vector) in scripts/3_game/entities/object.c:300.
+            player.SetPosition(Vector(backX, backY, backZ));
+        }
 #endif
     }
 
@@ -2891,6 +2950,27 @@ class NexoDM_RoundManager : Managed
         rpc.Write(payload);
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
         rpc.Send(player, NexoDM_RPC.HUD_ROUND, true, identity);
+
+        // Fixed play area for the red wall: x, z, radius of the active map; radius 0 = no wall
+        // (round not active), so the client removes it.
+        float zoneX = 0;
+        float zoneZ = 0;
+        float zoneRadius = 0;
+        NexoDM_ParsedMap zoneMap = null;
+        if (activeFlag == 1)
+            zoneMap = GetActiveMap();
+        if (zoneMap)
+        {
+            zoneX = zoneMap.ZoneCenter[0];
+            zoneZ = zoneMap.ZoneCenter[2];
+            zoneRadius = zoneMap.ZoneRadius;
+        }
+        Param3<float, float, float> zonePayload = new Param3<float, float, float>(zoneX, zoneZ, zoneRadius);
+        ScriptRPC zoneRpc = new ScriptRPC();
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        zoneRpc.Write(zonePayload);
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        zoneRpc.Send(player, NexoDM_RPC.ZONE, true, identity);
 #endif
     }
 
@@ -3973,6 +4053,8 @@ class NexoDM_RoundManager : Managed
             m_FreezeTimer = new Timer();
         if (!m_AutostartTimer)
             m_AutostartTimer = new Timer();
+        if (!m_ZoneTimer)
+            m_ZoneTimer = new Timer();
     }
 
     protected void StopTimer(Timer timer)

@@ -57,6 +57,20 @@ class NexoDM_Constants
     static const float MAP_VOTE_VIEW_MIN_HALF_M = 75.0;
     static const float MAP_VOTE_VIEW_ZOOM_OUT = 3.0;
 
+    // Fixed play area (red wall). Auto radius = farthest spawn + SpawnRadius + ZONE_AUTO_PAD_M, at
+    // least ZONE_MIN_RADIUS_M. The server checks every ZONE_CHECK_SEC and puts a participant who
+    // crossed the edge back ZONE_PUSHBACK_M inside it. Wall panels are ZONE_PANEL_WIDTH_M wide (the
+    // model's width) and sunk ZONE_PANEL_SINK_M into the ground. Code-only: per-map overrides are
+    // ZoneCenter/ZoneRadius in config.json.
+    static const float ZONE_AUTO_PAD_M = 40.0;
+    static const float ZONE_MIN_RADIUS_M = 50.0;
+    static const float ZONE_CHECK_SEC = 0.2;
+    static const float ZONE_PUSHBACK_M = 1.5;
+    static const float ZONE_PANEL_WIDTH_M = 20.0;
+    static const float ZONE_PANEL_SINK_M = 2.0;
+    static const int ZONE_PANEL_MIN_COUNT = 8;
+    static const string ZONE_WALL_P3D = "NexoDM\\data\\zonewall.p3d";
+
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
     // constant: no config key.
@@ -85,6 +99,8 @@ class NexoDM_Constants
     static const string KEY_MAPS = "Maps";
     static const string KEY_SPAWN_GROUPS = "SpawnGroups";
     static const string KEY_POINTS = "Points";
+    static const string KEY_ZONE_CENTER = "ZoneCenter";
+    static const string KEY_ZONE_RADIUS = "ZoneRadius";
 
     static const string CFG_VEHICLES = "CfgVehicles ";
     static const string COORD_SEPARATOR = ",";
@@ -103,6 +119,8 @@ class NexoDM_Constants
     static const string RULE_MAPS = "E_CFG_MAPS";
     static const string RULE_MAP_OTHER_WORLD = "W_CFG_MAP_OTHER_WORLD";
     static const string RULE_SPAWN = "E_CFG_SPAWN";
+    static const string RULE_ZONE = "W_CFG_ZONE";
+    static const string RULE_ZONE_SPAWN_OUTSIDE = "W_CFG_ZONE_SPAWN_OUTSIDE";
     static const string RULE_PRESET = "E_CFG_PRESET";
     static const string RULE_KNIFE_INVALID = "E_CFG_KNIFE_INVALID";
     static const string RULE_MAX_PLAYERS_INVALID = "E_CFG_MAX_PLAYERS_INVALID";
