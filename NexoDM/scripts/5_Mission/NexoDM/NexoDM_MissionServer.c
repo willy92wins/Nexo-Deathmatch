@@ -235,10 +235,42 @@ modded class MissionServer
     // vanilla only uses it to kill an unconscious/restrained character choosing respawn
     // (missionserver.c:598-609). Equipping or teleporting from here acts on the corpse — the NEW
     // character is routed through the fresh-character mark above.
+    // B: that same vanilla kill gate is also the downed-kill hole: it races the short KO wake-up,
+    // so when the server processes the respawn the character may already be awake, SetHealth(0) is
+    // skipped and no EEKilled reaches OnPlayerKilled -> the player who downed them is never
+    // credited. Capture the pre-super state and, for a participant in an ACTIVE round, kill the
+    // abandoned body ourselves; the EEKilled then arrives in OnPlayerKilled with a null/self
+    // killer and the Option A fallback credits the last participant attacker.
     // R2: MissionServer.OnClientRespawnEvent(PlayerIdentity,PlayerBase) in scripts/5_mission/mission/missionserver.c:598.
     override void OnClientRespawnEvent(PlayerIdentity identity, PlayerBase player)
     {
+#ifdef SERVER
+        bool wasDowned = player && (player.IsUnconscious() || player.IsRestrained());
+        bool wasAlive = player && player.IsAlive();
+#endif
+
         super.OnClientRespawnEvent(identity, player);
+
+#ifdef SERVER
+        bool aliveAfterSuper = player && player.IsAlive();
+        bool killedByNexo = false;
+
+        // R2: GetGame() in scripts/3_game/gameplay.c:636; DayZGame.IsDedicatedServer() in scripts/3_game/global/game.c:1127.
+        DayZGame respawnGame = GetGame();
+        if (respawnGame && respawnGame.IsDedicatedServer() && aliveAfterSuper && identity)
+        {
+            NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+            if (manager && manager.IsParticipantInActiveRound(identity))
+            {
+                // R2: the vanilla respawn kill, player.SetHealth("", "", 0.0) in scripts/5_mission/mission/missionserver.c:621.
+                player.SetHealth("", "", 0.0);
+                killedByNexo = true;
+            }
+        }
+
+        // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
+        Print("[NexoDM][RESPAWN] downed=" + wasDowned.ToString() + " aliveBefore=" + wasAlive.ToString() + " aliveAfterSuper=" + aliveAfterSuper.ToString() + " killedByNexo=" + killedByNexo.ToString());
+#endif
     }
 
     // R2: MissionServer.OnClientReconnectEvent(PlayerIdentity,PlayerBase) in scripts/5_mission/mission/missionserver.c:620.

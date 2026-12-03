@@ -449,6 +449,31 @@ class NexoDM_RoundManager : Managed
         return m_State;
     }
 
+    // B: MissionServer.OnClientRespawnEvent only has the PlayerIdentity of the abandoned body, and
+    // GetEntry is protected here, so the participant/round check lives on the manager.
+    bool IsParticipantInActiveRound(PlayerIdentity identity)
+    {
+#ifdef SERVER
+        if (!identity)
+            return false;
+
+        if (m_State != NexoDM_State.ACTIVE)
+            return false;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string steamId = identity.GetPlainId();
+        if (steamId == string.Empty)
+            return false;
+
+        NexoDM_PlayerEntry entry = GetEntry(steamId);
+        if (!entry)
+            return false;
+
+        return entry.role == NexoDM_Role.PARTICIPANT;
+#endif
+        return false;
+    }
+
     array<string> GetParticipantIds()
     {
         array<string> ids = new array<string>();
@@ -667,25 +692,35 @@ class NexoDM_RoundManager : Managed
 
         string knifeAttackerId = string.Empty;
         bool attackerIsParticipant = false;
+        string attackerId = string.Empty;
         PlayerBase attacker = ResolveSourcePlayer(source);
         if (attacker)
         {
             PlayerIdentity attackerIdentity = attacker.GetIdentity();
             if (attackerIdentity)
+                attackerId = attackerIdentity.GetPlainId();
+        }
+
+        // A: an ExplosivesBase (grenade) arrives as the damage source and, once thrown, has no
+        // hierarchy root player, so ResolveSourcePlayer is null. The thrower recorded by
+        // NexoDM_ExplosivesBase is the attacker then; the participant checks below are shared by
+        // both paths.
+        if (attackerId == string.Empty)
+            attackerId = ResolveExplosiveOwnerId(source);
+
+        if (attackerId != string.Empty && attackerId != victimId)
+        {
+            NexoDM_PlayerEntry attackerEntry = GetEntry(attackerId);
+            if (attackerEntry && attackerEntry.role == NexoDM_Role.PARTICIPANT)
             {
-                string attackerId = attackerIdentity.GetPlainId();
-                if (attackerId != string.Empty && attackerId != victimId)
-                {
-                    NexoDM_PlayerEntry attackerEntry = GetEntry(attackerId);
-                    if (attackerEntry && attackerEntry.role == NexoDM_Role.PARTICIPANT)
-                    {
-                        attackerIsParticipant = true;
-                        knifeAttackerId = attackerId;
-                        // R2: set.Find/Insert in scripts/1_core/proto/enscript.c:730/:739.
-                        if (victimEntry.damagedBy.Find(attackerId) < 0)
-                            victimEntry.damagedBy.Insert(attackerId);
-                    }
-                }
+                attackerIsParticipant = true;
+                // Knife credit only ever comes from a real player-held source; an explosive owner
+                // never sets knifeAttackerId (isKnife also re-checks the source type below).
+                if (attacker)
+                    knifeAttackerId = attackerId;
+                // R2: set.Find/Insert in scripts/1_core/proto/enscript.c:730/:739.
+                if (victimEntry.damagedBy.Find(attackerId) < 0)
+                    victimEntry.damagedBy.Insert(attackerId);
             }
         }
 
@@ -715,9 +750,9 @@ class NexoDM_RoundManager : Managed
         // Recency-gated there (ATTACKER_CREDIT_WINDOW_MS); a clean finisher sets a valid killer so the
         // fallback never overrides them.
         // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
-        if (attackerIsParticipant && knifeAttackerId != string.Empty)
+        if (attackerIsParticipant)
         {
-            victimEntry.lastAttackerId = knifeAttackerId;
+            victimEntry.lastAttackerId = attackerId;
             victimEntry.lastAttackerTimeMs = GetGame().GetTime();
         }
 
@@ -820,6 +855,16 @@ class NexoDM_RoundManager : Managed
                 killerId = killerIdentity.GetPlainId();
         }
 
+        // A: a grenade/explosive reports itself as killer and, already on the ground, resolves to
+        // no player. Fall back to the thrower recorded by NexoDM_ExplosivesBase; it may be offline
+        // (killerPlayer stays null, the credit below still uses the entry).
+        if (killerId == string.Empty)
+        {
+            killerId = ResolveExplosiveOwnerId(killer);
+            if (killerId != string.Empty)
+                killerPlayer = FindPlayerBySteamId(killerId);
+        }
+
         // E2 fallback: a one-hit knife death (scripted SetHealth 0) reports EEKilled killer as
         // null OR as the victim itself (self-attributed scripted death), so both cases recover
         // the recorded knife attacker to credit the kill (kills counter).
@@ -843,6 +888,16 @@ class NexoDM_RoundManager : Managed
                 killerPlayer = FindPlayerBySteamId(killerId);
             }
         }
+
+        // B5 [verify in-game]: one-line diagnostic of what the engine reported for this death, to
+        // confirm the explosive / knife / downed fallbacks on the server RPT.
+        // R2: Object.GetDebugName(Object) in scripts/3_game/entities/object.c:833.
+        string diagKillerObj = Object.GetDebugName(killer);
+        int diagSinceMs = -1;
+        if (victimEntry.lastAttackerId != string.Empty)
+            diagSinceMs = GetGame().GetTime() - victimEntry.lastAttackerTimeMs;
+        // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
+        Print("[NexoDM][KILL] victim=" + victimId + " killerObj=" + diagKillerObj + " killerId=" + killerId + " lastAttacker=" + victimEntry.lastAttackerId + " sinceMs=" + diagSinceMs.ToString());
 
         // The killer may already be offline (left while the victim bled out or lay KO): the kill
         // still counts on their entry; only the killer cam needs the live body (creditedKiller).
@@ -4004,6 +4059,18 @@ class NexoDM_RoundManager : Managed
         Man rootMan = source.GetHierarchyRootPlayer();
         PlayerBase rootPlayer = PlayerBase.Cast(rootMan);
         return rootPlayer;
+    }
+
+    // A: a thrown ExplosivesBase reports itself as killer/source and has no hierarchy root player
+    // once on the ground; NexoDM_ExplosivesBase keeps the last carrier's steam id for this case.
+    // R2: ExplosivesBase in scripts/4_world/entities/explosivesbase.c:19.
+    protected string ResolveExplosiveOwnerId(Object obj)
+    {
+        ExplosivesBase explosive = ExplosivesBase.Cast(obj);
+        if (!explosive)
+            return string.Empty;
+
+        return explosive.NexoDM_GetOwnerId();
     }
 
     protected void ApplyRoleToOnlinePlayer(string steamId, int role)
