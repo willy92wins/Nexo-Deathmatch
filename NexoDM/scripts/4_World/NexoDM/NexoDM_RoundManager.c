@@ -152,22 +152,32 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // Fixed play area barrier (server). While a round is ACTIVE, a living participant whose ground
-    // position is past the active map's circle is put back ZONE_PUSHBACK_M inside it, on the same
-    // radial line, on the terrain. The red wall the client draws is only the visual.
+    // Fixed play area (server). The barrier is the collider ring NexoDM_ZoneWall builds here and on
+    // every client from the same circle; this keeps the server ring in step with the round (active
+    // map while ACTIVE, none otherwise). Rescue only: a living participant found more than
+    // ZONE_RESCUE_MARGIN_M outside (a glitch through the wall) is put back ZONE_PUSHBACK_M inside,
+    // on the same radial line, on the terrain.
     void TickZone()
     {
 #ifdef SERVER
-        if (m_State != NexoDM_State.ACTIVE)
-            return;
-        NexoDM_ParsedMap zoneMap = GetActiveMap();
+        NexoDM_ZoneWall wall = NexoDM_ZoneWall.Get();
+        NexoDM_ParsedMap zoneMap = null;
+        if (m_State == NexoDM_State.ACTIVE)
+            zoneMap = GetActiveMap();
         if (!zoneMap || zoneMap.ZoneRadius <= 0)
+        {
+            if (wall)
+                wall.SetZone(0, 0, 0);
             return;
+        }
+        if (wall)
+            wall.SetZone(zoneMap.ZoneCenter[0], zoneMap.ZoneCenter[2], zoneMap.ZoneRadius);
         DayZGame game = GetGame();
         if (!game)
             return;
 
         float radius = zoneMap.ZoneRadius;
+        float rescueRadius = radius + NexoDM_Constants.ZONE_RESCUE_MARGIN_M;
         float centerX = zoneMap.ZoneCenter[0];
         float centerZ = zoneMap.ZoneCenter[2];
         // One player list per tick; the role is the synced field ApplyRoleToPlayer sets.
@@ -189,7 +199,7 @@ class NexoDM_RoundManager : Managed
             float dx = pos[0] - centerX;
             float dz = pos[2] - centerZ;
             float distSq = dx * dx + dz * dz;
-            if (distSq <= radius * radius)
+            if (distSq <= rescueRadius * rescueRadius)
                 continue;
 
             // R2: Math.Sqrt(float) in scripts/1_core/proto/enmath.c:305.
@@ -202,6 +212,11 @@ class NexoDM_RoundManager : Managed
             // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18;
             // Object.SetPosition(vector) in scripts/3_game/entities/object.c:294.
             player.SetPosition(Vector(backX, backY, backZ));
+            string rescueMessage = "zone rescue: participant outside the wall by ";
+            float outsideBy = dist - radius;
+            rescueMessage = rescueMessage + outsideBy.ToString();
+            rescueMessage = rescueMessage + " m";
+            LogRound(rescueMessage);
         }
 #endif
     }
