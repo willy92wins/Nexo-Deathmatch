@@ -412,18 +412,17 @@ class NexoDM_MapVote extends UIScriptedMenu
         if (measuredPxPerM <= 0)
             return;
 
-        // fitScale just frames the spawn area; the view then zooms out while roads are still drawn.
+        // fitScale just frames the spawn area; the view then zooms out from it.
         float scale = rowMap.GetScale();
         float fitScale = scale * measuredPxPerM * metresPerPx;
         float targetScale = fitScale * NexoDM_Constants.MAP_VOTE_VIEW_ZOOM_OUT;
-        if (targetScale > NexoDM_Constants.MAP_VOTE_ROAD_SCALE)
-            targetScale = NexoDM_Constants.MAP_VOTE_ROAD_SCALE;
-        if (targetScale < fitScale)
-            targetScale = fitScale;
         if (Math.AbsFloat(targetScale - scale) > targetScale * 0.01)
         {
+            // The engine may clamp the scale: when it no longer moves, this is the widest view it gives.
             rowMap.SetScale(targetScale);
-            return;
+            float appliedScale = rowMap.GetScale();
+            if (Math.AbsFloat(appliedScale - scale) > targetScale * 0.01)
+                return;
         }
 
         if (m_MapFramed.Get(index) == 1)

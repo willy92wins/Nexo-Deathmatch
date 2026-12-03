@@ -14,7 +14,8 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 
 ## Miniatura de mapa en la votación
 - Cada fila de la votación muestra el mapa del juego (el de la tecla M) centrado en la arena: el centro de todos los puntos de spawn de ese mapa, con el zoom justo para que quepan todos y un margen. No hay imágenes ni nada que configurar: una zona nueva añadida solo en `config.json` sale con su trozo de mapa sin tocar el PBO.
-- El margen es fijo en el código (`NexoDM_Constants.MAP_VOTE_VIEW_*`): la caja de los spawns ×1,25, más `SpawnRadius` y 30 m por lado, con al menos 75 m de semieje. Sobre eso se aleja hasta ×1,5 (`MAP_VOTE_VIEW_ZOOM_OUT`), pero sin pasar de la escala a partir de la que el juego deja de dibujar los caminos (`MAP_VOTE_ROAD_SCALE`). Una arena tan grande que no quepa por debajo de esa escala sale entera, aunque sin caminos.
+- El margen es fijo en el código (`NexoDM_Constants.MAP_VOTE_VIEW_*`): la caja de los spawns ×1,25, más `SpawnRadius` y 30 m por lado, con al menos 75 m de semieje. Sobre eso se aleja ×3 (`MAP_VOTE_VIEW_ZOOM_OUT`): para ver más o menos mapa se cambia solo ese número.
+- A esa distancia DayZ no dibuja los caminos ni deja alejarse más, así que `NexoDM/config.cpp` cambia tres valores de `MapDefaults` (`ptsPerSquareRoad`, `ptsPerSquareFor` y `scaleMax = 2.2`). Son comunes a todos los mapas 2D del juego: otros mapas pueden alejarse más que antes y enseñar caminos y bosque desde más lejos. Una arena mucho más grande que las de serie se queda en `scaleMax`.
 - La miniatura no se puede arrastrar ni hacer zoom, y no lleva marcadores.
 - Configs de versiones anteriores con `"Image"` siguen cargando; esa clave ya no se usa.
 

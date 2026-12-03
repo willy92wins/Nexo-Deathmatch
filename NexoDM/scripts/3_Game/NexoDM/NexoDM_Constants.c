@@ -50,14 +50,12 @@ class NexoDM_Constants
     // F12 (D12): each vote row shows the game map around the arena. The server frames the bounding
     // box of every spawn point: half-extents scaled by MAP_VOTE_VIEW_SCALE, plus the spawn radius and
     // MAP_VOTE_VIEW_PAD_M, never below MAP_VOTE_VIEW_MIN_HALF_M. Metres. Code-only: no config key.
-    // The client then zooms out by MAP_VOTE_VIEW_ZOOM_OUT (the knob for how much map shows), but not
-    // past MAP_VOTE_ROAD_SCALE: above a MapWidget scale of about 0.8 the engine stops drawing roads
-    // (seen at 1080p: 0.78 draws them, 0.81 does not). An arena that needs more to fit still gets it.
+    // The client then zooms out by MAP_VOTE_VIEW_ZOOM_OUT: the one knob for how much map shows.
+    // Roads at that distance need the MapDefaults values in NexoDM/config.cpp.
     static const float MAP_VOTE_VIEW_SCALE = 1.25;
     static const float MAP_VOTE_VIEW_PAD_M = 30.0;
     static const float MAP_VOTE_VIEW_MIN_HALF_M = 75.0;
-    static const float MAP_VOTE_VIEW_ZOOM_OUT = 1.5;
-    static const float MAP_VOTE_ROAD_SCALE = 0.77;
+    static const float MAP_VOTE_VIEW_ZOOM_OUT = 3.0;
 
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
