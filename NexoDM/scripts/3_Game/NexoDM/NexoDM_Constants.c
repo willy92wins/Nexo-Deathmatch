@@ -57,6 +57,29 @@ class NexoDM_Constants
     static const float MAP_VOTE_VIEW_MIN_HALF_M = 75.0;
     static const float MAP_VOTE_VIEW_ZOOM_OUT = 3.0;
 
+    // Fixed play area (red wall). Auto radius = farthest spawn + SpawnRadius + ZONE_AUTO_PAD_M, at
+    // least ZONE_MIN_RADIUS_M. The barrier is collision: invisible ZONE_COLLIDER_P3D boxes along the
+    // circle, created locally with the same geometry on the server and on every client. Every
+    // ZONE_CHECK_SEC the server syncs those boxes with the round and, only as a rescue for someone
+    // who got through by a glitch, puts a participant found more than ZONE_RESCUE_MARGIN_M outside
+    // back ZONE_PUSHBACK_M inside. Visual panels are ZONE_PANEL_WIDTH_M wide (the model's width) and
+    // sunk ZONE_PANEL_SINK_M. Code-only: per-map overrides are ZoneCenter/ZoneRadius in config.json.
+    static const float ZONE_AUTO_PAD_M = 40.0;
+    static const float ZONE_MIN_RADIUS_M = 50.0;
+    static const float ZONE_CHECK_SEC = 1.0;
+    static const float ZONE_RESCUE_MARGIN_M = 5.0;
+    static const float ZONE_PUSHBACK_M = 1.5;
+    static const float ZONE_PANEL_WIDTH_M = 20.0;
+    static const float ZONE_PANEL_SINK_M = 2.0;
+    static const int ZONE_PANEL_MIN_COUNT = 8;
+    static const string ZONE_WALL_P3D = "NexoDM\\data\\zonewall.p3d";
+    // Collider: geometry-only box, 20.5 m wide (covers every chord, which is at most 20 m), 1 m thick,
+    // 60 m tall, origin at the bottom centre. Its base goes ZONE_COLLIDER_SINK_M under the lower end
+    // of its chord so no slope leaves a gap under it or a top low enough to jump.
+    static const string ZONE_COLLIDER_P3D = "NexoDM\\data\\zonewall_col.p3d";
+    static const float ZONE_COLLIDER_SINK_M = 20.0;
+    static const float ZONE_COLLIDER_HALF_THICK_M = 0.5;
+
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
     // constant: no config key.
@@ -85,6 +108,8 @@ class NexoDM_Constants
     static const string KEY_MAPS = "Maps";
     static const string KEY_SPAWN_GROUPS = "SpawnGroups";
     static const string KEY_POINTS = "Points";
+    static const string KEY_ZONE_CENTER = "ZoneCenter";
+    static const string KEY_ZONE_RADIUS = "ZoneRadius";
 
     static const string CFG_VEHICLES = "CfgVehicles ";
     static const string COORD_SEPARATOR = ",";
@@ -103,6 +128,8 @@ class NexoDM_Constants
     static const string RULE_MAPS = "E_CFG_MAPS";
     static const string RULE_MAP_OTHER_WORLD = "W_CFG_MAP_OTHER_WORLD";
     static const string RULE_SPAWN = "E_CFG_SPAWN";
+    static const string RULE_ZONE = "W_CFG_ZONE";
+    static const string RULE_ZONE_SPAWN_OUTSIDE = "W_CFG_ZONE_SPAWN_OUTSIDE";
     static const string RULE_PRESET = "E_CFG_PRESET";
     static const string RULE_KNIFE_INVALID = "E_CFG_KNIFE_INVALID";
     static const string RULE_MAX_PLAYERS_INVALID = "E_CFG_MAX_PLAYERS_INVALID";

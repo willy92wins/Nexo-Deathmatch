@@ -44,6 +44,11 @@ modded class MissionGameplay
             hudData.ClearMapVote();
         }
 
+        // Fixed play area: the red wall panels are local objects of this mission.
+        NexoDM_ZoneWall zoneWall = NexoDM_ZoneWall.Get();
+        if (zoneWall)
+            zoneWall.Clear();
+
         // F3 p3: never leak the killer camera past the mission.
         NexoDM_KillerCam killerCam = NexoDM_KillerCam.Get();
         if (killerCam)
