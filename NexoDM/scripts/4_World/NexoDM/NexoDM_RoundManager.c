@@ -1486,7 +1486,7 @@ class NexoDM_RoundManager : Managed
     }
 
     // G3-G5: answer a client's SCOREBOARD_REQ with the participant table (server-authoritative).
-    // Serialized as count + per-row [name, kills, assists, deaths, points]; the client
+    // Serialized as count + per-row [name, kills, assists, deaths, points, isMe]; the client
     // reads the same order in NexoDM_PlayerBase.NexoDM_HandleScoreboardDataRPC.
     void OnScoreboardRequest(PlayerIdentity sender)
     {
@@ -1555,6 +1555,8 @@ class NexoDM_RoundManager : Managed
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57 (raw primitives/strings).
         rpc.Write(count);
 
+        string senderSteamId = sender.GetPlainId();
+
         for (a = 0; a < count; a = a + 1)
         {
             NexoDM_PlayerEntry entry = ranked.Get(a);
@@ -1563,12 +1565,16 @@ class NexoDM_RoundManager : Managed
             int rAssists = entry.assists;
             int rDeaths = entry.deaths;
             int rPoints = entry.points;
+            int isMe = 0;
+            if (entry.steamId == senderSteamId)
+                isMe = 1;
 
             rpc.Write(name);
             rpc.Write(rKills);
             rpc.Write(rAssists);
             rpc.Write(rDeaths);
             rpc.Write(rPoints);
+            rpc.Write(isMe);
         }
 
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
