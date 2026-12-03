@@ -135,7 +135,10 @@ class NexoDM_ZoneWall : Managed
         // Yaw that turns the model's +Z (box normal) towards the centre, in the engine's own convention.
         // R2: vector.VectorToAngles() in scripts/1_core/proto/enconvert.c:353 (yaw 0 = +Z, growing towards +X: enconvert.c:356-368).
         vector angles = inward.VectorToAngles();
-        vector orientation = Vector(angles[0], 0, 0);
+        // CreateStaticObjectUsingP3D takes yaw, pitch, roll in RADIANS, unlike Object.SetOrientation (degrees):
+        // measured in game, server and client, DayZDiag 1.30. With degrees the boxes stand at wrong angles and leave gaps.
+        // R2: Math.DEG2RAD in scripts/1_core/proto/enmath.c:17.
+        vector orientation = Vector(angles[0] * Math.DEG2RAD, 0, 0);
         // R2: CGame.CreateStaticObjectUsingP3D(string,vector,vector,float,bool,bool) in
         // scripts/3_game/global/game.c:680. createLocal = true: one object per machine, never replicated.
         Object collider = game.CreateStaticObjectUsingP3D(NexoDM_Constants.ZONE_COLLIDER_P3D, pos, orientation, 1.0, true);
