@@ -47,8 +47,21 @@ if (observed["FAIL"], observed["WARN"]) != (fails, warns):
     die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
         % (observed["FAIL"], observed["WARN"], fails, warns))
 report = "\n".join(lines[begin:foot[0] + 1])
-mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
-van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
+mod_layouts = None
+van = None
+
+def get_mod_layouts():
+    global mod_layouts
+    if mod_layouts is None:
+        mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
+    return mod_layouts
+
+def get_vanilla():
+    global van
+    if van is None:
+        van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
+    return van
+
 for line in report.splitlines():
     m = re.search(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)", line)
     if not m:
@@ -60,11 +73,11 @@ for line in report.splitlines():
         print(sev, rule, f"{f}:{ln}", "?", src.strip()[:100]); continue
     name, concat = nm.group(1), bool(nm.group(2))
     if concat:
-        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), mod_layouts)), key=int)
+        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), get_mod_layouts())), key=int)
         verdict = "CONCAT indices=" + ",".join(idx)
-    elif re.search(r"\b%s\b" % re.escape(name), van):
+    elif re.search(r"\b%s\b" % re.escape(name), get_vanilla()):
         verdict = "VANILLA day_z_hud.layout"
-    elif re.search(r"\b%s\b" % re.escape(name), mod_layouts):
+    elif re.search(r"\b%s\b" % re.escape(name), get_mod_layouts()):
         verdict = "IN-MOD-LAYOUT"
     else:
         verdict = "MISSING"
