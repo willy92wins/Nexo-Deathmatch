@@ -255,10 +255,29 @@ class StringTableFixtureTest(unittest.TestCase):
     def test_literal_percent_is_text(self):
         row = ["key_pct", "100% done"] + ["100% done"] * 13
         self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+        row[EXPECTED_HEADER.index("french")] = "50% fait"
+        self.assertEqual(
+            check_stringtable([EXPECTED_HEADER, row]),
+            [],
+            "differing literal percentages must not be a placeholder error",
+        )
         row[EXPECTED_HEADER.index("french")] = "100% fait %1"
         errors = check_stringtable([EXPECTED_HEADER, row])
         self.assertTrue(errors)
         self.assertIn("%1 added", errors[0])
+        self.assertNotIn("%1 missing", errors[0])
+
+    def test_placeholder_extraction_boundaries(self):
+        self.assertEqual(
+            extract_numbered_placeholders("%1 %9"),
+            collections.Counter({"%1": 1, "%9": 1}),
+        )
+        extracted = extract_numbered_placeholders("%10 %%1 100%")
+        self.assertEqual(
+            extracted,
+            collections.Counter(),
+            "%%1, %10 and bare percentages must not be extracted",
+        )
 
     def test_placeholder_equal_multiplicity_accepted(self):
         row = ["key_repeat", "%1 and %1 and %2"] + ["%2, %1, %1"] * 13
