@@ -33,7 +33,7 @@ class UIClassifyTests(unittest.TestCase):
         def read_text(path, *args, **kwargs):
             if str(path).replace("\\", "/").endswith("/day_z_hud.layout"):
                 if not allow_layout:
-                    self.fail("Classifier accessed the layout after validator failure")
+                    self.fail("Classifier accessed the vanilla layout unexpectedly")
                 return "VanillaWidget"
             return real_read_text(path, *args, **kwargs)
 
@@ -51,6 +51,10 @@ class UIClassifyTests(unittest.TestCase):
 
     def test_completed_clean_report_preserves_output(self):
         status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=True)
+        self.assertEqual((status, out, err), (0, "", ""))
+
+    def test_clean_report_does_not_touch_optional_vanilla_layout(self):
+        status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=False)
         self.assertEqual((status, out, err), (0, "", ""))
 
     def test_completed_warn_and_fail_report_still_classifies(self):
@@ -88,7 +92,7 @@ class UIClassifyTests(unittest.TestCase):
             "   [WARN] UI-STR-STRINGTABLE-EMPTY  source assets/stringtable.csv\n"
             "   -> 0 FAIL, 2 WARN\n"
         )
-        self.assertEqual(self.run_classifier(2, report, allow_layout=True), (0, "", ""))
+        self.assertEqual(self.run_classifier(2, report), (0, "", ""))
 
     def test_matching_footer_and_exit_do_not_hide_missing_body(self):
         status, out, err = self.run_classifier(1, "== NexoDM\n   -> 1 FAIL, 0 WARN\n")
