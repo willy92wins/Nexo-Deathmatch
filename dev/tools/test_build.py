@@ -1,0 +1,132 @@
+"""Packaging gate tests; the fake builder cannot touch the real destination."""
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import build
+
+
+def string(text):
+    return text.encode("ascii") + b"\0"
+
+
+def archive(prefix="NexoDM", entries=(("Config.cpp", b"alpha", 0),)):
+    props = string("") + struct.pack("<5I", 0x56657273, 0, 0, 0, 0)
+    props += string("product") + string("dayz ugc") + string("prefix") + string(prefix) + string("")
+    headers = b"".join(string(name) + struct.pack("<5I", mime, 0, 0, 0, len(body))
+                       for name, body, mime in entries)
+    return props + headers + bytes(21) + b"".join(body for _, body, _ in entries) + bytes(21)
+
+
+class BuildGate(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.src = self.root / "source"
+        self.src.mkdir()
+        (self.src / "$PBOPREFIX$").write_text("NexoDM\n", encoding="ascii")
+        (self.src / "Config.cpp").write_bytes(b"alpha")
+        self.dest = self.root / "package" / "addons"
+        self.dest.mkdir(parents=True)
+        self.final = self.dest / build.PBO_NAME
+        self.old = archive(entries=(("Config.cpp", b"old!!", 0),))
+        self.final.write_bytes(self.old)
+        self.scratch_paths = []
+
+    def build(self, candidate, returncode=0):
+        def fake(cmd, **_kwargs):
+            stage = Path(cmd[2])
+            scratch = Path(next(item[6:] for item in cmd if item.startswith("-temp=")))
+            self.assertNotEqual(stage, self.dest)
+            self.assertFalse((stage / build.PBO_NAME).exists())
+            self.scratch_paths.extend([stage, scratch])
+            if candidate is not None:
+                (stage / build.PBO_NAME).write_bytes(candidate)
+            return subprocess.CompletedProcess(cmd, returncode, "", "")
+
+        with patch.object(build.subprocess, "run", fake):
+            try:
+                return build.pack(self.src, self.dest, "fake")
+            finally:
+                self.assertEqual(len(self.scratch_paths), 2)
+                for path in self.scratch_paths:
+                    self.assertFalse(path.exists(), f"temporary directory retained: {path}")
+
+    def reject(self, candidate, message, returncode=0):
+        with self.assertRaisesRegex(build.BuildError, message):
+            self.build(candidate, returncode)
+        self.assertEqual(self.final.read_bytes(), self.old)
+
+    def test_promotes_correct_payload(self):
+        candidate = archive()
+        count, size, prefix, final = self.build(candidate)
+        self.assertEqual((count, size, prefix, final), (1, len(candidate), "NexoDM", self.final))
+        self.assertEqual(final.read_bytes(), candidate)
+
+    def test_no_new_output_does_not_consider_old_destination(self):
+        self.reject(None, "did not produce a new PBO")
+
+    def test_staged_bytes_from_old_sources_are_rejected(self):
+        self.reject(self.old, "differs from source")
+
+    def test_wrong_prefix(self):
+        self.reject(archive(prefix="different"), "wrong PBO prefix")
+
+    def test_truncated_payload(self):
+        self.reject(archive()[:-22], "truncated PBO payload")
+
+    def test_packonly_includes_prefix_marker(self):
+        candidate = archive(entries=(("Config.cpp", b"alpha", 0), ("$pboprefix$", (self.src / "$PBOPREFIX$").read_bytes(), 0)))
+        self.assertEqual(self.build(candidate)[0], 2)
+
+    def test_declared_file_without_body(self):
+        bad = archive()[:-26]
+        self.reject(bad, "truncated PBO payload")
+
+    def test_missing_whole_footer(self):
+        self.reject(archive()[:-21], "invalid PBO footer")
+
+    def test_invalid_footer(self):
+        self.reject(archive()[:-1], "invalid PBO footer")
+
+    def test_duplicate_entries(self):
+        self.reject(archive(entries=(("CONFIG.cpp", b"alpha", 0), ("config.cpp", b"alpha", 0))), "duplicate PBO path")
+
+    def test_unexpected_compression(self):
+        self.reject(archive(entries=(("Config.cpp", b"alpha", 1),)), "unexpected compression")
+
+    def test_returncode_prevents_promotion(self):
+        self.reject(archive(), "AddonBuilder rc=4", 4)
+
+    def test_wrong_entry_name(self):
+        self.reject(archive(entries=(("Other.cpp", b"alpha", 0),)), "unexpected PBO path")
+
+    def test_promotes_one_generated_root_entry(self):
+        candidate = archive(entries=(("Config.cpp", b"alpha", 0), ("texHeaders.bin", b"generated", 0)))
+        self.assertEqual(self.build(candidate)[0], 2)
+        self.assertEqual(self.final.read_bytes(), candidate)
+
+    def test_generated_entry_does_not_allow_other_extras(self):
+        self.reject(archive(entries=(("Config.cpp", b"alpha", 0), ("texHeaders.bin", b"generated", 0),
+                                     ("Note.txt", b"extra", 0))), "unexpected PBO path")
+
+    def test_generated_name_cannot_collide_with_source(self):
+        (self.src / "texHeaders.bin").write_bytes(b"source")
+        self.reject(archive(entries=(("Config.cpp", b"alpha", 0), ("texHeaders.bin", b"generated", 0))),
+                    "generated path collides with source")
+
+    def test_empty_generated_file_rejected(self):
+        self.reject(archive(entries=(("Config.cpp", b"alpha", 0), ("texHeaders.bin", b"", 0))),
+                    "wrong generated payload size")
+
+    def test_source_still_checked_with_generated_entry(self):
+        self.reject(archive(entries=(("Config.cpp", b"stale", 0), ("texHeaders.bin", b"generated", 0))),
+                    "PBO payload differs from source")
+
+
+if __name__ == "__main__":
+    unittest.main()
