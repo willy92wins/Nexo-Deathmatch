@@ -1,71 +1,165 @@
-"""Pack NexoDM/ into build/@NexoDM/addons/NexoDM.pbo with AddonBuilder -packonly (no binarize, no signing).
+"""Pack NexoDM with AddonBuilder -packonly and verify before replacing the output."""
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
 
-Then checks that every source file is inside the PBO and nothing unexpected was added.
-Exit 0 = packed and content matches. Signing is done by the server owner with their own key.
-Usage: python dev/tools/build.py
-"""
-import os, struct, subprocess, sys, tempfile
-
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SRC = os.path.join(ROOT, "NexoDM")
-DEST = os.path.join(ROOT, "build", "@NexoDM", "addons")
-TOOLS = os.environ.get("DAYZ_TOOLS_BIN", r"C:\Program Files (x86)\Steam\steamapps\common\DayZ Tools\Bin")
-ADDON_BUILDER = os.path.join(TOOLS, "AddonBuilder", "AddonBuilder.exe")
-GENERATED = {"$pboprefix$", "$pboprefix$.txt", "texheaders.bin"}
-SKIP_SOURCE = {"$pboprefix$"}
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "NexoDM"
+DEST = ROOT / "build" / "@NexoDM" / "addons"
+TOOLS = Path(os.environ.get("DAYZ_TOOLS_BIN", r"C:\Program Files (x86)\Steam\steamapps\common\DayZ Tools\Bin"))
+ADDON_BUILDER = TOOLS / "AddonBuilder" / "AddonBuilder.exe"
+PBO_NAME = "NexoDM.pbo"
+VERS = 0x56657273
+HEADER = struct.Struct("<5I")
+MAX_FIELD = 4096
+GENERATED = "texheaders.bin"  # Optional root entry emitted by AddonBuilder packonly.
 
 
-def pbo_entries(path):
-    names = []
-    with open(path, "rb") as f:
-        def rz():
-            b = b""
-            while True:
-                c = f.read(1)
-                if c in (b"\0", b""):
-                    return b.decode("utf-8", "replace")
-                b += c
-        while True:
-            name = rz()
-            mime, _o, _r, _t, _s = struct.unpack("<5I", f.read(20))
-            if name == "" and mime == 0x56657273:
-                while rz():
-                    pass
-                continue
-            if name == "":
-                break
-            names.append(name.replace("\\", "/").lower())
-    return names
+class BuildError(Exception):
+    pass
+
+
+def read_exact(stream, size, what):
+    data = stream.read(size)
+    if len(data) != size:
+        raise BuildError(f"truncated {what}")
+    return data
+
+
+def cstring(stream):
+    data = bytearray()
+    for _ in range(MAX_FIELD + 1):
+        byte = read_exact(stream, 1, "PBO header string")
+        if byte == b"\0":
+            return bytes(data).decode("utf-8")
+        data.extend(byte)
+    raise BuildError("PBO header string exceeds bound")
 
 
 def source_files(src):
-    out = []
-    for base, _, names in os.walk(src):
-        for n in names:
-            if n.lower() in SKIP_SOURCE:
+    expected = {}
+    for path in sorted(src.rglob("*")):
+        if not path.is_file():
+            continue
+        name = path.relative_to(src).as_posix().casefold()
+        if name in expected:
+            raise BuildError(f"duplicate source path: {name}")
+        expected[name] = path
+    if not (expected.keys() - {"$pboprefix$"}):
+        raise BuildError("no source files")
+    return expected
+
+
+def validate_pbo(pbo, src, prefix):
+    expected = source_files(src)
+    if GENERATED in expected:
+        raise BuildError(f"generated path collides with source: {GENERATED}")
+    entries = {}
+    with pbo.open("rb") as stream:
+        if cstring(stream) or HEADER.unpack(read_exact(stream, 20, "PBO version record")) != (VERS, 0, 0, 0, 0):
+            raise BuildError("missing PBO property header")
+        props = {}
+        for _ in range(65):
+            key = cstring(stream).casefold()
+            if not key:
+                break
+            if key in props:
+                raise BuildError(f"duplicate PBO property: {key}")
+            props[key] = cstring(stream)
+        else:
+            raise BuildError("too many PBO properties")
+        if props.get("prefix") != prefix:
+            raise BuildError(f"wrong PBO prefix: {props.get('prefix')!r}, expected {prefix!r}")
+
+        while True:
+            name = cstring(stream).replace("\\", "/").casefold()
+            header = HEADER.unpack(read_exact(stream, 20, "PBO file entry"))
+            if not name:
+                if any(header):
+                    raise BuildError("invalid PBO end of header")
+                break
+            if name in entries:
+                raise BuildError(f"duplicate PBO path: {name}")
+            if name not in expected and name != GENERATED:
+                raise BuildError(f"unexpected PBO path: {name}")
+            mime, original_size, _, _, size = header
+            if mime:
+                raise BuildError(f"unexpected compression in packonly entry: {name}")
+            if name == GENERATED:
+                if not size or original_size not in (0, size):
+                    raise BuildError(f"wrong generated payload size: {name}")
+            elif original_size not in (0, size) or size != expected[name].stat().st_size:
+                raise BuildError(f"wrong PBO payload size: {name}")
+            entries[name] = size
+
+        # Some packonly builds include the marker; if present its bytes also have to match.
+        missing = expected.keys() - entries.keys() - {"$pboprefix$"}
+        if missing:
+            raise BuildError(f"missing PBO paths: {sorted(missing)[:10]}")
+
+        for name, size in entries.items():
+            if name == GENERATED:
+                # Not a source file: validate extent only, not the format of its generated bytes.
+                remaining = size
+                while remaining:
+                    length = min(remaining, 1024 * 1024)
+                    read_exact(stream, length, f"PBO payload: {name}")
+                    remaining -= length
                 continue
-            out.append(os.path.relpath(os.path.join(base, n), src).replace("\\", "/").lower())
-    return out
+            with expected[name].open("rb") as source:
+                remaining = size
+                while remaining:
+                    length = min(remaining, 1024 * 1024)
+                    payload = read_exact(stream, length, f"PBO payload: {name}")
+                    if payload != read_exact(source, length, f"source file: {name}"):
+                        raise BuildError(f"PBO payload differs from source: {name}")
+                    remaining -= length
+                if source.read(1):
+                    raise BuildError(f"source length changed during build: {name}")
+
+        # AddonBuilder packonly emits a NUL and a 20-byte footer. Also allow
+        # archives without an optional footer; no arbitrary trailing bytes.
+        footer = stream.read(22)
+        if footer and (len(footer) != 21 or footer[0] != 0):
+            raise BuildError("invalid PBO footer")
+    return len(entries)
+
+
+def pack(src, dest, builder):
+    src, dest = Path(src), Path(dest)
+    prefix = (src / "$PBOPREFIX$").read_text(encoding="ascii").strip()
+    if not prefix or "\0" in prefix or "\n" in prefix or "\r" in prefix:
+        raise BuildError("invalid $PBOPREFIX$")
+    dest.mkdir(parents=True, exist_ok=True)
+    # Use the same volume for a final atomic replacement; never hand the
+    # published destination to AddonBuilder, even with -clear.
+    with tempfile.TemporaryDirectory(prefix=".nexodm-stage-", dir=dest.parent) as stage:
+        with tempfile.TemporaryDirectory(prefix="nexodm-scratch-") as scratch:
+            candidate = Path(stage) / PBO_NAME
+            result = subprocess.run(
+                [str(builder), str(src), stage, "-packonly", "-clear", f"-prefix={prefix}", f"-temp={scratch}"],
+                capture_output=True, text=True, errors="replace", timeout=180,
+            )
+            if result.returncode:
+                raise BuildError(f"AddonBuilder rc={result.returncode}: {(result.stderr or result.stdout)[-2000:]}")
+            if not candidate.is_file():
+                raise BuildError("AddonBuilder did not produce a new PBO")
+            count = validate_pbo(candidate, src, prefix)
+            byte_count = candidate.stat().st_size
+            output = dest / PBO_NAME
+            os.replace(candidate, output)
+    return count, byte_count, prefix, output
 
 
 def main():
-    prefix = open(os.path.join(SRC, "$PBOPREFIX$"), encoding="ascii").read().strip()
-    os.makedirs(DEST, exist_ok=True)
-    temp = tempfile.mkdtemp(prefix="nexodm_build_")
-    cmd = [ADDON_BUILDER, SRC, DEST, "-packonly", "-clear", f"-prefix={prefix}", f"-temp={temp}"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    pbo = os.path.join(DEST, "NexoDM.pbo")
-    print("AddonBuilder rc", r.returncode)
-    if r.returncode != 0 or not os.path.isfile(pbo):
-        print(r.stdout[-2000:], r.stderr[-2000:])
-        sys.exit(f"FAIL pack rc={r.returncode}")
-    entries = set(pbo_entries(pbo))
-    expected = set(source_files(SRC))
-    missing = sorted(expected - entries)
-    extra = sorted(e for e in entries - expected if e.split("/")[-1] not in GENERATED)
-    if missing or extra:
-        sys.exit(f"FAIL content: missing={missing[:10]} extra={extra[:10]}")
-    print(f"ok NexoDM: {len(expected)} files, {os.path.getsize(pbo)} bytes, prefix {prefix}, {pbo}")
+    try:
+        count, byte_count, prefix, path = pack(SRC, DEST, ADDON_BUILDER)
+    except (BuildError, OSError, UnicodeError, subprocess.SubprocessError) as error:
+        sys.exit(f"FAIL {error}")
+    print(f"ok NexoDM: {count} files, {byte_count} bytes, prefix {prefix}, {path}")
 
 
 if __name__ == "__main__":
