@@ -79,7 +79,19 @@ def load_buildings(path):
 
 
 with open(ROADS, encoding="utf-8") as road_file:
-    roads = [o for o in json.load(road_file)["objects"] if not o["is_bridge"]]
+    objects = json.load(road_file)["objects"]
+
+# Reject an invalid road export before processing any zone or replacing a report.
+# Bridges stay excluded before their positions are inspected.
+roads = []
+for idx, road in enumerate(objects):
+    if road["is_bridge"]:
+        continue
+    for axis, coord in enumerate(road["pos"]):
+        if not math.isfinite(coord):
+            die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
+                % (idx, road.get("p3d"), axis, coord))
+    roads.append(road)
 
 bld = load_buildings(MGP)
 
