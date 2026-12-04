@@ -63,6 +63,22 @@ class SpawnToolTests(unittest.TestCase):
         self.assertEqual(len(data[0]["SpawnGroups"]), 3)
         self.assertEqual(sum(len(group["Points"]) for group in data[0]["SpawnGroups"]), 6)
 
+    def test_sparse_zone_emits_only_nonempty_groups(self):
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road"}
+        ]
+        status, report = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([zone["Name"] for zone in data], ["Kamyshovo"])
+        groups = data[0]["SpawnGroups"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["Name"], "Kamyshovo_1")
+        self.assertEqual(groups[0]["Points"], ["12205.0,0.0,3458.0"])
+        self.assertIn(
+            "group 1 (1):", report
+        )
+
     def test_no_candidates_preserves_previous_destination(self):
         status, report = self.run_tool([])
         self.assertIn("no spawn candidates in any zone", str(status))

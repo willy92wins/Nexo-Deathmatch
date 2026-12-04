@@ -62,17 +62,18 @@ for name, cx, cz, cls in ZONES:
                 pick.append(c)
             if len(pick) == PER:
                 break
-        groups.append(pick)
+        if pick:
+            groups.append((g, pick))
     ys = [c[1] for c in cand]
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
           f"Y {min(ys):.1f}-{max(ys):.1f}")
-    for i, gp in enumerate(groups):
-        print(f"  group {i+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
+    for gi, gp in groups:
+        print(f"  group {gi+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
     out.append({"Name": name, "World": "ChernarusPlus", "SpawnRadius": 3,
-                "SpawnGroups": [{"Name": f"{name}_{'NES'[i] if False else i+1}",
+                "SpawnGroups": [{"Name": f"{name}_{gi+1}",
                                  "Points": ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp]}
-                                for i, gp in enumerate(groups)]})
+                                for gi, gp in groups]})
 if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), indent=2)
