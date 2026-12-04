@@ -77,3 +77,19 @@ class UIClassifyTests(unittest.TestCase):
                 self.assertNotEqual(status, 0)
                 self.assertEqual(out, "")
                 self.assertTrue(err.strip())
+
+    def test_completed_report_counts_nonclassifiable_findings(self):
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI-STR-NO-STRINGTABLE  (addon)\n"
+            "         [WARN] continuation, not a second finding\n"
+            "   [WARN] UI-STR-STRINGTABLE-EMPTY  source assets/stringtable.csv\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        self.assertEqual(self.run_classifier(2, report, allow_layout=True), (0, "", ""))
+
+    def test_matching_footer_and_exit_do_not_hide_missing_body(self):
+        status, out, err = self.run_classifier(1, "== NexoDM\n   -> 1 FAIL, 0 WARN\n")
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertTrue(err.strip())

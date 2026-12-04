@@ -37,6 +37,15 @@ expect = 1 if fails else (2 if warns else 0)
 if p.returncode != expect:
     die("exit code %r incoherent with footer (%d FAIL, %d WARN -> expected %d)"
         % (p.returncode, fails, warns, expect))
+finding_header = re.compile(r"   \[(FAIL|WARN)\] \S+  \S.*")
+observed = {"FAIL": 0, "WARN": 0}
+for line in lines[begin + 1:foot[0]]:
+    match = finding_header.fullmatch(line)
+    if match:
+        observed[match[1]] += 1
+if (observed["FAIL"], observed["WARN"]) != (fails, warns):
+    die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
+        % (observed["FAIL"], observed["WARN"], fails, warns))
 report = "\n".join(lines[begin:foot[0] + 1])
 mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
 van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
