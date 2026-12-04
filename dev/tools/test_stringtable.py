@@ -7,9 +7,11 @@ integrity and proves the checker rejects malformed fixtures.
 Run: python3 dev/tools/test_stringtable.py
 """
 
+import collections
 import csv
 import io
 import os
+import re
 import unittest
 
 CSV_REL_PATH = os.path.join("NexoDM", "stringtable.csv")
@@ -21,6 +23,25 @@ EXPECTED_HEADER = [
 KEY_COLUMN = 0  # Engine key in the "Language" column.
 EXPECTED_WIDTH = len(EXPECTED_HEADER)  # 15
 ENCODING = "utf-8-sig"
+ENGLISH_COLUMN = EXPECTED_HEADER.index("english")  # 2
+LANGUAGE_COLUMNS = [c for c, name in enumerate(EXPECTED_HEADER) if name != "Language"]
+
+_PLACEHOLDER_RE = re.compile(r"(?<!%)%([1-9])(?!\d)")
+
+
+def extract_numbered_placeholders(text):
+    """Standalone ASCII %1..%9 tokens as a multiset (order-insensitive)."""
+    return collections.Counter(
+        "%" + m.group(1) for m in _PLACEHOLDER_RE.finditer(text or "")
+    )
+
+
+def compare_placeholders(canonical, target):
+    """Return a set of discrepancies between two placeholder multisets."""
+    problems = set()
+    problems.update("%s missing" % p for p in (canonical - target))
+    problems.update("%s added" % p for p in (target - canonical))
+    return problems
 
 
 def _repo_root():
@@ -81,6 +102,16 @@ def check_stringtable(rows):
             )
         else:
             seen[folded] = idx
+        canonical = extract_numbered_placeholders(row[ENGLISH_COLUMN])
+        for col in LANGUAGE_COLUMNS:
+            problems = compare_placeholders(
+                canonical, extract_numbered_placeholders(row[col])
+            )
+            if problems:
+                errors.append(
+                    f"line {idx} [{label}] column {EXPECTED_HEADER[col]!r}: "
+                    f"placeholder mismatch: {', '.join(sorted(problems))}"
+                )
     return errors
 
 
@@ -191,6 +222,47 @@ class StringTableFixtureTest(unittest.TestCase):
         base.append(["key_new", "New text"] + ["n"] * 13)
         self.assertEqual(check_stringtable(base), [], "added rows must be allowed")
 
+    def _real_goal_row(self):
+        """Synthetic in-memory copy modelled on the real STR_NEXODM_HUD_GOAL row."""
+        return ["STR_NEXODM_HUD_GOAL", "First to %1 kills"] + ["First to %1 kills"] * 13
+
+    def test_placeholder_removed_rejected(self):
+        row = self._real_goal_row()
+        self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+        row[EXPECTED_HEADER.index("russian")] = "First to kills"
+        errors = check_stringtable([EXPECTED_HEADER, row])
+        self.assertTrue(errors, "removed %1 must be rejected")
+        self.assertIn("line 2 [STR_NEXODM_HUD_GOAL]", errors[0])
+        self.assertIn("'russian'", errors[0])
+        self.assertIn("%1 missing", errors[0])
+
+    def test_placeholder_reordered_accepted(self):
+        row = ["key_pair", "Kill %1 with %2"] + ["Kill %2 with %1"] * 13
+        self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+
+    def test_placeholder_added_or_duplicated_rejected(self):
+        row = ["key_dup", "First to %1 kills"] + ["First to %1 kills"] * 13
+        row[EXPECTED_HEADER.index("german")] = "First to %1 and %1 kills"
+        errors = check_stringtable([EXPECTED_HEADER, row])
+        self.assertTrue(errors)
+        self.assertIn("'german'", errors[0])
+        self.assertIn("%1 added", errors[0])
+        row[EXPECTED_HEADER.index("german")] = "First to %1 kills %2"
+        errors = check_stringtable([EXPECTED_HEADER, row])
+        self.assertTrue(errors)
+        self.assertIn("%2 added", errors[0])
+
+    def test_literal_percent_is_text(self):
+        row = ["key_pct", "100% done"] + ["100% done"] * 13
+        self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+        row[EXPECTED_HEADER.index("french")] = "100% fait %1"
+        errors = check_stringtable([EXPECTED_HEADER, row])
+        self.assertTrue(errors)
+        self.assertIn("%1 added", errors[0])
+
+    def test_placeholder_equal_multiplicity_accepted(self):
+        row = ["key_repeat", "%1 and %1 and %2"] + ["%2, %1, %1"] * 13
+        self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
