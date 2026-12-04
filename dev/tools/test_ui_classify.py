@@ -1,0 +1,95 @@
+"""Exercise the UI classifier's subprocess contract without DayZ assets."""
+from contextlib import redirect_stderr, redirect_stdout
+import io
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+class UIClassifyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.script = root / "dev" / "tools" / "ui_classify.py"
+        self.script.parent.mkdir(parents=True)
+        shutil.copyfile(Path(__file__).with_name("ui_classify.py"), self.script)
+        src = root / "NexoDM" / "scripts" / "Example.c"
+        src.parent.mkdir(parents=True)
+        src.write_text('widget = root.FindAnyWidget("VanillaWidget");\n', encoding="utf-8")
+
+    def run_classifier(self, code, stdout, stderr="", allow_layout=False):
+        addon = self.script.parents[2] / "NexoDM"
+        stdout = stdout.replace("== NexoDM\n", f"== {addon}\n")
+        result = subprocess.CompletedProcess([], code, stdout, stderr)
+        real_read_text = Path.read_text
+
+        def read_text(path, *args, **kwargs):
+            if str(path).replace("\\", "/").endswith("/day_z_hud.layout"):
+                if not allow_layout:
+                    self.fail("Classifier accessed the layout after validator failure")
+                return "VanillaWidget"
+            return real_read_text(path, *args, **kwargs)
+
+        with (
+            patch("subprocess.run", return_value=result),
+            patch.object(Path, "read_text", read_text),
+            redirect_stdout(out := io.StringIO()),
+            redirect_stderr(err := io.StringIO()),
+        ):
+            try:
+                runpy.run_path(str(self.script), run_name="__main__")
+            except SystemExit as exc:
+                return exc.code, out.getvalue(), err.getvalue()
+        return 0, out.getvalue(), err.getvalue()
+
+    def test_completed_clean_report_preserves_output(self):
+        status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=True)
+        self.assertEqual((status, out, err), (0, "", ""))
+
+    def test_completed_warn_and_fail_report_still_classifies(self):
+        for code, sev, counts in ((1, "FAIL", "1 FAIL, 0 WARN"), (2, "WARN", "0 FAIL, 1 WARN")):
+            with self.subTest(code=code):
+                report = f"== NexoDM\n   [{sev}] UI_TEST  scripts/Example.c:1\n   -> {counts}\n"
+                status, out, err = self.run_classifier(code, report, allow_layout=True)
+                self.assertEqual(status, 0, err)
+                self.assertIn(f"{sev} UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout", out)
+
+    def test_unavailable_validator_is_not_a_clean_report(self):
+        status, out, err = self.run_classifier(2, "", "can't open file: ui_reconcile.py")
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("ui_reconcile.py", err)
+
+    def test_truncated_and_inconsistent_reports_are_rejected(self):
+        for code, report in (
+            (2, "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n"),
+            (3, "== NexoDM\n   -> 0 FAIL, 0 WARN\n"),
+            (1, "== NexoDM\n   -> 0 FAIL, 1 WARN\n"),
+            (0, "== NexoDM\n   -> 0 FAIL, 0 WARN\nextra output\n"),
+        ):
+            with self.subTest(code=code, report=report):
+                status, out, err = self.run_classifier(code, report)
+                self.assertNotEqual(status, 0)
+                self.assertEqual(out, "")
+                self.assertTrue(err.strip())
+
+    def test_completed_report_counts_nonclassifiable_findings(self):
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI-STR-NO-STRINGTABLE  (addon)\n"
+            "         [WARN] continuation, not a second finding\n"
+            "   [WARN] UI-STR-STRINGTABLE-EMPTY  source assets/stringtable.csv\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        self.assertEqual(self.run_classifier(2, report, allow_layout=True), (0, "", ""))
+
+    def test_matching_footer_and_exit_do_not_hide_missing_body(self):
+        status, out, err = self.run_classifier(1, "== NexoDM\n   -> 1 FAIL, 0 WARN\n")
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertTrue(err.strip())
