@@ -70,6 +70,52 @@ def check_input_locs(inputs_xml_text, csv_keys):
     return errors
 
 
+_LAYOUT_TEXT_RE = re.compile(r'^\s*text\s+"([^"]*)"')
+# Static own loc literal: exact "#str_nexodm_..." captured from quotes.
+_OWN_LOC_RE = re.compile(r'#str_nexodm_[a-z0-9_]+', re.IGNORECASE | re.ASCII)
+
+def _iter_layout_lines(path):
+    with open(path, encoding="utf-8-sig") as fh:
+        for lineno, line in enumerate(fh, 1):
+            yield lineno, line
+
+def check_layout_locs(layout_files, csv_keys):
+    """Exact CSV keys for static own text literals in .layout files.
+
+    layout_files: iterable of absolute paths. Only full-line comments and
+    unlocalized text (no #str_ prefix) are ignored; unrelated prefixes skipped.
+    """
+    errors = []
+    folded = {key.casefold() for key in csv_keys}
+    for path in layout_files:
+        for lineno, line in _iter_layout_lines(path):
+            stripped = line.lstrip()
+            if not stripped or stripped.startswith("//"):
+                continue
+            m = _LAYOUT_TEXT_RE.match(line)
+            if not m:
+                continue
+            literal = m.group(1)
+            if not _OWN_LOC_RE.fullmatch(literal):
+                continue
+            key = literal[1:]
+            if key in csv_keys:
+                continue
+            where = f"{os.path.basename(path)}:{lineno}"
+            if key.casefold() in folded:
+                errors.append(
+                    f"{where}: {literal} resolved only case-insensitively; "
+                    f"CSV key must match exactly")
+            else:
+                errors.append(f"{where}: missing CSV key {key!r}")
+    return errors
+
+def _layout_files():
+    base = os.path.join(_repo_root(), "NexoDM", "gui", "layouts")
+    return sorted(
+        os.path.join(base, n) for n in os.listdir(base)
+        if n.endswith(".layout"))
+
 def _repo_root():
     """dev/tools/ -> repo root (two levels up)."""
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -194,9 +240,37 @@ class StringTableRealFileTest(unittest.TestCase):
         with open(path, encoding="utf-8-sig") as fh:
             self.assertEqual(check_input_locs(fh.read(), csv_keys), [])
 
+    def test_layout_static_locs_resolve_to_exact_csv_keys(self):
+        csv_keys = {row[KEY_COLUMN] for row in self.rows[1:] if row}
+        paths = _layout_files()
+        self.assertTrue(paths, "expected packaged Nexo .layout files")
+        self.assertEqual(check_layout_locs(paths, csv_keys), [])
+
 
 class StringTableFixtureTest(unittest.TestCase):
     """Prove the checker rejects malformed tables (fixtures stay in memory)."""
+
+    def test_layout_loc_fixture_case_and_ignored_rows(self):
+        import tempfile
+        csv_keys = {"STR_NEXODM_VOTE_TITLE"}
+        body = (
+            '  // full-line comment "text \\"#str_nexodm_missing\\""\n'
+            '  text "plain unlocalized"\n'
+            '  text "#STR_otherdomain_thing"\n'
+            '  text "#str_nexodm_vote_title"\n'      # wrong case on line 4
+            '  text "#str_nexodm_absent"\n'          # missing on line 5
+            '  text "#STR_NEXODM_VOTE_TITLE"\n'      # ok
+        )
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "fixture.layout")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(body)
+            errs = check_layout_locs([p], csv_keys)
+        self.assertEqual(len(errs), 2, errs)
+        self.assertIn("fixture.layout:4", errs[0])
+        self.assertIn("case-insensitively", errs[0])
+        self.assertIn("fixture.layout:5", errs[1])
+        self.assertIn("missing CSV key", errs[1])
 
     def _parse(self, text):
         return read_rows(io.StringIO(text))
