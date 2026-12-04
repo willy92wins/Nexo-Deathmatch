@@ -13,6 +13,7 @@ import io
 import os
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 CSV_REL_PATH = os.path.join("NexoDM", "stringtable.csv")
 EXPECTED_HEADER = [
@@ -42,6 +43,31 @@ def compare_placeholders(canonical, target):
     problems.update("%s missing" % p for p in (canonical - target))
     problems.update("%s added" % p for p in (target - canonical))
     return problems
+
+
+def check_input_locs(inputs_xml_text, csv_keys):
+    """Check exact CSV keys for static Nexo locs on declared actions only."""
+    errors = []
+    root = ET.fromstring(inputs_xml_text)
+    folded_keys = {key.casefold() for key in csv_keys}
+    for action in root.findall("inputs/actions/input"):
+        loc = action.get("loc", "")
+        if not loc.casefold().startswith("#str_nexodm_"):
+            continue
+        name = action.get("name", "?")
+        key = loc[1:]
+        if key in csv_keys:
+            continue
+        if key.casefold() in folded_keys:
+            errors.append(
+                f"action {name!r} [{loc}]: key {key!r} resolved only "
+                f"case-insensitively; CSV key must match exactly"
+            )
+        else:
+            errors.append(
+                f"action {name!r} [{loc}]: missing CSV key {key!r}"
+            )
+    return errors
 
 
 def _repo_root():
@@ -160,6 +186,13 @@ class StringTableRealFileTest(unittest.TestCase):
                 len(row), EXPECTED_WIDTH,
                 f"line {line_no}: quoted comma/quote split a field ({len(row)} cols)",
             )
+
+
+    def test_declared_input_locs_resolve_to_exact_csv_keys(self):
+        csv_keys = {row[KEY_COLUMN] for row in self.rows[1:] if row}
+        path = os.path.join(_repo_root(), "NexoDM", "inputs.xml")
+        with open(path, encoding="utf-8-sig") as fh:
+            self.assertEqual(check_input_locs(fh.read(), csv_keys), [])
 
 
 class StringTableFixtureTest(unittest.TestCase):
@@ -282,6 +315,55 @@ class StringTableFixtureTest(unittest.TestCase):
     def test_placeholder_equal_multiplicity_accepted(self):
         row = ["key_repeat", "%1 and %1 and %2"] + ["%2, %1, %1"] * 13
         self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+
+    def test_input_loc_missing_key_rejected(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UANexoDMScoreboard" loc="#STR_NEXODM_INPUT_SCOREBOARD"/>'
+            '</actions></inputs></modded_inputs>'
+        )
+        errors = check_input_locs(xml, {"STR_NEXODM_HUD_GOAL"})
+        self.assertTrue(errors)
+        self.assertIn("action 'UANexoDMScoreboard'", errors[0])
+        self.assertIn("#STR_NEXODM_INPUT_SCOREBOARD", errors[0])
+        self.assertIn("missing CSV key 'STR_NEXODM_INPUT_SCOREBOARD'", errors[0])
+
+    def test_input_loc_case_mismatch_flagged_distinctly(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UANexoDMTop5" loc="#STR_NEXODM_INPUT_TOP5"/>'
+            '</actions></inputs></modded_inputs>'
+        )
+        errors = check_input_locs(xml, {"STR_NEXODM_INPUT_top5"})
+        self.assertTrue(errors)
+        self.assertIn("action 'UANexoDMTop5'", errors[0])
+        self.assertIn("case-insensitively", errors[0])
+        self.assertNotIn("missing CSV key", errors[0])
+
+    def test_input_loc_ignores_normal_and_non_nexo_locs(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UANexoDMScoreboard" loc="#STR_NEXODM_INPUT_SCOREBOARD"/>'
+            '<input name="UAPlainAction" button="kR"/>'
+            '<input name="UAEngineThing" loc="#STR_ENGINE_ACTION"/>'
+            '</actions></inputs>'
+            '<preset><input name="UAPreset" loc="#STR_NEXODM_PRESET_ONLY"><btn name="kL"/></input></preset>'
+            '</modded_inputs>'
+        )
+        # Ignore non-Nexo locs, presets, and actions without loc.
+        self.assertEqual(check_input_locs(xml, {"STR_NEXODM_INPUT_SCOREBOARD"}), [])
+
+
+    def test_input_loc_case_mismatch_with_lowercase_prefix_rejected(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UANexoDMTop5" loc="#str_nexodm_input_top5"/>'
+            '</actions></inputs></modded_inputs>'
+        )
+        errors = check_input_locs(xml, {"STR_NEXODM_INPUT_TOP5"})
+        self.assertEqual(len(errors), 1)
+        self.assertIn("case-insensitively", errors[0])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
