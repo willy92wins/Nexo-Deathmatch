@@ -5,7 +5,7 @@ Sources:
     (wrp_object_parser.py --roads-only) -> pos [x, y, z]; y = object origin on the road surface
   - building clearance: dayzOffline.chernarusplus\\mapgrouppos.xml (vanilla mission, Steam DayZServer)
 """
-import json, math, re, sys
+import json, math, os, re, sys, tempfile
 
 ROADS = sys.argv[1]
 MGP = r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
@@ -76,4 +76,22 @@ for name, cx, cz, cls in ZONES:
                                 for gi, gp in groups]})
 if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
-json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), indent=2)
+
+dest = sys.argv[2]
+tmp_f = tempfile.NamedTemporaryFile(
+    "w", encoding="utf-8", delete=False,
+    dir=os.path.dirname(os.path.abspath(dest)),
+    prefix=os.path.basename(dest) + ".", suffix=".tmp",
+)
+try:
+    try:
+        json.dump(out, tmp_f, indent=2)
+    finally:
+        tmp_f.close()
+    os.replace(tmp_f.name, dest)
+except BaseException:
+    try:
+        os.unlink(tmp_f.name)
+    except FileNotFoundError:
+        pass
+    raise
