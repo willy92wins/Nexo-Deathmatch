@@ -14,7 +14,9 @@ class UIClassifyTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        # Canonicalize: the classifier resolves its own path via Path.resolve(),
+        # while TEMP may be a DOS 8.3 short alias. The fake header must match.
+        self.root = root = Path(tmp.name).resolve()
         self.script = root / "dev" / "tools" / "ui_classify.py"
         self.script.parent.mkdir(parents=True)
         shutil.copyfile(Path(__file__).with_name("ui_classify.py"), self.script)
@@ -23,7 +25,7 @@ class UIClassifyTests(unittest.TestCase):
         src.write_text('widget = root.FindAnyWidget("VanillaWidget");\n', encoding="utf-8")
 
     def run_classifier(self, code, stdout, stderr="", allow_layout=False):
-        addon = self.script.parents[2] / "NexoDM"
+        addon = self.root / "NexoDM"
         stdout = stdout.replace("== NexoDM\n", f"== {addon}\n")
         result = subprocess.CompletedProcess([], code, stdout, stderr)
         real_read_text = Path.read_text
