@@ -2,7 +2,7 @@
 
 Deathmatch por arenas para el servidor DayZ Nexo, basado en LFGungame.
 
-Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin cambios; la versión 1.0 (NexoDM) se construye encima por fases, cada una en su PR.
+Estado: NexoDM se desarrolla por fases. El código actual del mod está en `NexoDM/`; partió de LFGungame.
 
 ## Dependencias
 - [Community Framework](https://steamcommunity.com/sharedfiles/filedetails/?id=1559212036) (`JM_CF_Scripts`)
@@ -32,8 +32,16 @@ Estado: punto de partida. `LFGungame/` es el código de LFGungame importado sin 
 - `!nexodmnext`: con una ronda en marcha la termina sin ganador y pasa a la pantalla final con la votación de mapa; en la pantalla final arranca ya la siguiente ronda en el mapa más votado.
 
 ## Estructura
-- `LFGungame/`: mod (config.cpp, scripts 3_Game/4_World/5_Mission, layouts, stringtable).
-- `dev/`: notas de desarrollo heredadas de LFGungame (CLAUDE.md, HANDOFF, product-spec, bug-ledger, APIs verificadas), herramientas de prueba y fixtures de config.
+- `NexoDM/`: mod (config.cpp, scripts 3_Game/4_World/5_Mission, layouts, stringtable, `data/` con los modelos del muro).
+- `dev/`: notas de desarrollo, herramientas y datos de prueba (ejemplos de configuración y casos de prueba).
   `dev/examples/config.json` es un ejemplo del formato antiguo con el SteamID de admin sustituido por `CAMBIAR_STEAMID64`.
+- `dev/tools/build.py`: empaquetador de NexoDM en Windows.
 
 Los PBO y las firmas no se versionan (`.gitignore`).
+
+## Comprobaciones offline y empaquetado
+- Tests: `python -m unittest discover -s dev/tools` (suite de CI; no requiere DayZ).
+- `dev/tools/build.py` es de Windows y usa DayZ Tools con AddonBuilder en `-packonly`: genera un PBO en una carpeta temporal, verifica su contenido y solo entonces reemplaza `build/@NexoDM/addons/NexoDM.pbo`. Si AddonBuilder no está en la ruta por defecto de Steam, apunta la variable de entorno `DAYZ_TOOLS_BIN` al directorio `Bin` que contiene `AddonBuilder\AddonBuilder.exe`.
+- El empaquetado escribe salida local en `build/`; conviene hacerlo en una copia desechable del repositorio si solo se quiere comprobar que el PBO se genera.
+- Los lanzadores `dev/tools/client.bat`, `dev/tools/server.bat` y `dev/tools/offline.bat` son heredados y apuntan a `LFGungame`, no a NexoDM. No los uses para probar este mod.
+- Estas comprobaciones no cubren firma, compilación nativa, arranque del juego ni despliegue.
