@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Quality guard for NexoDM/stringtable.csv (Nexo Deathmatch 8b8d0c4a6211a04f0f838e63353c08d05b8c975d).
+
+Offline, stdlib-only, no game/UI APIs. Verifies the real file's structural
+integrity and proves the checker rejects malformed fixtures.
+
+Run: python3 dev/tools/test_stringtable.py
+"""
+
+import csv
+import io
+import os
+import unittest
+
+CSV_REL_PATH = os.path.join("NexoDM", "stringtable.csv")
+EXPECTED_HEADER = [
+    "Language", "original", "english", "czech", "german", "russian",
+    "polish", "hungarian", "italian", "spanish", "french", "chinese",
+    "japanese", "portuguese", "chinesesimp",
+]
+KEY_COLUMN = 0  # Engine key in the "Language" column.
+EXPECTED_WIDTH = len(EXPECTED_HEADER)  # 15
+ENCODING = "utf-8-sig"
+
+
+def _repo_root():
+    """dev/tools/ -> repo root (two levels up)."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _csv_path():
+    return os.path.join(_repo_root(), CSV_REL_PATH)
+
+
+def read_rows(stream):
+    """Parse CSV text. csv.reader with strict=True and newline handling."""
+    reader = csv.reader(stream, strict=True)
+    return list(reader)
+
+
+def iter_records(path):
+    """Yield (line_no, row) pairs from a file; raises csv.Error with context."""
+    with open(path, "r", encoding=ENCODING, newline="") as fh:
+        reader = csv.reader(fh, strict=True)
+        try:
+            for row in reader:
+                yield reader.line_num, row
+        except csv.Error as exc:
+            raise csv.Error(f"{path}:{getattr(reader, 'line_num', '?')}: {exc}") from exc
+
+
+def check_stringtable(rows):
+    """Return list of error strings. Empty means the table passes."""
+    errors = []
+    if not rows:
+        return ["empty file: no header row"]
+
+    header = rows[0]
+    if header != EXPECTED_HEADER:
+        errors.append(
+            f"line 1: header mismatch: expected {EXPECTED_HEADER!r}, got {header!r}"
+        )
+
+    seen = {}
+    for idx, row in enumerate(rows[1:], start=2):
+        key = row[KEY_COLUMN] if len(row) > KEY_COLUMN else ""
+        label = key or f"line {idx}"
+        if len(row) != EXPECTED_WIDTH:
+            errors.append(
+                f"line {idx} [{label}]: expected {EXPECTED_WIDTH} columns, got {len(row)}"
+            )
+            continue
+        if not key.strip():
+            errors.append(f"line {idx}: blank language key")
+            continue
+        folded = key.casefold()
+        if folded in seen:
+            errors.append(
+                f"line {idx} [{label}]: duplicate key (case-insensitive), "
+                f"first seen on line {seen[folded]}"
+            )
+        else:
+            seen[folded] = idx
+    return errors
+
+
+class StringTableRealFileTest(unittest.TestCase):
+    """Structural checks against the real committed file."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.path = _csv_path()
+        cls.rows = read_rows(io.StringIO(cls._text()))
+
+    @classmethod
+    def _text(cls):
+        with open(cls.path, "r", encoding=ENCODING, newline="") as fh:
+            return fh.read()
+
+    def test_opens_as_utf8_sig(self):
+        with open(self.path, "rb") as fh:
+            raw = fh.read()
+        if raw.startswith(b"\xef\xbb\xbf"):
+            raw = raw[3:]
+        raw.decode(ENCODING)  # raises UnicodeDecodeError if invalid
+
+    def test_strict_csv_parses_without_error(self):
+        rows = list(iter_records(self.path))
+        self.assertGreaterEqual(len(rows), 2, "expected header plus at least one row")
+
+    def test_header_is_exact(self):
+        self.assertEqual(self.rows[0], EXPECTED_HEADER)
+
+    def test_all_rows_full_width(self):
+        bad = [
+            f"line {i} [{r[KEY_COLUMN] if len(r) > KEY_COLUMN else '?'}]: width {len(r)}"
+            for i, r in enumerate(self.rows[1:], start=2)
+            if len(r) != EXPECTED_WIDTH
+        ]
+        self.assertEqual(bad, [], "rows with wrong column count:\n" + "\n".join(bad))
+
+    def test_quality_guard_accepts_real_file(self):
+        self.assertEqual(check_stringtable(self.rows), [])
+
+    def test_quoted_fields_do_not_split(self):
+        # Any row containing a comma or quote in a field must stay one field.
+        for line_no, row in iter_records(self.path):
+            self.assertEqual(
+                len(row), EXPECTED_WIDTH,
+                f"line {line_no}: quoted comma/quote split a field ({len(row)} cols)",
+            )
+
+
+class StringTableFixtureTest(unittest.TestCase):
+    """Prove the checker rejects malformed tables (fixtures stay in memory)."""
+
+    def _parse(self, text):
+        return read_rows(io.StringIO(text))
+
+    def test_good_fixture_passes(self):
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream)
+        writer.writerow(EXPECTED_HEADER)
+        writer.writerow(["key_a", 'Kills, "deaths"', "Kills, deaths"] + ["x"] * 12)
+        rows = self._parse(stream.getvalue())
+        self.assertEqual(rows[1][1], 'Kills, "deaths"')
+        self.assertEqual(check_stringtable(rows), [])
+
+    def test_short_fixture_rejected(self):
+        rows = self._parse(
+            ",".join(EXPECTED_HEADER) + "\n"
+            "key_a,Frame rate,x\n"
+        )
+        errors = check_stringtable(rows)
+        self.assertTrue(errors)
+        self.assertIn("line 2 [key_a]", errors[0])
+        self.assertIn("expected 15 columns, got 3", errors[0])
+
+    def test_blank_key_rejected(self):
+        row = ["", "Frame rate"] + ["x"] * 12 + [""]
+        self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), ["line 2: blank language key"])
+
+    def test_duplicate_key_casefold_rejected(self):
+        header = ",".join(EXPECTED_HEADER)
+        rows = self._parse(
+            header + "\n"
+            "key_a,Frame rate," + ",".join(["x"] * 13) + "\n"
+            "KEY_A,Frame rate," + ",".join(["x"] * 13) + "\n"
+        )
+        errors = check_stringtable(rows)
+        self.assertTrue(errors)
+        self.assertIn("line 3 [KEY_A]", errors[0])
+        self.assertIn("first seen on line 2", errors[0])
+
+    def test_header_mismatch_rejected(self):
+        rows = self._parse("Language,original,bogus\nkey_a,x,x\n")
+        errors = check_stringtable(rows)
+        self.assertTrue(errors)
+        self.assertIn("line 1: header mismatch", errors[0])
+
+    def test_unterminated_quote_raises_located_csv_error(self):
+        text = ",".join(EXPECTED_HEADER) + "\nkey_a,\"unterminated,x\n"
+        with self.assertRaises(csv.Error):
+            self._parse(text)
+
+    def test_legitimate_added_row_accepted(self):
+        base = [EXPECTED_HEADER]
+        for i in range(5):
+            base.append(["key_%d" % i, "Text %d" % i] + ["t"] * 13)
+        self.assertEqual(check_stringtable(base), [])
+        base.append(["key_new", "New text"] + ["n"] * 13)
+        self.assertEqual(check_stringtable(base), [], "added rows must be allowed")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
