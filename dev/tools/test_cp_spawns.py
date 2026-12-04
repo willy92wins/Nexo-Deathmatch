@@ -75,6 +75,12 @@ class SpawnToolTests(unittest.TestCase):
             for dx, dz in points
         ]
 
+    def roads_with_good_row(self, bad_pos, p3d="road_bad"):
+        return [
+            {"pos": bad_pos, "is_bridge": False, "p3d": p3d},
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_good"},
+        ]
+
     def assert_failed_closed(self, status, report):
         self.assertNotEqual(status, 0)
         self.assertEqual(report, "")
@@ -130,6 +136,40 @@ class SpawnToolTests(unittest.TestCase):
         )
         self.assert_failed_closed(status, report)
         self.assertIn("non-finite", str(status))
+
+    # ---- non-finite road coordinates fail closed -------------------------
+
+    def test_road_y_nan_fails_closed_with_good_row(self):
+        status, report = self.run_tool(
+            self.roads_with_good_row([12205.0, float("nan"), 3458.0])
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("non-finite", str(status))
+        self.assertIn("pos[1]=nan", str(status))
+        self.assertIn("road_bad", str(status))
+
+    def test_road_axis_infinity_fails_closed(self):
+        for comp, bad in ((0, float("inf")), (0, float("-inf")),
+                          (2, float("inf")), (2, float("-inf"))):
+            with self.subTest(comp=comp, value=bad):
+                pos = [12205.0, 0.0, 3458.0]
+                pos[comp] = bad
+                status, report = self.run_tool(self.roads_with_good_row(pos))
+                self.assert_failed_closed(status, report)
+                self.assertIn("non-finite", str(status))
+
+    def test_bridge_with_invalid_pos_stays_filtered(self):
+        roads = [
+            {"pos": [12205.0, float("nan"), 3458.0], "is_bridge": True, "p3d": "bridge_bad"},
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_good"},
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [p for g in data[0]["SpawnGroups"] for p in g["Points"]],
+            ["12205.0,0.0,3458.0"],
+        )
 
     # ---- clearance behaviour -------------------------------------------
 
