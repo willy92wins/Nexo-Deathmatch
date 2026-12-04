@@ -43,6 +43,9 @@ for name, cx, cz, cls in ZONES:
         ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360
         cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1]))
     groups = []
+    if not cand:
+        print(f"== {name}: no candidates")
+        continue
     # farthest-first seeds, then assign each candidate to its nearest seed
     seeds = [max(cand, key=lambda c: c[4])]
     while len(seeds) < GROUPS:
@@ -62,7 +65,7 @@ for name, cx, cz, cls in ZONES:
         groups.append(pick)
     ys = [c[1] for c in cand]
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
-          f"Y {min(ys):.1f}-{max(ys):.1f}" if ys else f"== {name}: no candidates")
+          f"Y {min(ys):.1f}-{max(ys):.1f}")
     for i, gp in enumerate(groups):
         print(f"  group {i+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
@@ -70,4 +73,6 @@ for name, cx, cz, cls in ZONES:
                 "SpawnGroups": [{"Name": f"{name}_{'NES'[i] if False else i+1}",
                                  "Points": ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp]}
                                 for i, gp in enumerate(groups)]})
+if not out:
+    sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
 json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), indent=2)
