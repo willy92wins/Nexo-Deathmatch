@@ -1,11 +1,13 @@
 """Propose NexoDM spawn points in vanilla ChernarusPlus zones.
+
 Sources:
   - zone centres: P:\\DZ\\worlds\\chernarusplus\\world\\config.cpp (CfgWorlds Names, position[])
   - ground points: road/sidewalk object instances parsed from P:\\DZ\\worlds\\chernarusplus\\world\\chernarusplus.wrp
     (wrp_object_parser.py --roads-only) -> pos [x, y, z]; y = object origin on the road surface
   - building clearance: dayzOffline.chernarusplus\\mapgrouppos.xml (vanilla mission, Steam DayZServer)
 """
-import json, math, os, re, sys, tempfile
+import json, math, os, sys, tempfile
+import xml.etree.ElementTree as ET
 
 ROADS = sys.argv[1]
 MGP = r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
@@ -20,24 +22,77 @@ CLEAR_BLD = 9.0
 SPREAD = 10.0
 GROUPS, PER = 3, 5
 
-roads = [o for o in json.load(open(ROADS, encoding="utf-8"))["objects"] if not o["is_bridge"]]
-bld = []
-rx = re.compile(r'name="([^"]+)" pos="([-\d.]+) ([-\d.]+) ([-\d.]+)"')
-for line in open(MGP, encoding="utf-8", errors="replace"):
-    m = rx.search(line)
-    if m:
-        bld.append((m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4))))
+
+def die(msg):
+    # Fail closed: nonzero exit, no destination change (we exit before any write).
+    sys.exit(msg)
+
+
+def load_buildings(path):
+    """Return [(name, x, z)] for every direct <group> child of the map root.
+
+    Vanilla mapgrouppos.xml has direct <group> children under <map>,
+    each carrying name="..." and pos="x y z" with three finite
+    numbers. Anything that does not match that shape is rejected: a truncated
+    or malformed document (XML parse error), a wrong root element, a group
+    without a usable name/position, or zero usable rows. We never fall back
+    to line regexes, because a truncated tail used to yield silently empty
+    clearance data.
+    """
+    try:
+        tree = ET.parse(path)
+    except FileNotFoundError:
+        die("mapgrouppos.xml not found: %s" % path)
+    except ET.ParseError as exc:
+        die("mapgrouppos.xml is malformed/truncated: %s" % exc)
+    except OSError as exc:
+        die("mapgrouppos.xml unreadable: %s" % exc)
+
+    root = tree.getroot()
+    if root.tag != "map":
+        die("mapgrouppos.xml root element is <%s>, expected <map>" % root.tag)
+
+    groups = [el for el in root if el.tag == "group"]
+    if not groups:
+        die("mapgrouppos.xml has no <group> elements under <map>")
+
+    bld = []
+    for idx, el in enumerate(groups):
+        name = el.get("name")
+        pos = el.get("pos")
+        if not name:
+            die("mapgrouppos.xml group #%d missing name attribute" % idx)
+        if pos is None:
+            die("mapgrouppos.xml group %r missing pos attribute" % name)
+        parts = pos.split()
+        if len(parts) != 3:
+            die("mapgrouppos.xml group %r has pos=%r, expected 3 numbers" % (name, pos))
+        try:
+            x, _y, z = (float(p) for p in parts)
+        except ValueError:
+            die("mapgrouppos.xml group %r has non-numeric pos=%r" % (name, pos))
+        if not all(map(math.isfinite, (x, _y, z))):
+            die("mapgrouppos.xml group %r has non-finite pos=%r" % (name, pos))
+        bld.append((name, x, z))
+
+    return bld
+
+
+with open(ROADS, encoding="utf-8") as road_file:
+    roads = [o for o in json.load(road_file)["objects"] if not o["is_bridge"]]
+
+bld = load_buildings(MGP)
 
 out = []
 for name, cx, cz, cls in ZONES:
-    near_b = [b for b in bld if math.hypot(b[1] - cx, b[3] - cz) < R_MAX + 40]
+    near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
     cand = []
     for o in roads:
         x, y, z = o["pos"]
         r = math.hypot(x - cx, z - cz)
         if not (R_MIN <= r <= R_MAX):
             continue
-        dmin = min((math.hypot(b[1] - x, b[3] - z) for b in near_b), default=99)
+        dmin = min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
         if dmin < CLEAR_BLD:
             continue
         ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360
