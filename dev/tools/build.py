@@ -120,10 +120,10 @@ def validate_pbo(pbo, src, prefix):
                 if source.read(1):
                     raise BuildError(f"source length changed during build: {name}")
 
-        # AddonBuilder packonly emits a NUL and a 20-byte footer. Also allow
-        # archives without an optional footer; no arbitrary trailing bytes.
+        # AddonBuilder packonly emits a NUL and a 20-byte footer.
+        # This build path rejects interrupted output without the complete footer.
         footer = stream.read(22)
-        if footer and (len(footer) != 21 or footer[0] != 0):
+        if len(footer) != 21 or footer[0] != 0:
             raise BuildError("invalid PBO footer")
     return len(entries)
 

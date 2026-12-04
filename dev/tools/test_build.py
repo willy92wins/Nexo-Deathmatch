@@ -87,6 +87,9 @@ class BuildGate(unittest.TestCase):
         bad = archive()[:-26]
         self.reject(bad, "truncated PBO payload")
 
+    def test_missing_whole_footer(self):
+        self.reject(archive()[:-21], "invalid PBO footer")
+
     def test_invalid_footer(self):
         self.reject(archive()[:-1], "invalid PBO footer")
 
