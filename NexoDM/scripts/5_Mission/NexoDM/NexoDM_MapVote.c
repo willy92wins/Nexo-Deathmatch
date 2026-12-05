@@ -450,8 +450,25 @@ class NexoDM_MapVote extends UIScriptedMenu
         }
 
         float scale = rowMap.GetScale();
-        bool sameGeometry = fit.valid && fit.center == mapPos && fit.halfExtents == halfExtents;
-        bool sameSizeAndScale = fit.widthPx == widthPx && fit.heightPx == heightPx && fit.scale == scale;
+        // One comparison per statement (vector compares included), not one chained expression.
+        bool sameGeometry = false;
+        if (fit.valid)
+        {
+            if (fit.center == mapPos)
+            {
+                if (fit.halfExtents == halfExtents)
+                    sameGeometry = true;
+            }
+        }
+        bool sameSizeAndScale = false;
+        if (fit.widthPx == widthPx)
+        {
+            if (fit.heightPx == heightPx)
+            {
+                if (fit.scale == scale)
+                    sameSizeAndScale = true;
+            }
+        }
         if (sameGeometry && sameSizeAndScale)
         {
             fit.framesLeft = fit.framesLeft - 1;
