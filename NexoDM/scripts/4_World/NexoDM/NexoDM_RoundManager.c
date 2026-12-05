@@ -3440,20 +3440,66 @@ class NexoDM_RoundManager : Managed
             m_HudTop5LastSendMs = game.GetTime();
 
         EnsureCollections();
+        map<string, PlayerBase> rosterByIdentity = BuildParticipantRosterByIdentity(game);
         int index = 0;
         for (index = 0; index < m_PlayerEntries.Count(); index = index + 1)
         {
             NexoDM_PlayerEntry entry = m_PlayerEntries.GetElement(index);
             if (!entry || entry.role != NexoDM_Role.PARTICIPANT)
                 continue;
-            PlayerBase player = FindPlayerBySteamId(entry.steamId);
+            if (entry.steamId == string.Empty)
+                continue;
+            PlayerBase player = null;
+            if (!rosterByIdentity.Find(entry.steamId, player))
+                continue;
             if (!player)
                 continue;
             PlayerIdentity identity = player.GetIdentity();
-            if (identity)
-                SendRankedHudTop5To(player, identity, ranked, rowCount);
+            if (!identity)
+                continue;
+            if (identity.GetPlainId() != entry.steamId)
+                continue;
+            SendRankedHudTop5To(player, identity, ranked, rowCount);
         }
 #endif
+    }
+
+    // Builds a plain identity -> PlayerBase map from one GetPlayers snapshot.
+    // First valid nonempty identity per roster order wins; later duplicates are ignored.
+    protected map<string, PlayerBase> BuildParticipantRosterByIdentity(DayZGame game)
+    {
+        map<string, PlayerBase> roster = new map<string, PlayerBase>();
+#ifdef SERVER
+        if (!game)
+            return roster;
+
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase candidate = PlayerBase.Cast(players.Get(index));
+            if (!candidate)
+                continue;
+
+            PlayerIdentity candidateIdentity = candidate.GetIdentity();
+            if (!candidateIdentity)
+                continue;
+
+            string candidateId = candidateIdentity.GetPlainId();
+            if (candidateId == string.Empty)
+                continue;
+
+            PlayerBase existing = null;
+            if (roster.Find(candidateId, existing))
+                continue;
+
+            roster.Insert(candidateId, candidate);
+        }
+#endif
+        return roster;
     }
 
     protected void SendHudTop5To(PlayerBase player)
