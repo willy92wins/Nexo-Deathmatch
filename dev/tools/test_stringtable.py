@@ -11,6 +11,7 @@ import collections
 import csv
 import io
 import os
+import pathlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -109,6 +110,46 @@ def check_layout_locs(layout_files, csv_keys):
             else:
                 errors.append(f"{where}: missing CSV key {key!r}")
     return errors
+
+
+def check_translate_string_literals(text, location, csv_keys):
+    """Check direct own-key literal calls; do not evaluate Enforce expressions."""
+    tokens = []
+    for m in re.finditer(
+        r'(//[^\n]*)|(/\*.*?\*/)|("(?:\\.|[^"\\])*")|([A-Za-z_][A-Za-z0-9_]*)|(\S)',
+        text,
+        re.S,
+    ):
+        if m.group(1) or m.group(2):
+            continue
+        tokens.append((m.group(0), m.start()))
+    found = []
+    casefolded = {k.casefold() for k in csv_keys}
+    for i in range(len(tokens) - 5):
+        if tokens[i][0] != "Widget":
+            continue
+        window = tokens[i:i + 6]
+        spellings = [t[0] for t in window]
+        if (spellings[:4] != ["Widget", ".", "TranslateString", "("]
+                or spellings[5] != ")" or len(spellings[4]) < 2
+                or not spellings[4].startswith('"') or not spellings[4].endswith('"')):
+            continue
+        if i > 0 and tokens[i - 1][0] == '.':
+            continue
+        value = window[4][0][1:-1]
+        if not _OWN_LOC_RE.fullmatch(value):
+            continue
+        key = value[1:]
+        if key in csv_keys:
+            continue
+        line = text.count('\n', 0, window[0][1]) + 1
+        if key.casefold() in casefolded:
+            problem = 'resolved only case-insensitively; CSV key must match exactly'
+        else:
+            problem = 'missing CSV key'
+        found.append(f"{location}:{line}: {key!r}: {problem}")
+    return found
+
 
 def _layout_files():
     base = os.path.join(_repo_root(), "NexoDM", "gui", "layouts")
@@ -246,9 +287,51 @@ class StringTableRealFileTest(unittest.TestCase):
         self.assertTrue(paths, "expected packaged Nexo .layout files")
         self.assertEqual(check_layout_locs(paths, csv_keys), [])
 
+    def test_script_translate_locs_resolve_to_exact_csv_keys(self):
+        csv_keys = {row[KEY_COLUMN] for row in self.rows[1:] if row}
+        root = pathlib.Path(_repo_root())
+        paths = sorted((root / "NexoDM" / "scripts").rglob("*.c"))
+        self.assertTrue(paths, "expected packaged Nexo scripts")
+        bad = []
+        for path in paths:
+            bad.extend(check_translate_string_literals(
+                path.read_text(encoding="utf-8-sig"),
+                path.relative_to(root).as_posix(), csv_keys,
+            ))
+        self.assertEqual(bad, [], "\n".join(bad))
+
 
 class StringTableFixtureTest(unittest.TestCase):
     """Prove the checker rejects malformed tables (fixtures stay in memory)."""
+
+    def test_check_translate_string_literals(self):
+        text = (
+            'Widget.TranslateString("#STR_NEXODM_EXAMPLE");\n'
+            'Widget.TranslateString("#STR_NEXODM_GOOD");\n'
+            'Widget.TranslateString("#STR_NEXODM_CASE");\n'
+            '// Widget.TranslateString("#STR_NEXODM_EXAMPLE");\n'
+            'foo.Widget.TranslateString("#STR_NEXODM_EXAMPLE");\n'
+            'x = "Widget.TranslateString(\\"#STR_NEXODM_EXAMPLE\\")";\n'
+            'Widget.TranslateString(dynamic);\n'
+        )
+        csv_keys = {'STR_NEXODM_GOOD', 'str_nexodm_case'}
+        result = check_translate_string_literals(text, 'x.c', csv_keys)
+        self.assertEqual(result, [
+            "x.c:1: 'STR_NEXODM_EXAMPLE': missing CSV key",
+            "x.c:3: 'STR_NEXODM_CASE': resolved only case-insensitively; CSV key must match exactly",
+        ])
+
+    def test_translate_literals_across_lines_but_not_comments_or_expressions(self):
+        text = (
+            '/* Widget.TranslateString("#STR_NEXODM_A"); */\n'
+            'Widget . /* gap */\n'
+            'TranslateString(\n "#str_nexodm_b" );\n'
+            'Widget.TranslateString("#STR_NEXODM_A" + suffix);\n'
+            'Widget.TranslateString("#STR_OTHER_B");\n'
+        )
+        self.assertEqual(check_translate_string_literals(text, "y.c", set()), [
+            "y.c:2: 'str_nexodm_b': missing CSV key",
+        ])
 
     def test_layout_loc_fixture_case_and_ignored_rows(self):
         import tempfile
