@@ -231,14 +231,29 @@ modded class MissionServer
 #endif
     }
 
-    // GG-01: intentionally NO manager routing here. This event delivers the PRE-respawn character;
-    // vanilla only uses it to kill an unconscious/restrained character choosing respawn
-    // (missionserver.c:598-609). Equipping or teleporting from here acts on the corpse — the NEW
-    // character is routed through the fresh-character mark above.
-    // R2: MissionServer.OnClientRespawnEvent(PlayerIdentity,PlayerBase) in scripts/5_mission/mission/missionserver.c:598.
+    // GG-01: this event delivers the PRE-respawn character; vanilla only uses it to kill an
+    // unconscious/restrained character choosing respawn (missionserver.c:631-643). Equipping or
+    // teleporting from here acts on the corpse — the NEW character is routed through the
+    // fresh-character mark above. The only routing is the abandoned body: if it is still alive after
+    // vanilla, the manager kills it so the death is scored (NexoDM_RoundManager.OnRespawnRequested).
+    // R2: MissionServer.OnClientRespawnEvent(PlayerIdentity,PlayerBase) in scripts/5_mission/mission/missionserver.c:631.
     override void OnClientRespawnEvent(PlayerIdentity identity, PlayerBase player)
     {
         super.OnClientRespawnEvent(identity, player);
+
+#ifdef SERVER
+        // R2: GetGame() in scripts/3_game/gameplay.c:636; DayZGame.IsDedicatedServer() in scripts/3_game/global/game.c:1127.
+        DayZGame respawnGame = GetGame();
+        if (!respawnGame)
+            return;
+
+        if (!respawnGame.IsDedicatedServer())
+            return;
+
+        NexoDM_RoundManager respawnManager = NexoDM_RoundManager.GetInstance();
+        if (respawnManager)
+            respawnManager.OnRespawnRequested(identity, player);
+#endif
     }
 
     // R2: MissionServer.OnClientReconnectEvent(PlayerIdentity,PlayerBase) in scripts/5_mission/mission/missionserver.c:620.

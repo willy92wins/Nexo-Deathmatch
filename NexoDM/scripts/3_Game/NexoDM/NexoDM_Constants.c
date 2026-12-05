@@ -37,6 +37,12 @@ class NexoDM_Constants
     static const int PLACE_BONUS_FIRST = 10;
     static const int DEFAULT_AUTOSTART_DELAY_VALUE = 20;
     static const float DEFAULT_SPAWN_RADIUS = 3.0;
+    // Spawn choice: every point is scored by its distance to the nearest living player or spawn
+    // handed out in the last SPAWN_RECENT_MS, and the new spawn is drawn among the points that reach
+    // this fraction of the best score - as far from everybody as the map allows, without always
+    // being the same point. It never blocks a spawn. Code-only: no config key.
+    static const float SPAWN_FAR_FRACTION = 0.75;
+    static const int SPAWN_RECENT_MS = 5000;
     // Fresh-character routing (connect/respawn) runs one tick after creation, off the creation tick,
     // with no perceptible wait. GG-01v5: a participant respawn character is born at the gungame spawn
     // (pos override in OnClientNewEvent) and equipped during creation (StartingEquipSetup), so this
@@ -46,6 +52,10 @@ class NexoDM_Constants
     // F9: a map vote is only accepted for this long after OpenMapVote. The client uses the same
     // window to close the vote menu. Code-only constant: no config key.
     static const int MAP_VOTE_WINDOW_MS = 20000;
+    // End-of-round control lock: the client leaves the character without input from the vote
+    // opening until the next round is due (Autostart delay, never less than the vote window)
+    // plus this margin for the round packet to arrive. ms. Code-only: no config key.
+    static const int END_LOCK_GRACE_MS = 3000;
 
     // F12 (D12): each vote row shows the game map around the arena. The server frames the bounding
     // box of every spawn point: half-extents scaled by MAP_VOTE_VIEW_SCALE, plus the spawn radius and
@@ -90,12 +100,6 @@ class NexoDM_Constants
     // KO_WAKE_MAX_MS from the unconsciousness start, so the loop always terminates. Code-only.
     static const int KO_WAKE_REPEAT_MS = 500;
     static const int KO_WAKE_MAX_MS = 10000;
-
-    // Option A downed-kill credit: when a participant dies with NO killer reported (scripted SetHealth(0)
-    // of an unconscious player choosing Respawn via OnClientRespawnEvent, or a bleed-out), OnPlayerKilled
-    // credits the last participant who damaged them IF the hit was within this window - so a stale hit
-    // before an unrelated death is not credited. 120 s covers a quick respawn-click and a long bleed-out.
-    static const int ATTACKER_CREDIT_WINDOW_MS = 120000;
 
     static const string KEY_VERSION = "version";
     static const string KEY_CLOTHING_PRESET = "ClothingPreset";

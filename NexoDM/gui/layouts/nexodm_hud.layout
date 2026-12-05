@@ -19,6 +19,21 @@ FrameWidgetClass HudRoot {
    text "#STR_NEXODM_HUD_ROUND_TAG"
    color 0.66 0.65 0.61 1
   }
+  TextWidgetClass RespawnHint {
+   position 0.30 0.84
+   size 0.40 0.03
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   ignorepointer 1
+   visible 0
+   text "#STR_NEXODM_HUD_RESPAWN_HINT"
+   color 1 1 1 0.7843
+   font "gui/fonts/sdf_MetronLight24"
+   "text halign" center
+   "text valign" center
+  }
   FrameWidgetClass CountGroup {
    position 0.42 0.30
    size 0.16 0.34
@@ -76,7 +91,7 @@ FrameWidgetClass HudRoot {
   }
   FrameWidgetClass KdaGroup {
    position 0.05 0.05
-   size 252 52
+   size 214 44
    hexactpos 0
    vexactpos 0
    hexactsize 1
@@ -105,7 +120,7 @@ FrameWidgetClass HudRoot {
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 10
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -121,7 +136,7 @@ FrameWidgetClass HudRoot {
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 21
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
@@ -147,7 +162,7 @@ FrameWidgetClass HudRoot {
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 10
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -163,7 +178,7 @@ FrameWidgetClass HudRoot {
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 21
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
@@ -189,7 +204,7 @@ FrameWidgetClass HudRoot {
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 10
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -205,19 +220,20 @@ FrameWidgetClass HudRoot {
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
      "exact text" 1
-     "exact text size" 21
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
    }
   }
   FrameWidgetClass ClockGroup {
-   position 0.40 0.05
-   size 0.20 0.11
-   hexactpos 0
+   position 0 0.05
+   size 326 101
+   halign center_ref
+   hexactpos 1
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     TextWidgetClass ClockTime {
@@ -281,12 +297,13 @@ FrameWidgetClass HudRoot {
    }
   }
   FrameWidgetClass KillGroup {
-   position 0.60 0.05
-   size 0.35 0.115
+   position 0.05 0.05
+   size 571 106
+   halign right_ref
    hexactpos 0
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     FrameWidgetClass KillRow0 {
@@ -612,12 +629,14 @@ FrameWidgetClass HudRoot {
    }
   }
   FrameWidgetClass TopGroup {
-   position 0.3542 0.4046
-   size 0.2917 0.1907
-   hexactpos 0
-   vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   position 0 0
+   size 560 206
+   halign center_ref
+   valign center_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     ImageWidgetClass TopPanel {

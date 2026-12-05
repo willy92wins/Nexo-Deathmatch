@@ -98,7 +98,7 @@ FrameWidgetClass Row {
   }
   TextWidgetClass PText {
    position 0.83660 0
-   size 0.16340 1
+   size 0.15033 1
    hexactpos 0
    vexactpos 0
    hexactsize 0

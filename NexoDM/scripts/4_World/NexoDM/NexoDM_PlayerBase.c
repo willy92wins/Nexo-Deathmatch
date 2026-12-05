@@ -119,6 +119,27 @@ modded class PlayerBase
         }
     }
 
+    // True only for the body this client controls. The comparison is a statement of its own on
+    // purpose: written as "game && this == PlayerBase.Cast(game.GetPlayer())" it came out true
+    // for another player's body (seen in game: EEDelete of a remote alive body wiped the local
+    // HUD data, so the overlay hid until the next respawn).
+    protected bool NexoDM_IsLocalBody()
+    {
+#ifndef SERVER
+        // R2: GetGame() in scripts/3_game/gameplay.c:636.
+        DayZGame localGame = GetGame();
+        if (!localGame)
+            return false;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase localBody = PlayerBase.Cast(localGame.GetPlayer());
+        if (!localBody)
+            return false;
+        if (localBody == this)
+            return true;
+#endif
+        return false;
+    }
+
     // R2: PlayerBase.EEDelete(EntityAI) in scripts/4_world/entities/manbase/playerbase.c:1393.
     override void EEDelete(EntityAI parent)
     {
@@ -134,15 +155,13 @@ modded class PlayerBase
         }
 #endif
 #ifndef SERVER
-        DayZGame game = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
         // Skip dead bodies: the server deletes our corpse at max(10s,
         // RespawnDelay+5) (RoundManager CleanupDeathFinal) and, on a slow
         // respawn, GetPlayer() can still be that corpse, so the reset wiped
         // m_RoundActive after the new character's HUD_ROUND had arrived and
         // our overlay stayed hidden. Round end/leave already send an inactive
         // HUD_ROUND. R2: Object.IsAlive() scripts/3_game/entities/object.c:517.
-        if (game && IsAlive() && this == PlayerBase.Cast(game.GetPlayer()))
+        if (IsAlive() && NexoDM_IsLocalBody())
         {
             NexoDM_HudData data = NexoDM_HudData.Get();
             if (data)
@@ -286,9 +305,7 @@ modded class PlayerBase
         }
         manager.OnParticipantDisconnected(steamId);
 #else
-        DayZGame game = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (game && this == PlayerBase.Cast(game.GetPlayer()))
+        if (NexoDM_IsLocalBody())
         {
             NexoDM_HudData data = NexoDM_HudData.Get();
             if (data)
@@ -396,6 +413,16 @@ modded class PlayerBase
             return;
         if (count < 0 || count > 8)
             return;
+        int elapsedMs;
+        if (!ctx.Read(elapsedMs))
+            return;
+        if (elapsedMs < 0)
+            elapsedMs = 0;
+        int lockMs;
+        if (!ctx.Read(lockMs))
+            return;
+        if (lockMs < 0)
+            lockMs = 0;
 
         // F12 (D12): per option the name and the map view (centre x, z and half-extents in metres).
         array<string> names = new array<string>();
@@ -426,28 +453,14 @@ modded class PlayerBase
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
             return;
-        data.SetMapVoteOptions(serial, names, views);
-
-        // F9: open the vote menu on the local client when no other menu is up. No reopen attempt:
-        // if a menu was already open when the options arrived, the list stays closed.
-        DayZGame menuGame = GetGame();
-        if (!menuGame)
+        // The server sends the list again when a character arrives mid-vote (SendMapVoteIfOpen);
+        // a copy of the vote already held must not wipe the local selection.
+        if (data.IsMapVoteOpen() && data.GetMapVoteSerial() == serial)
             return;
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        PlayerBase localPlayer = PlayerBase.Cast(menuGame.GetPlayer());
-        if (!localPlayer)
-            return;
-        if (!localPlayer.IsAlive())
-            return;
-        // R2: CGame.GetUIManager() used in NexoDM_HUD.c:187.
-        UIManager menuUi = menuGame.GetUIManager();
-        if (!menuUi)
-            return;
-        // R2: UIManager.GetMenu() in scripts/3_game/tools/uimanager.c:59.
-        if (menuUi.GetMenu())
-            return;
-        // R2: UIManager.EnterScriptedMenu(int,UIMenuPanel) in scripts/3_game/tools/uimanager.c:4.
-        menuUi.EnterScriptedMenu(NexoDM_MenuIDs.MAP_VOTE, null);
+        data.SetMapVoteOptions(serial, names, views, elapsedMs, lockMs);
+        // The menu itself is opened by NexoDM_MissionGameplay.NexoDM_UpdateMapVoteMenu, which keeps
+        // trying while the vote is open: this RPC can land while the player is dead, respawning
+        // or has another menu up.
 #endif
     }
 
@@ -564,9 +577,7 @@ modded class PlayerBase
         NexoDM_KillerCam deathCam = NexoDM_KillerCam.Get();
         if (deathCam && deathCam.IsSuppressingDeathScreen())
         {
-            DayZGame deathGame = GetGame();
-            // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-            if (deathGame && this == PlayerBase.Cast(deathGame.GetPlayer()))
+            if (NexoDM_IsLocalBody())
             {
                 // R2: DayZPlayerImplement.ShowDeadScreen(bool,float) in
                 // scripts/4_world/entities/dayzplayerimplement.c:802 (fade-out :823-830).
@@ -594,8 +605,7 @@ modded class PlayerBase
 
         // #11: ignore a late RPC on a body that is not the current local player,
         // or while a (manual) respawn is already in progress.
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (this != PlayerBase.Cast(game.GetPlayer()))
+        if (!NexoDM_IsLocalBody())
             return;
 
         // R2: CGame.GetMission() in scripts/3_game/global/game.c:1093;
@@ -736,10 +746,8 @@ modded class PlayerBase
     protected void NexoDM_HandleHudVitalsRPC(ParamsReadContext ctx)
     {
 #ifndef SERVER
-        DayZGame vitalsGame = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
         // A late packet on the corpse must not overwrite the new body's store.
-        if (!vitalsGame || this != PlayerBase.Cast(vitalsGame.GetPlayer()))
+        if (!NexoDM_IsLocalBody())
             return;
 
         Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
