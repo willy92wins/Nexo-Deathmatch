@@ -2,6 +2,17 @@
 // It reads everything from NexoDM_HudData, casts a vote through CastMapVote and closes itself when
 // the vote window ends or the round restarts (checked in Update). Esc also closes it.
 
+class NexoDM_VoteMapFitState
+{
+    bool valid;
+    vector center;
+    vector halfExtents;
+    float widthPx;
+    float heightPx;
+    float scale;
+    int framesLeft;
+}
+
 class NexoDM_MapVote extends UIScriptedMenu
 {
     protected const int MAX_ROWS = 8;
@@ -23,6 +34,7 @@ class NexoDM_MapVote extends UIScriptedMenu
     protected ref array<TextWidget> m_RowCounts;
     // F12 (D12): 1 once the row map is framed and logged for the current option list.
     protected ref array<int> m_MapFramed;
+    protected ref array<ref NexoDM_VoteMapFitState> m_MapFits;
     protected int m_FramedSerial;
     protected int m_HoverIndex;
 
@@ -36,11 +48,16 @@ class NexoDM_MapVote extends UIScriptedMenu
         m_RowNames = new array<TextWidget>;
         m_RowCounts = new array<TextWidget>;
         m_MapFramed = new array<int>;
+        m_MapFits = new array<ref NexoDM_VoteMapFitState>;
         m_FramedSerial = -1;
 
         int index = 0;
         for (index = 0; index < MAX_ROWS; index = index + 1)
+        {
             m_MapFramed.Insert(0);
+            NexoDM_VoteMapFitState fit = new NexoDM_VoteMapFitState();
+            m_MapFits.Insert(fit);
+        }
     }
 
     // The player votes with the cursor. Keyboard stays ungrabbed like the scoreboard, so the menu
@@ -154,6 +171,9 @@ class NexoDM_MapVote extends UIScriptedMenu
     override void OnHide()
     {
         m_HoverIndex = -1;
+        int index = 0;
+        for (index = 0; index < MAX_ROWS; index = index + 1)
+            InvalidateMapFit(index);
         super.OnHide();
     }
 
@@ -259,7 +279,10 @@ class NexoDM_MapVote extends UIScriptedMenu
             m_FramedSerial = serial;
             int resetIndex = 0;
             for (resetIndex = 0; resetIndex < MAX_ROWS; resetIndex = resetIndex + 1)
+            {
                 m_MapFramed.Set(resetIndex, 0);
+                InvalidateMapFit(resetIndex);
+            }
         }
 
         int index = 0;
@@ -274,7 +297,10 @@ class NexoDM_MapVote extends UIScriptedMenu
                 activeRow = true;
             rowButton.Show(activeRow);
             if (!activeRow)
+            {
+                InvalidateMapFit(index);
                 continue;
+            }
 
             Widget rowBg = m_RowBgs.Get(index);
             MapWidget rowMap = m_RowMaps.Get(index);
@@ -347,14 +373,23 @@ class NexoDM_MapVote extends UIScriptedMenu
         }
     }
 
+    protected void InvalidateMapFit(int index)
+    {
+        NexoDM_VoteMapFitState fit = m_MapFits.Get(index);
+        fit.valid = false;
+    }
+
     // F12 (D12): the thumbnail is the game map (as on M) centred on the arena. The server sends the
     // centre and half-extents of the spawn area; the scale is fitted from the widget's own
-    // projection, so it holds at any resolution and row size. Position and scale are applied every
-    // frame and the widget ignores the pointer, so it cannot be dragged or zoomed.
+    // projection, so it holds at any resolution and row size. Position is applied every frame;
+    // a stable scale only needs periodic projection measurements. The widget ignores the pointer.
     protected void UpdateRowMap(NexoDM_HudData data, int index, MapWidget rowMap, TextWidget nameText, int count)
     {
         if (!rowMap || !nameText)
+        {
+            InvalidateMapFit(index);
             return;
+        }
 
         vector center;
         vector halfExtents;
@@ -375,6 +410,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         }
         else
         {
+            InvalidateMapFit(index);
             nameText.SetPos(0.034783, 0, true);
             nameText.SetSize(0.76087, 1, true);
         }
@@ -392,19 +428,37 @@ class NexoDM_MapVote extends UIScriptedMenu
         // scripts/3_game/gameplay.c:327-332.
         rowMap.SetMapPos(mapPos);
 
+        NexoDM_VoteMapFitState fit = m_MapFits.Get(index);
         float widthPx = 0;
         float heightPx = 0;
         // R2: Widget.GetScreenSize(out float,out float) in scripts/1_core/proto/enwidgets.c:154.
         rowMap.GetScreenSize(widthPx, heightPx);
         if (widthPx <= 1 || heightPx <= 1)
+        {
+            fit.valid = false;
             return;
+        }
 
         float metresPerPx = (halfExtents[0] * 2.0) / widthPx;
         float depthPerPx = (halfExtents[2] * 2.0) / heightPx;
         if (depthPerPx > metresPerPx)
             metresPerPx = depthPerPx;
         if (metresPerPx <= 0)
+        {
+            fit.valid = false;
             return;
+        }
+
+        float scale = rowMap.GetScale();
+        bool sameGeometry = fit.valid && fit.center == mapPos && fit.halfExtents == halfExtents;
+        bool sameSizeAndScale = fit.widthPx == widthPx && fit.heightPx == heightPx && fit.scale == scale;
+        if (sameGeometry && sameSizeAndScale)
+        {
+            fit.framesLeft = fit.framesLeft - 1;
+            if (fit.framesLeft > 0)
+                return;
+        }
+        fit.valid = false;
 
         vector screenA = rowMap.MapToScreen(mapPos);
         vector screenB = rowMap.MapToScreen(Vector(center[0] + 100.0, 0, center[2]));
@@ -412,8 +466,9 @@ class NexoDM_MapVote extends UIScriptedMenu
         if (measuredPxPerM <= 0)
             return;
 
+        // Read after projection just as the uncached fit does.
+        scale = rowMap.GetScale();
         // fitScale just frames the spawn area; the view then zooms out from it.
-        float scale = rowMap.GetScale();
         float fitScale = scale * measuredPxPerM * metresPerPx;
         float targetScale = fitScale * NexoDM_Constants.MAP_VOTE_VIEW_ZOOM_OUT;
         if (Math.AbsFloat(targetScale - scale) > targetScale * 0.01)
@@ -423,6 +478,20 @@ class NexoDM_MapVote extends UIScriptedMenu
             float appliedScale = rowMap.GetScale();
             if (Math.AbsFloat(appliedScale - scale) > targetScale * 0.01)
                 return;
+        }
+        else if (targetScale > 0 && scale > 0)
+        {
+            fit.center = mapPos;
+            fit.halfExtents = halfExtents;
+            fit.widthPx = widthPx;
+            fit.heightPx = heightPx;
+            fit.scale = scale;
+            // Keep rechecking for delayed projection changes without a new size or scale.
+            // Stagger the first recheck for each fresh key; subsequent refreshes stay 15 apart.
+            fit.framesLeft = 15;
+            if (!sameGeometry || !sameSizeAndScale)
+                fit.framesLeft = 8 + index;
+            fit.valid = true;
         }
 
         if (m_MapFramed.Get(index) == 1)
