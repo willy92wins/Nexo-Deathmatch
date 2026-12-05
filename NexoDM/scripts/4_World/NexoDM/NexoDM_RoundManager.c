@@ -952,7 +952,7 @@ class NexoDM_RoundManager : Managed
             victimEntry.damagedBy.Clear();
         }
 
-        // Anti-loot: strip firearms/mags/ammo from the corpse now and
+        // Anti-loot: strip firearms/mags/ammo from the corpse 1 s after death and
         // sweep any dropped on the ground shortly after, so the round weapon can't be looted.
         // Participants only. The knife (everyone has one), clothing and
         // the body are kept - WipeWeaponsOnly preserves the knife via ShouldDeleteWeaponLoadoutItem.
@@ -1006,8 +1006,12 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // Strip the corpse now, sweep the ground at 2 s, and delete the body only after the killer
+    // Strip the corpse at 1 s, sweep the ground at 2 s, and delete the body only after the killer
     // camera can finish: max(10 s, RespawnDelay + 5 s).
+    // The strip waits 1 s: deleting the weapons in the death tick races hand/weapon events the
+    // victim's client (and remote clients) still have in flight for those items. Client crash
+    // 2026-12-05 00:47 (HandEventTake.CanPerformEventEx, scripts/3_game/systems/inventory/hand_events.c:240,
+    // null item 25 ms after death) and the remote "OnEventForRemoteWeapon - no entity in hands" errors.
     protected void ScheduleCorpseAntiLoot(PlayerBase victim)
     {
 #ifdef SERVER
@@ -1015,8 +1019,8 @@ class NexoDM_RoundManager : Managed
             return;
 
         vector deathPos = victim.GetPosition();
-        WipeWeaponsOnly(victim);
         // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
+        GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(WipeCorpseWeapons, 1000, false, victim);
         GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, deathPos);
 
         int holdSeconds = 10;
@@ -1161,6 +1165,23 @@ class NexoDM_RoundManager : Managed
     // stray firearms/mags/ammo once more around the body's settled position - a ragdolled body
     // and its flung weapon can end up far from where the kill registered. Intentionally has no
     // round-state guard: a corpse from a round that just ended still gets removed.
+    // Delayed anti-loot strip of a corpse (ScheduleCorpseAntiLoot). The corpse may be gone already.
+    void WipeCorpseWeapons(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+
+        // Never strip a living character (paranoia guard; the ref is captured at kill time).
+        // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+        if (corpse.IsAlive())
+            return;
+
+        WipeWeaponsOnly(corpse);
+        NexoDM_Debug.Log("corpse weapons wiped 1s after death");
+#endif
+    }
+
     void CleanupDeathFinal(PlayerBase corpse, vector deathPos)
     {
 #ifdef SERVER
