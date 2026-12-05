@@ -80,8 +80,16 @@ class NexoDM_Leaderboard
         if (!added && scoreUnchanged)
             return;
 
-        bool decreased = (row.points < oldPoints)
-            || (row.points == oldPoints && row.kills < oldKills);
+        // One comparison per statement: the engine rejected this condition as a syntax error when
+        // it was a single expression split over two lines.
+        bool decreased = false;
+        if (row.points < oldPoints)
+            decreased = true;
+        if (row.points == oldPoints)
+        {
+            if (row.kills < oldKills)
+                decreased = true;
+        }
         if (!added && decreased)
         {
             SortEntries();
