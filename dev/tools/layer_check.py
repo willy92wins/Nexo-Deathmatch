@@ -11,6 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
 CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
+TOKEN_OR_NEWLINE = re.compile(r"\w+|\n")
 
 
 class InputError(Exception):
@@ -73,9 +74,16 @@ def main():
                     continue
                 path = os.path.join(base, f)
                 code = strip(_read(path))
-                for name in sorted(forbidden):
-                    for m in re.finditer(r"\b%s\b" % re.escape(name), code):
-                        line = code.count("\n", 0, m.start()) + 1
+                occurrences = {}
+                line = 1
+                for m in TOKEN_OR_NEWLINE.finditer(code):
+                    token = m.group()
+                    if token == "\n":
+                        line += 1
+                    elif token in forbidden:
+                        occurrences.setdefault(token, []).append(line)
+                for name in sorted(occurrences):
+                    for line in occurrences[name]:
                         print(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
                         hits += 1
     print(f"layer_check: {hits} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
