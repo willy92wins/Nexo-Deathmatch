@@ -92,7 +92,10 @@ class LeaderboardUpdateTests(unittest.TestCase):
         add = src.split("void AddRound(", 1)[1].split("int GetCount()", 1)[0]
         self.assertIn("FindEntryIndex(steamId)", add)
         self.assertIn("row.points < oldPoints", add)
-        self.assertIn("row.points == oldPoints && row.kills < oldKills", add)
+        # Tie on points, fewer kills: written as nested statements (a split one-line condition
+        # did not compile in DayZ).
+        self.assertIn("if (row.points == oldPoints)", add)
+        self.assertIn("if (row.kills < oldKills)", add)
         self.assertIn("if (!added && decreased)", add)
         self.assertEqual(add.count("SortEntries();"), 1)
         self.assertIn("RestoreRankAfterIncrease(index);", add)
