@@ -327,3 +327,33 @@ class SpawnToolTests(unittest.TestCase):
         data = json.loads(self.dest.read_text(encoding="utf-8"))
         self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
                          ["12170.0,0.0,3520.0"])
+
+    def test_invalid_bridge_flag_does_not_replace_report(self):
+        good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
+        for flag in ("false", "true", 1, None):
+            with self.subTest(flag=flag):
+                self.dest.write_bytes(b"previous output")
+                bad = {"pos": [12190.5, 0, 3458], "is_bridge": flag, "p3d": "road"}
+                code, _ = self.run_tool([good, bad])
+                self.assertIn("roads.json object #1 has invalid is_bridge", str(code))
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_malformed_nonbridge_rows_have_indexed_diagnostics(self):
+        good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
+        for changes, diagnostic in (
+            ({"pos": [12170, 0]}, "invalid pos"),
+            ({"pos": [12170, True, 3520]}, "invalid pos[1]"),
+            ({"pos": [12170, 10**500, 3520]}, "non-finite pos[1]"),
+            ({"p3d": ""}, "invalid p3d"),
+        ):
+            with self.subTest(changes=changes):
+                self.dest.write_bytes(b"previous output")
+                code, _ = self.run_tool([good, {**good, **changes}])
+                self.assertIn("roads.json object #1", str(code))
+                self.assertIn(diagnostic, str(code))
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_road_export_requires_object_array(self):
+        status, _ = self.run_tool({"1": {}})
+        self.assertIn("roads.json: 'objects' must be a list", str(status))
+        self.assertEqual(self.dest.read_bytes(), b"previous output")

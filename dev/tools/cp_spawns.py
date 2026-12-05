@@ -79,19 +79,47 @@ def load_buildings(path):
 
 
 with open(ROADS, encoding="utf-8") as road_file:
-    objects = json.load(road_file)["objects"]
-
-# Reject an invalid road export before processing any zone or replacing a report.
-# Bridges stay excluded before their positions are inspected.
+    try:
+        report = json.load(road_file)
+    except ValueError as exc:
+        die("roads.json: invalid JSON: %s" % exc)
+if not isinstance(report, dict):
+    die("roads.json: expected an object at the root")
+objects = report.get("objects")
+if not isinstance(objects, list):
+    die("roads.json: 'objects' must be a list, got %s" % type(objects).__name__)
+# Reject malformed exports before replacing the destination. True bridges still need no position.
 roads = []
 for idx, road in enumerate(objects):
-    if road["is_bridge"]:
+    if not isinstance(road, dict):
+        die("roads.json object #%d is not an object (got %r)" % (idx, road))
+    is_bridge = road.get("is_bridge")
+    if not isinstance(is_bridge, bool):
+        die("roads.json object #%d has invalid is_bridge=%r (must be true or false)"
+            % (idx, is_bridge))
+    if is_bridge:
         continue
-    for axis, coord in enumerate(road["pos"]):
-        if not math.isfinite(coord):
+    p3d = road.get("p3d")
+    if not isinstance(p3d, str) or not p3d:
+        die("roads.json object #%d has invalid p3d=%r (must be a nonempty string)"
+            % (idx, p3d))
+    pos = road.get("pos")
+    if not isinstance(pos, list) or len(pos) != 3:
+        die("roads.json object #%d p3d=%r has invalid pos=%r (must be a list of 3 numbers)"
+            % (idx, p3d, pos))
+    for axis, coord in enumerate(pos):
+        if isinstance(coord, bool) or not isinstance(coord, (int, float)):
+            die("roads.json object #%d p3d=%r has invalid pos[%d]=%r (must be a number)"
+                % (idx, p3d, axis, coord))
+        try:
+            finite = math.isfinite(coord)
+        except OverflowError:
+            finite = False
+        if not finite:
             die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
-                % (idx, road.get("p3d"), axis, coord))
+                % (idx, p3d, axis, coord))
     roads.append(road)
+
 
 bld = load_buildings(MGP)
 
