@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import runpy
 import sys
@@ -17,22 +18,41 @@ VANILLA_MAP = (
 )
 
 
+def xml_map(groups):
+    """Build a well-formed <map> document from group attribute strings."""
+    body = "".join("\n  <group %s />" % attrs for attrs in groups)
+    return "<map>%s\n</map>\n" % body
+
+
+# A valid record far from every zone (> R_MAX+40 from all zone centres).
+# Kept in the fixture so normal runs exercise the parser with real data.
+FAR_GROUP = 'name="Land_Far_Inland" pos="8000.000 12.500 8000.000"'
+
+
+def normal_map_xml():
+    return xml_map([FAR_GROUP])
+
+
 class SpawnToolTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.roads = Path(tmp.name) / "roads.json"
-        self.dest = Path(tmp.name) / "report.json"
+        self.tmpdir = Path(tmp.name)
+        self.roads = self.tmpdir / "roads.json"
+        self.dest = self.tmpdir / "report.json"
         self.dest.write_bytes(b"previous output")
 
-    def run_tool(self, objects):
+    def run_tool(self, objects, map_xml=None):
         self.roads.write_text(json.dumps({"objects": objects}), encoding="utf-8")
+        data_xml = normal_map_xml() if map_xml is None else map_xml
         real_open = open
+        allowed = {str(self.roads), str(self.dest)}
 
         def sandbox_open(path, *args, **kwargs):
             if path == VANILLA_MAP:
-                return io.StringIO("")
-            if str(path) not in {str(self.roads), str(self.dest)}:
+                return io.StringIO(data_xml)
+            p = os.path.abspath(str(path))
+            if p not in allowed:
                 raise AssertionError(f"Unexpected data file: {path}")
             return real_open(path, *args, **kwargs)
 
@@ -48,13 +68,151 @@ class SpawnToolTests(unittest.TestCase):
                 return exc.code, stdout.getvalue()
         return 0, stdout.getvalue()
 
-    def test_empty_zones_dont_discard_other_zones(self):
+    def fixture_objects(self):
         points = [(35, 0), (0, 40), (-45, 0), (0, -50), (64, 0), (0, 65)]
-        roads = [
+        return [
             {"pos": [12170 + dx, 0, 3458 + dz], "is_bridge": False, "p3d": "road"}
             for dx, dz in points
         ]
-        status, report = self.run_tool(roads)
+
+    def roads_with_good_row(self, bad_pos, p3d="road_bad"):
+        return [
+            {"pos": bad_pos, "is_bridge": False, "p3d": p3d},
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_good"},
+        ]
+
+    def assert_failed_closed(self, status, report):
+        self.assertNotEqual(status, 0)
+        self.assertEqual(report, "")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertEqual(
+            sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"]
+        )
+
+    # ---- malformed / unsupported input-data handling ---------------------
+
+    def test_truncated_document_fails_closed(self):
+        # Valid prefix group followed by a cut-off one, exactly the regression
+        # shape: '<map> newline <group name="Land_Test"' with no close.
+        truncated = xml_map([
+            FAR_GROUP,
+            'name="Land_Kamyshovo_House" pos="12250.000 3.250 3460.000"',
+        ]).rsplit("  <group", 1)[0] + '  <group name="Land_Test"'
+        status, report = self.run_tool(self.fixture_objects(), map_xml=truncated)
+        self.assert_failed_closed(status, report)
+        self.assertIn("malformed", str(status))
+
+    def test_wrong_root_element_fails_closed(self):
+        status, report = self.run_tool(
+            self.fixture_objects(), map_xml="<notmap><group %s /></notmap>" % FAR_GROUP
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("root element", str(status))
+
+    def test_empty_document_fails_closed(self):
+        status, report = self.run_tool(self.fixture_objects(), map_xml="<map></map>")
+        self.assert_failed_closed(status, report)
+        self.assertIn("no <group> elements", str(status))
+
+    def test_group_missing_pos_fails_closed(self):
+        status, report = self.run_tool(
+            self.fixture_objects(), map_xml=xml_map([FAR_GROUP, 'name="Land_Bad"'])
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("missing pos", str(status))
+
+    def test_group_bad_positional_data_fails_closed(self):
+        status, report = self.run_tool(
+            self.fixture_objects(),
+            map_xml=xml_map([FAR_GROUP, 'name="Land_Bad" pos="12.0 nope 34.0"']),
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("non-numeric", str(status))
+
+    def test_group_nonfinite_vertical_position_fails_closed(self):
+        status, report = self.run_tool(
+            self.fixture_objects(),
+            map_xml=xml_map([FAR_GROUP, 'name="Land_Bad" pos="12.0 nan 34.0"']),
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("non-finite", str(status))
+
+    # ---- non-finite road coordinates fail closed -------------------------
+
+    def test_road_y_nan_fails_closed_with_good_row(self):
+        status, report = self.run_tool(
+            self.roads_with_good_row([12205.0, float("nan"), 3458.0])
+        )
+        self.assert_failed_closed(status, report)
+        self.assertIn("non-finite", str(status))
+        self.assertIn("pos[1]=nan", str(status))
+        self.assertIn("road_bad", str(status))
+
+    def test_road_axis_infinity_fails_closed(self):
+        for comp, bad in ((0, float("inf")), (0, float("-inf")),
+                          (2, float("inf")), (2, float("-inf"))):
+            with self.subTest(comp=comp, value=bad):
+                pos = [12205.0, 0.0, 3458.0]
+                pos[comp] = bad
+                status, report = self.run_tool(self.roads_with_good_row(pos))
+                self.assert_failed_closed(status, report)
+                self.assertIn("non-finite", str(status))
+
+    def test_bridge_with_invalid_pos_stays_filtered(self):
+        roads = [
+            {"pos": [12205.0, float("nan"), 3458.0], "is_bridge": True, "p3d": "bridge_bad"},
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_good"},
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [p for g in data[0]["SpawnGroups"] for p in g["Points"]],
+            ["12205.0,0.0,3458.0"],
+        )
+
+    # ---- clearance behaviour -------------------------------------------
+
+    def test_positive_clearance_keeps_unblocked_and_drops_blocked_road(self):
+        # Two valid roads in Kamyshovo: one at the same position as a building
+        # (inside CLEAR_BLD=9), one with no building within range.
+        # Reordered attributes on the first record also exercise the parser.
+        cleared = 'pos="12205.000 0.000 3458.000" name="Land_Kamyshovo_Block"'
+        map_xml = xml_map([FAR_GROUP, cleared])
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_blocked"},
+            {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road_clear"},
+        ]
+        status, report = self.run_tool(roads, map_xml=map_xml)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([z["Name"] for z in data], ["Kamyshovo"])
+        points = [p for g in data[0]["SpawnGroups"] for p in g["Points"]]
+        self.assertEqual(points, ["12170.0,0.0,3520.0"])
+        self.assertIn("buildings=1 candidates=1", report)
+
+    def test_multiline_reordered_attributes_parse_same_way(self):
+        spaced = (
+            '<map>\n'
+            '  <group\n      pos="12205.000 0.000 3458.000"\n      name="Land_Kamyshovo_Block" />\n'
+            '  <group\n      name="Land_Far_Inland"\n      pos="8000.000 12.500 8000.000" />\n'
+            '</map>\n'
+        )
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road_blocked"},
+            {"pos": [12205, 0, 3500], "is_bridge": False, "p3d": "road_clear"},
+        ]
+        status, report = self.run_tool(roads, map_xml=spaced)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        points = [p for g in data[0]["SpawnGroups"] for p in g["Points"]]
+        self.assertIn("12205.0,0.0,3500.0", points)
+        self.assertNotIn("12205.0,0.0,3458.0", points)
+
+    # ---- existing coverage --------------------------------------------
+
+    def test_empty_zones_dont_discard_other_zones(self):
+        status, report = self.run_tool(self.fixture_objects())
         self.assertEqual(status, 0)
         data = json.loads(self.dest.read_text(encoding="utf-8"))
         self.assertEqual([zone["Name"] for zone in data], ["Kamyshovo"])
@@ -63,8 +221,63 @@ class SpawnToolTests(unittest.TestCase):
         self.assertEqual(len(data[0]["SpawnGroups"]), 3)
         self.assertEqual(sum(len(group["Points"]) for group in data[0]["SpawnGroups"]), 6)
 
+    def test_sparse_zone_emits_only_nonempty_groups(self):
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road"}
+        ]
+        status, report = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([zone["Name"] for zone in data], ["Kamyshovo"])
+        groups = data[0]["SpawnGroups"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0]["Name"], "Kamyshovo_1")
+        self.assertEqual(groups[0]["Points"], ["12205.0,0.0,3458.0"])
+        self.assertIn(
+            "group 1 (1):", report
+        )
+
     def test_no_candidates_preserves_previous_destination(self):
         status, report = self.run_tool([])
         self.assertIn("no spawn candidates in any zone", str(status))
         self.assertEqual(report.count(": no candidates"), 4)
         self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_partial_write_preserves_previous_destination(self):
+        old = b"previous output"
+        self.assertEqual(self.dest.read_bytes(), old)
+        prefix = '[{"Name": "Kamy'
+
+        def fake_dump(obj, fp, **kwargs):
+            fp.write(prefix)
+            fp.flush()
+            raise OSError("simulated disk failure")
+
+        with patch("json.dump", fake_dump):
+            with self.assertRaisesRegex(OSError, "simulated disk failure"):
+                self.run_tool(self.fixture_objects())
+        self.assertEqual(self.dest.read_bytes(), old)
+        self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
+
+    def test_replace_failure_preserves_previous_destination(self):
+        old = b"previous output"
+        with patch("os.replace", side_effect=OSError("replace failed")) as replace_mock:
+            with self.assertRaisesRegex(OSError, "replace failed"):
+                self.run_tool(self.fixture_objects())
+        replace_mock.assert_called_once()
+        self.assertEqual(self.dest.read_bytes(), old)
+        self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
+
+    def test_success_writes_exact_output(self):
+        roads = [{"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road"}]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        expected = [{
+            "Name": "Kamyshovo",
+            "World": "ChernarusPlus",
+            "SpawnRadius": 3,
+            "SpawnGroups": [{"Name": "Kamyshovo_1", "Points": ["12205.0,0.0,3458.0"]}],
+        }]
+        expected_bytes = json.dumps(expected, indent=2).replace("\n", os.linesep).encode("utf-8")
+        self.assertEqual(self.dest.read_bytes(), expected_bytes)
+        self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])

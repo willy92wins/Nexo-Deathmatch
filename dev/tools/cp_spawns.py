@@ -1,11 +1,13 @@
 """Propose NexoDM spawn points in vanilla ChernarusPlus zones.
+
 Sources:
   - zone centres: P:\\DZ\\worlds\\chernarusplus\\world\\config.cpp (CfgWorlds Names, position[])
   - ground points: road/sidewalk object instances parsed from P:\\DZ\\worlds\\chernarusplus\\world\\chernarusplus.wrp
     (wrp_object_parser.py --roads-only) -> pos [x, y, z]; y = object origin on the road surface
   - building clearance: dayzOffline.chernarusplus\\mapgrouppos.xml (vanilla mission, Steam DayZServer)
 """
-import json, math, re, sys
+import json, math, os, sys, tempfile
+import xml.etree.ElementTree as ET
 
 ROADS = sys.argv[1]
 MGP = r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
@@ -20,24 +22,89 @@ CLEAR_BLD = 9.0
 SPREAD = 10.0
 GROUPS, PER = 3, 5
 
-roads = [o for o in json.load(open(ROADS, encoding="utf-8"))["objects"] if not o["is_bridge"]]
-bld = []
-rx = re.compile(r'name="([^"]+)" pos="([-\d.]+) ([-\d.]+) ([-\d.]+)"')
-for line in open(MGP, encoding="utf-8", errors="replace"):
-    m = rx.search(line)
-    if m:
-        bld.append((m.group(1), float(m.group(2)), float(m.group(3)), float(m.group(4))))
+
+def die(msg):
+    # Fail closed: nonzero exit, no destination change (we exit before any write).
+    sys.exit(msg)
+
+
+def load_buildings(path):
+    """Return [(name, x, z)] for every direct <group> child of the map root.
+
+    Vanilla mapgrouppos.xml has direct <group> children under <map>,
+    each carrying name="..." and pos="x y z" with three finite
+    numbers. Anything that does not match that shape is rejected: a truncated
+    or malformed document (XML parse error), a wrong root element, a group
+    without a usable name/position, or zero usable rows. We never fall back
+    to line regexes, because a truncated tail used to yield silently empty
+    clearance data.
+    """
+    try:
+        tree = ET.parse(path)
+    except FileNotFoundError:
+        die("mapgrouppos.xml not found: %s" % path)
+    except ET.ParseError as exc:
+        die("mapgrouppos.xml is malformed/truncated: %s" % exc)
+    except OSError as exc:
+        die("mapgrouppos.xml unreadable: %s" % exc)
+
+    root = tree.getroot()
+    if root.tag != "map":
+        die("mapgrouppos.xml root element is <%s>, expected <map>" % root.tag)
+
+    groups = [el for el in root if el.tag == "group"]
+    if not groups:
+        die("mapgrouppos.xml has no <group> elements under <map>")
+
+    bld = []
+    for idx, el in enumerate(groups):
+        name = el.get("name")
+        pos = el.get("pos")
+        if not name:
+            die("mapgrouppos.xml group #%d missing name attribute" % idx)
+        if pos is None:
+            die("mapgrouppos.xml group %r missing pos attribute" % name)
+        parts = pos.split()
+        if len(parts) != 3:
+            die("mapgrouppos.xml group %r has pos=%r, expected 3 numbers" % (name, pos))
+        try:
+            x, _y, z = (float(p) for p in parts)
+        except ValueError:
+            die("mapgrouppos.xml group %r has non-numeric pos=%r" % (name, pos))
+        if not all(map(math.isfinite, (x, _y, z))):
+            die("mapgrouppos.xml group %r has non-finite pos=%r" % (name, pos))
+        bld.append((name, x, z))
+
+    return bld
+
+
+with open(ROADS, encoding="utf-8") as road_file:
+    objects = json.load(road_file)["objects"]
+
+# Reject an invalid road export before processing any zone or replacing a report.
+# Bridges stay excluded before their positions are inspected.
+roads = []
+for idx, road in enumerate(objects):
+    if road["is_bridge"]:
+        continue
+    for axis, coord in enumerate(road["pos"]):
+        if not math.isfinite(coord):
+            die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
+                % (idx, road.get("p3d"), axis, coord))
+    roads.append(road)
+
+bld = load_buildings(MGP)
 
 out = []
 for name, cx, cz, cls in ZONES:
-    near_b = [b for b in bld if math.hypot(b[1] - cx, b[3] - cz) < R_MAX + 40]
+    near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
     cand = []
     for o in roads:
         x, y, z = o["pos"]
         r = math.hypot(x - cx, z - cz)
         if not (R_MIN <= r <= R_MAX):
             continue
-        dmin = min((math.hypot(b[1] - x, b[3] - z) for b in near_b), default=99)
+        dmin = min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
         if dmin < CLEAR_BLD:
             continue
         ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360
@@ -62,17 +129,36 @@ for name, cx, cz, cls in ZONES:
                 pick.append(c)
             if len(pick) == PER:
                 break
-        groups.append(pick)
+        if pick:
+            groups.append((g, pick))
     ys = [c[1] for c in cand]
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
           f"Y {min(ys):.1f}-{max(ys):.1f}")
-    for i, gp in enumerate(groups):
-        print(f"  group {i+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
+    for gi, gp in groups:
+        print(f"  group {gi+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
     out.append({"Name": name, "World": "ChernarusPlus", "SpawnRadius": 3,
-                "SpawnGroups": [{"Name": f"{name}_{'NES'[i] if False else i+1}",
+                "SpawnGroups": [{"Name": f"{name}_{gi+1}",
                                  "Points": ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp]}
-                                for i, gp in enumerate(groups)]})
+                                for gi, gp in groups]})
 if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
-json.dump(out, open(sys.argv[2], "w", encoding="utf-8"), indent=2)
+
+dest = sys.argv[2]
+tmp_f = tempfile.NamedTemporaryFile(
+    "w", encoding="utf-8", delete=False,
+    dir=os.path.dirname(os.path.abspath(dest)),
+    prefix=os.path.basename(dest) + ".", suffix=".tmp",
+)
+try:
+    try:
+        json.dump(out, tmp_f, indent=2)
+    finally:
+        tmp_f.close()
+    os.replace(tmp_f.name, dest)
+except BaseException:
+    try:
+        os.unlink(tmp_f.name)
+    except FileNotFoundError:
+        pass
+    raise
