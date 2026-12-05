@@ -69,6 +69,8 @@ class NexoDM_RoundManager : Managed
     // Spawns handed out in the last SPAWN_RECENT_MS (position + GetTime), see PickRandomSpawn.
     protected ref array<vector> m_RecentSpawnPos;
     protected ref array<int> m_RecentSpawnMs;
+    // Corpses of this round that still hold their weapons (see ScheduleCorpseAntiLoot); EndRound strips them.
+    protected ref array<PlayerBase> m_LootableCorpses;
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
     protected bool m_FreezeActive;
@@ -381,6 +383,8 @@ class NexoDM_RoundManager : Managed
             if (wipePlayer)
                 WipeWeaponsOnly(wipePlayer);
         }
+        // Same for the corpses of this round that can still be looted.
+        StripLootableCorpses();
 
         // Drop the synced participant role so the scoreboard gate closes with the round.
         EnsureCollections();
@@ -806,7 +810,8 @@ class NexoDM_RoundManager : Managed
         // cam; only the corpse anti-loot runs.
         if (ConsumeRoundResetDeath(victim, victimId))
         {
-            ScheduleCorpseAntiLoot(victim);
+            bool resetCorpseLootable = false;
+            ScheduleCorpseAntiLoot(victim, resetCorpseLootable);
             return;
         }
 
@@ -952,12 +957,13 @@ class NexoDM_RoundManager : Managed
             victimEntry.damagedBy.Clear();
         }
 
-        // Anti-loot: strip firearms/mags/ammo from the corpse now and
-        // sweep any dropped on the ground shortly after, so the round weapon can't be looted.
-        // Participants only. The knife (everyone has one), clothing and
-        // the body are kept - WipeWeaponsOnly preserves the knife via ShouldDeleteWeaponLoadoutItem.
-        // Also runs when identity is already gone (logout death).
-        ScheduleCorpseAntiLoot(victim);
+        // Corpse: a death in an ACTIVE round leaves a lootable body until it is deleted; any other
+        // death is stripped of firearms/mags/ammo at once (the knife is kept, see
+        // ShouldDeleteWeaponLoadoutItem). Also runs when identity is already gone (logout death).
+        bool corpseLootable = false;
+        if (m_State == NexoDM_State.ACTIVE)
+            corpseLootable = true;
+        ScheduleCorpseAntiLoot(victim, corpseLootable);
 
         // F3 p4: deferred to the end so death cleanup above is already scheduled.
         if (roundEndsByKills)
@@ -1006,20 +1012,30 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // Strip the corpse now, sweep the ground at 2 s, and delete the body only after the killer
-    // camera can finish: max(10 s, RespawnDelay + 5 s).
-    protected void ScheduleCorpseAntiLoot(PlayerBase victim)
+    // lootable: the corpse keeps its weapons, mags and ammo (and so does the ground around it) until
+    // the body is deleted at max(CORPSE_LOOT_SECONDS, RespawnDelay + 5 s); EndRound strips it earlier
+    // if the round ends first. Otherwise strip the corpse now, sweep the ground at 2 s, and delete the
+    // body only after the killer camera can finish: max(10 s, RespawnDelay + 5 s).
+    protected void ScheduleCorpseAntiLoot(PlayerBase victim, bool lootable)
     {
 #ifdef SERVER
         if (!victim)
             return;
 
         vector deathPos = victim.GetPosition();
-        WipeWeaponsOnly(victim);
-        // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
-        GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, deathPos);
-
         int holdSeconds = 10;
+        if (lootable)
+        {
+            holdSeconds = NexoDM_Constants.CORPSE_LOOT_SECONDS;
+            TrackLootableCorpse(victim);
+        }
+        else
+        {
+            WipeWeaponsOnly(victim);
+            // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
+            GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, deathPos);
+        }
+
         if (m_Config)
         {
             // R2: NexoDM_Config.GetRespawnDelay() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:298.
@@ -1029,6 +1045,71 @@ class NexoDM_RoundManager : Managed
         }
         int delayMs = holdSeconds * 1000;
         GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathFinal, delayMs, false, victim, deathPos);
+#endif
+    }
+
+    protected void TrackLootableCorpse(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+        if (!m_LootableCorpses)
+            m_LootableCorpses = new array<PlayerBase>();
+
+        // Bodies deleted meanwhile leave null entries behind.
+        int pruneIndex = m_LootableCorpses.Count() - 1;
+        while (pruneIndex >= 0)
+        {
+            if (!m_LootableCorpses.Get(pruneIndex))
+            {
+                // R2: array.Remove(int) in scripts/1_core/proto/enscript.c:463.
+                m_LootableCorpses.Remove(pruneIndex);
+            }
+            pruneIndex = pruneIndex - 1;
+        }
+
+        // R2: array.Find(T) / array.Insert(T) in scripts/1_core/proto/enscript.c:394 / :407.
+        if (m_LootableCorpses.Find(corpse) < 0)
+            m_LootableCorpses.Insert(corpse);
+#endif
+    }
+
+    protected void ForgetLootableCorpse(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+        if (!m_LootableCorpses)
+            return;
+        int corpseSlot = m_LootableCorpses.Find(corpse);
+        if (corpseSlot >= 0)
+            m_LootableCorpses.Remove(corpseSlot);
+#endif
+    }
+
+    // EndRound: the corpses of the round that can still be looted lose their firearms/mags/ammo now
+    // (and the ground around them is swept), so nothing of this round is looted in the next one.
+    // Each body is still deleted by its scheduled CleanupDeathFinal.
+    protected void StripLootableCorpses()
+    {
+#ifdef SERVER
+        if (!m_LootableCorpses)
+            return;
+
+        int corpseIndex = 0;
+        for (corpseIndex = 0; corpseIndex < m_LootableCorpses.Count(); corpseIndex = corpseIndex + 1)
+        {
+            PlayerBase corpse = m_LootableCorpses.Get(corpseIndex);
+            if (!corpse)
+                continue;
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+            if (corpse.IsAlive())
+                continue;
+            WipeWeaponsOnly(corpse);
+            CleanupDeathSite(corpse.GetPosition());
+        }
+        // R2: array.Clear() in scripts/1_core/proto/enscript.c:385.
+        m_LootableCorpses.Clear();
 #endif
     }
 
@@ -1177,6 +1258,7 @@ class NexoDM_RoundManager : Managed
                 return;
 
             sweepPos = corpse.GetPosition();
+            ForgetLootableCorpse(corpse);
             // Recursive delete (attachments/cargo first, then the body) - same helper the
             // weapon wipe uses, valid for any entity tree.
             DeleteWeaponLoadoutEntityTree(corpse, game);
@@ -1898,8 +1980,9 @@ class NexoDM_RoundManager : Managed
     // Spawn choice (see SPAWN_FAR_FRACTION). Distances are measured to every living
     // player and from every spawn handed out in the last SPAWN_RECENT_MS (a character being created
     // is not in GetPlayers yet, and at round start everybody is placed within the same second).
-    // Picks at random among the far points, leaving out the one used last; if that leaves none,
-    // the one farthest from everybody. ignorePlayer: the living character being moved, if any.
+    // Picks at random among the far points (never closer than SPAWN_SAFE_DISTANCE_M), leaving out the
+    // one used last; if that leaves none, the one farthest from everybody. ignorePlayer: the living
+    // character being moved, if any.
     protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)
     {
         DayZGame game = GetGame();
@@ -1966,6 +2049,11 @@ class NexoDM_RoundManager : Managed
         // distance away from everybody, never the point used last. With nobody alive every point
         // ties, so the draw is over the whole map.
         float farSq = bestDistSq * NexoDM_Constants.SPAWN_FAR_FRACTION * NexoDM_Constants.SPAWN_FAR_FRACTION;
+        // Never closer than SPAWN_SAFE_DISTANCE_M while some point is that far. When none is, no point
+        // passes the draw and the farthest one is used below.
+        float safeSq = NexoDM_Constants.SPAWN_SAFE_DISTANCE_M * NexoDM_Constants.SPAWN_SAFE_DISTANCE_M;
+        if (farSq < safeSq)
+            farSq = safeSq;
         int flatIndex = 0;
         for (flatIndex = 0; flatIndex < totalPoints; flatIndex = flatIndex + 1)
         {
