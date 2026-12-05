@@ -106,9 +106,11 @@ class LootableCorpseSourceContractTests(unittest.TestCase):
         other = sched.index("else", branch)
         self.assertLess(sched.index("TrackLootableCorpse(victim);"), other)
         self.assertLess(sched.index("holdSeconds = NexoDM_Constants.CORPSE_LOOT_SECONDS;"), other)
-        self.assertGreater(sched.index("WipeWeaponsOnly(victim);"), other)
+        # #89: the strip waits 1 s, never in the death tick.
+        self.assertGreater(sched.index("CallLater(WipeCorpseWeapons, 1000, false, victim);"), other)
         self.assertGreater(sched.index("CallLater(CleanupDeathSite, 2000"), other)
-        self.assertEqual(sched.count("WipeWeaponsOnly("), 1)
+        self.assertNotIn("WipeWeaponsOnly(", sched)
+        self.assertEqual(sched.count("CallLater(WipeCorpseWeapons"), 1)
         # Body deletion still waits for the killer camera.
         self.assertIn("m_Config.GetRespawnDelay() + 5", sched)
         self.assertIn("CallLater(CleanupDeathFinal, delayMs", sched)
@@ -131,8 +133,10 @@ class LootableCorpseSourceContractTests(unittest.TestCase):
         self.assertLess(wipe, strip)
         self.assertLess(strip, roles)
         strip_body = body(self.src, "protected void StripLootableCorpses()")
-        self.assertIn("WipeWeaponsOnly(corpse);", strip_body)
-        self.assertIn("CleanupDeathSite(corpse.GetPosition());", strip_body)
+        # The round-ending kill strips its own corpse here, in its death tick: 1 s delay as in #89.
+        self.assertIn("CallLater(WipeCorpseWeapons, 1000, false, corpse);", strip_body)
+        self.assertIn("CallLater(CleanupDeathSite, 2000, false, corpsePos);", strip_body)
+        self.assertNotIn("WipeWeaponsOnly(", strip_body)
         self.assertIn("m_LootableCorpses.Clear();", strip_body)
 
     def test_deleted_corpse_leaves_the_list(self):
