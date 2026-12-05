@@ -10,6 +10,7 @@ class NexoDM_ScoreRow : Managed
     int assists;
     int deaths;
     int points;
+    bool isMe;
 }
 
 class NexoDM_Scoreboard extends UIScriptedMenu
@@ -17,8 +18,16 @@ class NexoDM_Scoreboard extends UIScriptedMenu
     protected static ref NexoDM_Scoreboard s_Instance;
 
     protected Widget m_RowsContainer;
+    // nexodm_scoreboard_row.layout: Row is 0.05326 of RowsContainer (34 of its 638 units). The
+    // WrapSpacer adds ROW_GAP (2 units) before the first row and after each one (measured in
+    // game: row pitch 35.98 units), so 17 rows fit: 2 + 17 * 35.98 = 613.7 of 638.
+    protected const float ROW_H = 0.05326;
+    protected const int ROW_FIT = 17;
+    protected const float ROW_GAP = 0.003135;
+    protected const float ROW_MIN_H = 0.0314;
     protected ref array<Widget> m_Rows;
     protected ref Timer m_RefreshTimer;
+    protected ref array<ref NexoDM_ScoreRow> m_LastSnapshot;
 
     void NexoDM_Scoreboard()
     {
@@ -60,6 +69,7 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
     override Widget Init()
     {
+        InvalidateCache();
         DayZGame game = GetGame();
         if (!game)
             return null;
@@ -110,6 +120,12 @@ class NexoDM_Scoreboard extends UIScriptedMenu
     void SetData(array<ref NexoDM_ScoreRow> rows)
     {
         if (!m_RowsContainer)
+        {
+            InvalidateCache();
+            return;
+        }
+
+        if (SnapshotEquals(rows))
             return;
 
         ClearRows();
@@ -118,12 +134,30 @@ class NexoDM_Scoreboard extends UIScriptedMenu
             return;
 
         string rowLayout = "NexoDM/gui/layouts/nexodm_scoreboard_row.layout";
+        string rowBgName = "RowBg";
         string rankName = "RankText";
         string nameName = "NameText";
         string kName = "KText";
         string aName = "AText";
         string dName = "DText";
         string pName = "PText";
+        int ownBgColor = ARGB(230, 0, 0, 0);
+        int ownTextColor = ARGB(255, 255, 0, 0);
+
+        bool bIncomplete = false;
+
+        // The layout row is ROW_H of the container (ROW_FIT rows fit). With more players the rows
+        // shrink so that the gaps and the rows fill it exactly, down to ROW_MIN_H (28 rows: 20
+        // units for the 17-unit text); beyond that the container clips the tail.
+        float rowH = ROW_H;
+        int rowCount = rows.Count();
+        if (rowCount > ROW_FIT)
+        {
+            float rowCountF = rowCount;
+            rowH = (1.0 - ROW_GAP) / rowCountF - ROW_GAP;
+            if (rowH < ROW_MIN_H)
+                rowH = ROW_MIN_H;
+        }
 
         // Rows arrive ranked best-first (points, then fewer deaths, then earlier score).
         int index = 0;
@@ -135,7 +169,12 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
             Widget row = GetGame().GetWorkspace().CreateWidgets(rowLayout, m_RowsContainer);
             if (!row)
+            {
+                bIncomplete = true;
                 continue;
+            }
+            if (rowCount > ROW_FIT)
+                row.SetSize(1, rowH);
 
             int rank = index + 1;
             string rankStr = rank.ToString();
@@ -151,12 +190,27 @@ class NexoDM_Scoreboard extends UIScriptedMenu
             string pStr = data.points.ToString();
             SetRowText(row, pName, pStr);
 
+            if (data.isMe)
+            {
+                SetRowColor(row, rowBgName, ownBgColor);
+                SetRowColor(row, rankName, ownTextColor);
+                SetRowColor(row, nameName, ownTextColor);
+                SetRowColor(row, kName, ownTextColor);
+                SetRowColor(row, aName, ownTextColor);
+                SetRowColor(row, dName, ownTextColor);
+                SetRowColor(row, pName, ownTextColor);
+            }
+
             m_Rows.Insert(row);
         }
+
+        if (!bIncomplete)
+            CommitSnapshot(rows);
     }
 
     protected void ClearRows()
     {
+        InvalidateCache();
         if (!m_Rows)
         {
             m_Rows = new array<Widget>;
@@ -176,6 +230,69 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         m_Rows.Clear();
     }
 
+    protected void InvalidateCache()
+    {
+        m_LastSnapshot = null;
+    }
+
+    // Identity by every visible field in order, holes (null rows) included as holes.
+    // A null candidate never matches (a null input must always go through the clear path).
+    protected bool SnapshotEquals(array<ref NexoDM_ScoreRow> rows)
+    {
+        if (!rows)
+            return false;
+        if (!m_LastSnapshot)
+            return false;
+
+        int count = rows.Count();
+        if (m_LastSnapshot.Count() != count)
+            return false;
+
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            NexoDM_ScoreRow a = m_LastSnapshot.Get(index);
+            NexoDM_ScoreRow b = rows.Get(index);
+            if (!a && !b)
+                continue;
+            if (!a || !b)
+                return false;
+            if (a.name != b.name) return false;
+            if (a.kills != b.kills) return false;
+            if (a.assists != b.assists) return false;
+            if (a.deaths != b.deaths) return false;
+            if (a.points != b.points) return false;
+            if (a.isMe != b.isMe) return false;
+        }
+
+        return true;
+    }
+
+    protected void CommitSnapshot(array<ref NexoDM_ScoreRow> rows)
+    {
+        array<ref NexoDM_ScoreRow> copy = new array<ref NexoDM_ScoreRow>;
+        int index = 0;
+        for (index = 0; index < rows.Count(); index = index + 1)
+        {
+            NexoDM_ScoreRow src = rows.Get(index);
+            if (!src)
+            {
+                copy.Insert(null);
+                continue;
+            }
+            NexoDM_ScoreRow dst = new NexoDM_ScoreRow();
+            dst.name = src.name;
+            dst.kills = src.kills;
+            dst.assists = src.assists;
+            dst.deaths = src.deaths;
+            dst.points = src.points;
+            dst.isMe = src.isMe;
+            copy.Insert(dst);
+        }
+        m_LastSnapshot = copy;
+    }
+
+
     protected void SetRowText(Widget root, string widgetName, string value)
     {
         if (!root)
@@ -185,6 +302,17 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         TextWidget t = TextWidget.Cast(root.FindAnyWidget(widgetName));
         if (t)
             t.SetText(value);
+    }
+
+    protected void SetRowColor(Widget root, string widgetName, int color)
+    {
+        if (!root)
+            return;
+
+        // R2: Widget.FindAnyWidget(string) in scripts/1_core/proto/enwidgets.c:169; Widget.SetColor(int) in enwidgets.c:144; ARGB in scripts/1_core/proto/proto.c:322.
+        Widget w = root.FindAnyWidget(widgetName);
+        if (w)
+            w.SetColor(color);
     }
 
     void RequestData()

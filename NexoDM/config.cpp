@@ -31,6 +31,20 @@ class CfgPatches
 };
 
 // ----------------------------------------------------------------------------
+// Mapa del juego - la miniatura de la votacion se aleja mas de lo que el motor
+// permite por defecto: para en escala 1 y deja de dibujar caminos hacia 0.8
+// (DZ/data/config.cpp:1724-1726). Medido en el juego a 1080p: las filas usan
+// hasta 1.75 (2.14 con 7 u 8 mapas). MapDefaults es comun a todos los mapas del
+// juego, asi que otros mapas 2D tambien pueden alejarse hasta scaleMax.
+// ----------------------------------------------------------------------------
+class MapDefaults
+{
+    ptsPerSquareFor = 2;
+    ptsPerSquareRoad = 1;
+    scaleMax = 2.2;
+};
+
+// ----------------------------------------------------------------------------
 // CfgMods - carga de los 3 modulos de script (patron estandar mod de scripts)
 // ----------------------------------------------------------------------------
 class CfgMods

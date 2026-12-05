@@ -41,7 +41,7 @@ Hacen falta 2 clientes (A y B). La config tiene `RespawnDelay: 5`, `KillsToWin: 
 | 3.8 | A llega a 5 bajas | La ronda acaba en esa baja; gana A | log `kills_to_win` |
 | 3.9 | Ronda sin llegar a 5 bajas | La ronda acaba a los 300 s; el ganador sale por puntos, luego menos muertes, luego quien llegó antes | log |
 | 3.10 | 4 bajas + 2 asistencias de A | A tiene 500 puntos en el scoreboard (L) | captura del scoreboard |
-| 3.11 | Encadenar 5 rondas con `Autostart: true` | Se rearma tras cada ronda; el mapa nunca repite ni el actual ni el anterior | log de rotación por ronda |
+| 3.11 | Encadenar 5 rondas sin tocar nada (`Autostart: true`, `AutostartDelaySeconds: 20`, los valores por defecto) | Cada ronda arranca sola unos 20 s después de acabar la anterior, con la tabla de fin visible en ese hueco; el mapa nunca repite ni el actual ni el anterior | log `autostart armed +20s` y rotación por ronda |
 | 3.12 | Al empezar cada ronda | Nadie conserva armas de la ronda anterior; no quedan armas en el suelo del mapa anterior | captura del inventario y del suelo |
 | 3.13 | B entra durante los 10 s de congelación | Queda congelado e inmune hasta que acaba la congelación | captura |
 
@@ -50,7 +50,7 @@ Hacen falta 2 clientes (A y B). La config tiene `RespawnDelay: 5`, `KillsToWin: 
 | # | Paso | Resultado esperado | Qué recoger |
 |---|---|---|---|
 | 4.1 | 20 respawns de B con 2 loadouts de 3 armas cada uno | Las 20 veces aparece con la ropa del preset y un arma en manos con bala en recámara; salen al menos 2 armas distintas | captura de 3 respawns, log `RESPAWN_EQUIPPED` |
-| 4.2 | Un loadout que trae su propia venda y su propio cuchillo | Hotbar 1 arma, 2 cuchillo, 3 venda, sin repetidos en el inventario | captura del inventario |
+| 4.2 | Un loadout que trae 2 vendas y su propio cuchillo | Hotbar 1 arma, 2 cuchillo, 3 venda; las 2 vendas del preset siguen en el inventario y el cuchillo no se repite | captura del inventario |
 | 4.3 | Matar a B y acercarse al cadáver a los 2 s | Ni armas, ni cargadores, ni munición, ni cajas de munición recogibles | captura |
 | 4.4 | Esperar junto al cadáver | Se borra a los max(10, RespawnDelay + 5) s, nunca antes de que acabe la cámara de B | log con hora de muerte y de borrado |
 | 4.5 | Escopeta (MP-133 o BK-43) en un loadout | La bala en recámara es letal, no `RubberSlug` | captura del arma |
@@ -105,9 +105,23 @@ Referencia: `dev/mocks/hud-nexo-mezcla.html` (v4).
 | 8.1 | Entrar en una ronda | Arriba a la izquierda, el KDA (bajas, muertes, asistencias) sin puntos | captura 1080p y 1440p |
 | 8.2 | Matar a alguien | Al matar no sale +100 ni +50; el KDA sube; en el killfeed (arriba a la derecha) se ve el icono del arma del asesino | captura |
 | 8.3 | Matar con un arma que el cliente no tiene cerca (asesino lejos) | El icono sale igual (entidad local) o, si no, la silueta de respaldo, sin errores | captura y log del cliente |
-| 8.4 | Abajo a la izquierda | Solo la postura y la barra de aguante vanilla; el arma se ve en la quickbar vanilla abajo al centro | captura |
+| 8.4 | Abajo a la izquierda, con un arma en las manos | La postura, la barra de aguante y la info vanilla del arma (nombre, balas y modo de disparo); el arma también se ve en la quickbar vanilla abajo al centro | captura |
 | 8.5 | Abajo a la derecha | Solo los iconos vanilla de sangre y salud, sin números; ni agua, ni comida, ni temperatura | captura sano y herido |
 | 8.6 | Mantener T | Top 5 centrado con Bajas, Muertes y Asistencias; tu fila resaltada solo si estás en el top 5; al soltar desaparece | captura |
 | 8.7 | Acabar una ronda | 10 s de clasificación de la ronda («Fin de partida · gana X», mapa, objetivo) y después 10 s del top 10 global, con el mismo aspecto | capturas |
 | 8.8 | Ronda con muchos jugadores | Comprobar cuántas filas caben a 1080p (ver `dev/F8B-REPORT.md`) | captura |
 | 8.9 | Salir al menú y volver a entrar | Sin restos del HUD ni de los iconos del killfeed; sin errores | log del cliente |
+
+## F9 · Sin cuenta atrás, final de 20 s y votación de mapa
+
+Plan: `dev/F9-voto-mapa-plan.md`. Diseño del menú: `dev/mocks/voto-neon.html` (elegido por Guillermo el 30-nov). En la prueba se compara la captura del juego con ese mock.
+
+| # | Paso | Resultado esperado | Qué recoger |
+|---|---|---|---|
+| 9.1 | Empezar una ronda | No aparece la cuenta atrás y se puede mover y disparar desde el primer segundo; el HUD vanilla se ve | vídeo o capturas con hora |
+| 9.2 | Acabar una ronda | Tabla de la ronda 10 s y top global 10 s con las pestañas «Ronda» / «Top global»; a su derecha la lista de mapas con cursor los 20 s, el conjunto centrado; «N votos» se actualiza al votar cualquiera; Esc la cierra | capturas |
+| 9.3 | Dos clientes votan mapas distintos y luego el mismo; en otra ronda, nadie vota | La siguiente ronda empieza en el votado (log `VOTE_RESULT` con el índice y los votos); sin votos rota como antes | log del servidor |
+| 9.4 | Acabar una ronda con los 4 mapas por defecto y una zona más añadida solo en `config.json` (sin tocar el PBO) | Cada fila muestra el mapa del juego centrado en sus spawns, con todos dentro; la zona nueva también; la miniatura no se arrastra ni hace zoom con la rueda | captura |
+| 9.5 | Un admin escribe `!nexodmnext` con la ronda en marcha y otra vez durante la pantalla final | Con la ronda en marcha: termina sin ganador y sale la pantalla final con la votación. En la pantalla final: arranca ya la siguiente ronda en el mapa más votado. El admin recibe «Siguiente mapa. / Next map.» en los dos casos | chat del admin y log del servidor |
+| 9.6 | Acabar una ronda con al menos un jugador vivo y esperar a que arranque la siguiente (20 s de pantalla final o `!nexodmnext`) | Los vivos mueren justo al arrancar la ronda y reaparecen al instante en el mapa nuevo con la vida llena, arma nueva y atajos arma 1 / cuchillo 2 / venda 3; sin cámara del asesino ni línea en el killfeed; la tabla de la ronda nueva empieza con 0 muertes; el log dice `round reset kill` y `round reset death not scored` por cada uno | capturas, log del servidor |
+| 9.7 | (pos) Con la ronda ACTIVA, un jugador con personaje guardado sale del todo y vuelve a conectar, con otro jugador mirándolo. (neg) Con el servidor en IDLE, el mismo jugador conecta | (pos) Nace en la arena vestido con el loadout de ronda, el otro jugador lo ve vestido y el RPT tiene `[GGDBG] fresh char forced <steamId>`. (neg) Carga su personaje guardado como siempre y esa línea no aparece | capturas de los dos clientes y RPT del servidor |

@@ -35,29 +35,71 @@ class NexoDM_Constants
     static const int GLOBAL_TOP_ROWS = 10;
     static const int GLOBAL_TOP_SHOW_SEC = 10;
     static const int PLACE_BONUS_FIRST = 10;
-    static const int DEFAULT_AUTOSTART_DELAY_VALUE = 300;
+    static const int DEFAULT_AUTOSTART_DELAY_VALUE = 20;
     static const float DEFAULT_SPAWN_RADIUS = 3.0;
+    // Spawn choice: every point is scored by its distance to the nearest living player or spawn
+    // handed out in the last SPAWN_RECENT_MS, and the new spawn is drawn among the points that reach
+    // this fraction of the best score - as far from everybody as the map allows, without always
+    // being the same point. It never blocks a spawn. Code-only: no config key.
+    static const float SPAWN_FAR_FRACTION = 0.75;
+    static const int SPAWN_RECENT_MS = 5000;
     // Fresh-character routing (connect/respawn) runs one tick after creation, off the creation tick,
     // with no perceptible wait. GG-01v5: a participant respawn character is born at the gungame spawn
     // (pos override in OnClientNewEvent) and equipped during creation (StartingEquipSetup), so this
     // routing only does post-birth stat reset + HUD sync, not teleport/equip. ms.
     static const int FRESH_CHAR_ROUTE_DELAY_MS = 0;
 
+    // F9: a map vote is only accepted for this long after OpenMapVote. The client uses the same
+    // window to close the vote menu. Code-only constant: no config key.
+    static const int MAP_VOTE_WINDOW_MS = 20000;
+    // End-of-round control lock: the client leaves the character without input from the vote
+    // opening until the next round is due (Autostart delay, never less than the vote window)
+    // plus this margin for the round packet to arrive. ms. Code-only: no config key.
+    static const int END_LOCK_GRACE_MS = 3000;
+
+    // F12 (D12): each vote row shows the game map around the arena. The server frames the bounding
+    // box of every spawn point: half-extents scaled by MAP_VOTE_VIEW_SCALE, plus the spawn radius and
+    // MAP_VOTE_VIEW_PAD_M, never below MAP_VOTE_VIEW_MIN_HALF_M. Metres. Code-only: no config key.
+    // The client then zooms out by MAP_VOTE_VIEW_ZOOM_OUT: the one knob for how much map shows.
+    // Roads at that distance need the MapDefaults values in NexoDM/config.cpp.
+    static const float MAP_VOTE_VIEW_SCALE = 1.25;
+    static const float MAP_VOTE_VIEW_PAD_M = 30.0;
+    static const float MAP_VOTE_VIEW_MIN_HALF_M = 75.0;
+    static const float MAP_VOTE_VIEW_ZOOM_OUT = 3.0;
+
+    // Fixed play area (red wall). Auto radius = farthest spawn + SpawnRadius + ZONE_AUTO_PAD_M, at
+    // least ZONE_MIN_RADIUS_M. The barrier is collision: invisible ZONE_COLLIDER_P3D boxes along the
+    // circle, created locally with the same geometry on the server and on every client. Every
+    // ZONE_CHECK_SEC the server syncs those boxes with the round and, only as a rescue for someone
+    // who got through by a glitch, puts a participant found more than ZONE_RESCUE_MARGIN_M outside
+    // back ZONE_PUSHBACK_M inside. Visual panels are ZONE_PANEL_WIDTH_M wide (the model's width) and
+    // sunk ZONE_PANEL_SINK_M. Code-only: per-map overrides are ZoneCenter/ZoneRadius in config.json.
+    static const float ZONE_AUTO_PAD_M = 40.0;
+    static const float ZONE_MIN_RADIUS_M = 50.0;
+    static const float ZONE_CHECK_SEC = 1.0;
+    static const float ZONE_RESCUE_MARGIN_M = 5.0;
+    static const float ZONE_PUSHBACK_M = 1.5;
+    static const float ZONE_PANEL_WIDTH_M = 20.0;
+    static const float ZONE_PANEL_SINK_M = 2.0;
+    static const int ZONE_PANEL_MIN_COUNT = 8;
+    static const string ZONE_WALL_P3D = "NexoDM\\data\\zonewall.p3d";
+    // Collider: geometry-only box, 20.5 m wide (covers every chord, which is at most 20 m), 1 m thick,
+    // 60 m tall, origin at the bottom centre. Its base goes ZONE_COLLIDER_SINK_M under the lower end
+    // of its chord so no slope leaves a gap under it or a top low enough to jump.
+    static const string ZONE_COLLIDER_P3D = "NexoDM\\data\\zonewall_col.p3d";
+    static const float ZONE_COLLIDER_SINK_M = 20.0;
+    static const float ZONE_COLLIDER_HALF_THICK_M = 0.5;
+
     // F7 short KO: on the server, this long after unconsciousness starts the shock is raised to
     // max so vanilla wakes the player (vanilla still enforces its own ~2 s minimum). Code-only
     // constant: no config key.
-    static const int KO_WAKE_DELAY_MS = 1000;
+    // 30-nov: 5 s (was 1 s) - players were getting up too fast.
+    static const int KO_WAKE_DELAY_MS = 5000;
     // F7 correction 1: while still unconscious, re-raise shock to max this often after the first
     // raise (a later hit can drop shock again before vanilla wakes the player), but never past
     // KO_WAKE_MAX_MS from the unconsciousness start, so the loop always terminates. Code-only.
     static const int KO_WAKE_REPEAT_MS = 500;
     static const int KO_WAKE_MAX_MS = 10000;
-
-    // Option A downed-kill credit: when a participant dies with NO killer reported (scripted SetHealth(0)
-    // of an unconscious player choosing Respawn via OnClientRespawnEvent, or a bleed-out), OnPlayerKilled
-    // credits the last participant who damaged them IF the hit was within this window - so a stale hit
-    // before an unrelated death is not credited. 120 s covers a quick respawn-click and a long bleed-out.
-    static const int ATTACKER_CREDIT_WINDOW_MS = 120000;
 
     static const string KEY_VERSION = "version";
     static const string KEY_CLOTHING_PRESET = "ClothingPreset";
@@ -70,6 +112,8 @@ class NexoDM_Constants
     static const string KEY_MAPS = "Maps";
     static const string KEY_SPAWN_GROUPS = "SpawnGroups";
     static const string KEY_POINTS = "Points";
+    static const string KEY_ZONE_CENTER = "ZoneCenter";
+    static const string KEY_ZONE_RADIUS = "ZoneRadius";
 
     static const string CFG_VEHICLES = "CfgVehicles ";
     static const string COORD_SEPARATOR = ",";
@@ -88,6 +132,8 @@ class NexoDM_Constants
     static const string RULE_MAPS = "E_CFG_MAPS";
     static const string RULE_MAP_OTHER_WORLD = "W_CFG_MAP_OTHER_WORLD";
     static const string RULE_SPAWN = "E_CFG_SPAWN";
+    static const string RULE_ZONE = "W_CFG_ZONE";
+    static const string RULE_ZONE_SPAWN_OUTSIDE = "W_CFG_ZONE_SPAWN_OUTSIDE";
     static const string RULE_PRESET = "E_CFG_PRESET";
     static const string RULE_KNIFE_INVALID = "E_CFG_KNIFE_INVALID";
     static const string RULE_MAX_PLAYERS_INVALID = "E_CFG_MAX_PLAYERS_INVALID";
@@ -99,15 +145,17 @@ class NexoDM_Constants
     static const string RULE_RESPAWN_EQUIPPED = "RESPAWN_EQUIPPED";
     static const string RULE_TIMEOUT_RECORDED = "TIMEOUT_RECORDED";
 
-    static const string MSG_WINNER_PREFIX = "Ganador del Juego de Armas: ";
-    static const string MSG_NO_WINNER = "Juego de Armas terminado sin ganador.";
-    static const string MSG_ROUND_STARTED = "Juego de Armas iniciado.";
-    static const string MSG_ROUND_STOPPED = "Juego de Armas detenido.";
-    static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor.";
+    static const string MSG_WINNER_PREFIX = "Ganador del Juego de Armas / Winner: ";
+    static const string MSG_NO_WINNER = "Juego de Armas terminado sin ganador. / Match over, no winner.";
+    static const string MSG_ROUND_STARTED = "Juego de Armas iniciado. / Match started.";
+    static const string MSG_ROUND_STOPPED = "Juego de Armas detenido. / Match stopped.";
+    static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor. / Round not started: invalid config. Check the server log.";
+    static const string MSG_ROUND_NEXT = "Siguiente mapa. / Next map.";
 
     // F3 p1: chat commands (renamed from gungame/gungamestop).
     static const string CHAT_CMD_START = "nexodm";
     static const string CHAT_CMD_STOP = "nexodmstop";
+    static const string CHAT_CMD_NEXT = "nexodmnext";
 
     // F3 p5: scoring.
     static const int POINTS_PER_KILL = 100;

@@ -89,6 +89,55 @@ modded class PlayerBase
             return;
 #endif
         }
+
+        if (rpc_type == NexoDM_RPC.ZONE)
+        {
+            // Server side the body is compiled out, so a client-sent payload is dropped.
+            NexoDM_HandleZoneRPC(ctx);
+            return;
+        }
+
+        // Server side the handler body is compiled out, so a client-sent payload is dropped.
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_OPTIONS)
+        {
+            NexoDM_HandleMapVoteOptionsRPC(ctx);
+            return;
+        }
+
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_COUNTS)
+        {
+            NexoDM_HandleMapVoteCountsRPC(ctx);
+            return;
+        }
+
+        if (rpc_type == NexoDM_RPC.MAP_VOTE_CAST)
+        {
+#ifdef SERVER
+            NexoDM_HandleMapVoteCastRPC(sender, ctx);
+#endif
+            return;
+        }
+    }
+
+    // True only for the body this client controls. The comparison is a statement of its own on
+    // purpose: written as "game && this == PlayerBase.Cast(game.GetPlayer())" it came out true
+    // for another player's body (seen in game: EEDelete of a remote alive body wiped the local
+    // HUD data, so the overlay hid until the next respawn).
+    protected bool NexoDM_IsLocalBody()
+    {
+#ifndef SERVER
+        // R2: GetGame() in scripts/3_game/gameplay.c:636.
+        DayZGame localGame = GetGame();
+        if (!localGame)
+            return false;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase localBody = PlayerBase.Cast(localGame.GetPlayer());
+        if (!localBody)
+            return false;
+        if (localBody == this)
+            return true;
+#endif
+        return false;
     }
 
     // R2: PlayerBase.EEDelete(EntityAI) in scripts/4_world/entities/manbase/playerbase.c:1393.
@@ -106,9 +155,13 @@ modded class PlayerBase
         }
 #endif
 #ifndef SERVER
-        DayZGame game = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (game && this == PlayerBase.Cast(game.GetPlayer()))
+        // Skip dead bodies: the server deletes our corpse at max(10s,
+        // RespawnDelay+5) (RoundManager CleanupDeathFinal) and, on a slow
+        // respawn, GetPlayer() can still be that corpse, so the reset wiped
+        // m_RoundActive after the new character's HUD_ROUND had arrived and
+        // our overlay stayed hidden. Round end/leave already send an inactive
+        // HUD_ROUND. R2: Object.IsAlive() scripts/3_game/entities/object.c:517.
+        if (IsAlive() && NexoDM_IsLocalBody())
         {
             NexoDM_HudData data = NexoDM_HudData.Get();
             if (data)
@@ -118,7 +171,7 @@ modded class PlayerBase
         super.EEDelete(parent);
     }
 
-    // F7 short KO (server only, round or not): 1 s after unconsciousness starts, raise shock to
+    // F7 short KO (server only, round or not): 5 s after unconsciousness starts, raise shock to
     // max, then re-raise every 500 ms while still unconscious (a later hit can drop shock again
     // before vanilla wakes the player), capped at 10 s from the start; vanilla then wakes the
     // player under its own rules (incl. its ~2 s minimum).
@@ -252,9 +305,7 @@ modded class PlayerBase
         }
         manager.OnParticipantDisconnected(steamId);
 #else
-        DayZGame game = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (game && this == PlayerBase.Cast(game.GetPlayer()))
+        if (NexoDM_IsLocalBody())
         {
             NexoDM_HudData data = NexoDM_HudData.Get();
             if (data)
@@ -330,6 +381,126 @@ modded class PlayerBase
 #endif
     }
 
+    protected void NexoDM_HandleMapVoteCastRPC(PlayerIdentity sender, ParamsReadContext ctx)
+    {
+#ifdef SERVER
+        if (!NexoDM_IsDedicatedServer())
+            return;
+
+        int serial;
+        int index;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(index))
+            return;
+
+        NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+        if (manager)
+            manager.OnMapVoteCast(sender, serial, index);
+#endif
+    }
+
+    protected void NexoDM_HandleMapVoteOptionsRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        int serial;
+        int count;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(count))
+            return;
+        if (count < 0 || count > 8)
+            return;
+        int elapsedMs;
+        if (!ctx.Read(elapsedMs))
+            return;
+        if (elapsedMs < 0)
+            elapsedMs = 0;
+        int lockMs;
+        if (!ctx.Read(lockMs))
+            return;
+        if (lockMs < 0)
+            lockMs = 0;
+
+        // F12 (D12): per option the name and the map view (centre x, z and half-extents in metres).
+        array<string> names = new array<string>();
+        array<vector> views = new array<vector>();
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            string name;
+            float viewX;
+            float viewZ;
+            float viewHalfX;
+            float viewHalfZ;
+            if (!ctx.Read(name))
+                return;
+            if (!ctx.Read(viewX))
+                return;
+            if (!ctx.Read(viewZ))
+                return;
+            if (!ctx.Read(viewHalfX))
+                return;
+            if (!ctx.Read(viewHalfZ))
+                return;
+            names.Insert(name);
+            views.Insert(Vector(viewX, 0, viewZ));
+            views.Insert(Vector(viewHalfX, 0, viewHalfZ));
+        }
+
+        NexoDM_HudData data = NexoDM_HudData.Get();
+        if (!data)
+            return;
+        // The server sends the list again when a character arrives mid-vote (SendMapVoteIfOpen);
+        // a copy of the vote already held must not wipe the local selection.
+        if (data.IsMapVoteOpen() && data.GetMapVoteSerial() == serial)
+            return;
+        data.SetMapVoteOptions(serial, names, views, elapsedMs, lockMs);
+        // The menu itself is opened by NexoDM_MissionGameplay.NexoDM_UpdateMapVoteMenu, which keeps
+        // trying while the vote is open: this RPC can land while the player is dead, respawning
+        // or has another menu up.
+#endif
+    }
+
+    protected void NexoDM_HandleMapVoteCountsRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        int serial;
+        int count;
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(serial))
+            return;
+        if (!ctx.Read(count))
+            return;
+        if (count < 0 || count > 8)
+            return;
+
+        array<int> counts = new array<int>();
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            int votes;
+            if (!ctx.Read(votes))
+                return;
+            if (votes < 0)
+                return;
+            counts.Insert(votes);
+        }
+
+        NexoDM_HudData data = NexoDM_HudData.Get();
+        if (!data)
+            return;
+        // Only accept a tally that matches the option list we currently hold.
+        if (serial != data.GetMapVoteSerial())
+            return;
+        if (count != data.GetMapVoteCount())
+            return;
+        data.SetMapVoteCounts(counts);
+#endif
+    }
+
     protected void NexoDM_HandleScoreboardDataRPC(ParamsReadContext ctx)
     {
 #ifndef SERVER
@@ -361,6 +532,7 @@ modded class PlayerBase
             int assists;
             int deaths;
             int points;
+            int isMe;
             if (!ctx.Read(name))
                 return;
             if (!ctx.Read(kills))
@@ -371,6 +543,8 @@ modded class PlayerBase
                 return;
             if (!ctx.Read(points))
                 return;
+            if (!ctx.Read(isMe))
+                return;
 
             NexoDM_ScoreRow row = new NexoDM_ScoreRow();
             row.name = name;
@@ -378,6 +552,7 @@ modded class PlayerBase
             row.assists = assists;
             row.deaths = deaths;
             row.points = points;
+            row.isMe = (isMe != 0);
             rows.Insert(row);
         }
 
@@ -402,9 +577,7 @@ modded class PlayerBase
         NexoDM_KillerCam deathCam = NexoDM_KillerCam.Get();
         if (deathCam && deathCam.IsSuppressingDeathScreen())
         {
-            DayZGame deathGame = GetGame();
-            // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-            if (deathGame && this == PlayerBase.Cast(deathGame.GetPlayer()))
+            if (NexoDM_IsLocalBody())
             {
                 // R2: DayZPlayerImplement.ShowDeadScreen(bool,float) in
                 // scripts/4_world/entities/dayzplayerimplement.c:802 (fade-out :823-830).
@@ -432,8 +605,7 @@ modded class PlayerBase
 
         // #11: ignore a late RPC on a body that is not the current local player,
         // or while a (manual) respawn is already in progress.
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
-        if (this != PlayerBase.Cast(game.GetPlayer()))
+        if (!NexoDM_IsLocalBody())
             return;
 
         // R2: CGame.GetMission() in scripts/3_game/global/game.c:1093;
@@ -443,7 +615,7 @@ modded class PlayerBase
         if (killerMission && killerMission.IsPlayerRespawning())
             return;
 
-        Param3<int, int, int> payload = new Param3<int, int, int>(0, 0, 0);
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
         // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
         // Fail-closed: an incomplete payload is discarded whole (no camera, no respawn).
         if (!ctx.Read(payload))
@@ -457,7 +629,7 @@ modded class PlayerBase
         if (!cam)
             return;
 
-        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos);
+        cam.Start(payload.param1, payload.param2, payload.param3, corpsePos, payload.param4 == 1);
 #endif
     }
 
@@ -574,10 +746,8 @@ modded class PlayerBase
     protected void NexoDM_HandleHudVitalsRPC(ParamsReadContext ctx)
     {
 #ifndef SERVER
-        DayZGame vitalsGame = GetGame();
-        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
         // A late packet on the corpse must not overwrite the new body's store.
-        if (!vitalsGame || this != PlayerBase.Cast(vitalsGame.GetPlayer()))
+        if (!NexoDM_IsLocalBody())
             return;
 
         Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
@@ -620,6 +790,20 @@ modded class PlayerBase
         if (payload.param3 == 1)
             active = true;
         data.SetRound(payload.param1, payload.param2, active);
+#endif
+    }
+
+    // Fixed play area: x, z, radius of the circle; radius 0 = no wall.
+    protected void NexoDM_HandleZoneRPC(ParamsReadContext ctx)
+    {
+#ifndef SERVER
+        Param3<float, float, float> payload = new Param3<float, float, float>(0, 0, 0);
+        // R2: Serializer.Read(void) in scripts/1_core/proto/serializer.c:58.
+        if (!ctx.Read(payload))
+            return;
+        NexoDM_ZoneWall wall = NexoDM_ZoneWall.Get();
+        if (wall)
+            wall.SetZone(payload.param1, payload.param2, payload.param3);
 #endif
     }
 

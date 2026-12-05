@@ -19,6 +19,12 @@ class NexoDM_KillerCam : Managed
     protected bool m_Active;
     protected bool m_PendingRespawn;
     protected PlayerBase m_CorpsePlayer;
+    // EnableDeathcam 0: no camera, just wait RespawnDelay with the vanilla death screen.
+    protected bool m_Waiting;
+    protected float m_WaitLeft;
+    // Space skips the wait. True while the key is held, so a key already down when the
+    // player dies (jumping) does not count: it has to be released and pressed again.
+    protected bool m_SkipKeyDown;
 
     void NexoDM_KillerCam()
     {
@@ -29,6 +35,9 @@ class NexoDM_KillerCam : Managed
         m_Active = false;
         m_PendingRespawn = false;
         m_CorpsePlayer = null;
+        m_Waiting = false;
+        m_WaitLeft = 0;
+        m_SkipKeyDown = false;
     }
 
     static NexoDM_KillerCam Get()
@@ -53,11 +62,19 @@ class NexoDM_KillerCam : Managed
         return m_Active;
     }
 
-    void Start(int lo, int hi, int delaySeconds, vector corpsePos)
+    // True while Space still shortens the wait (camera running, or the plain respawn wait).
+    bool CanSkip()
+    {
+        return m_Active || m_Waiting;
+    }
+
+    void Start(int lo, int hi, int delaySeconds, vector corpsePos, bool showCamera)
     {
 #ifndef SERVER
         CleanupCamera();
         m_PendingRespawn = false;
+        m_Waiting = false;
+        m_SkipKeyDown = true;
 
         m_KillerLo = lo;
         m_KillerHi = hi;
@@ -75,6 +92,13 @@ class NexoDM_KillerCam : Managed
         if (delaySeconds <= 0)
         {
             m_PendingRespawn = true;
+            return;
+        }
+
+        if (!showCamera)
+        {
+            m_WaitLeft = delaySeconds;
+            m_Waiting = true;
             return;
         }
 
@@ -122,6 +146,25 @@ class NexoDM_KillerCam : Managed
     void OnUpdate(float timeslice)
     {
 #ifndef SERVER
+        if (m_Waiting)
+        {
+            DayZGame waitGame = GetGame();
+            if (waitGame && ShouldAbortCamera(waitGame))
+            {
+                Abort();
+                return;
+            }
+            if (ConsumeSkipPress())
+                m_WaitLeft = 0;
+            m_WaitLeft = m_WaitLeft - timeslice;
+            if (m_WaitLeft <= 0)
+            {
+                m_Waiting = false;
+                m_PendingRespawn = true;
+            }
+            return;
+        }
+
         if (m_PendingRespawn && !m_Active)
             return;
 
@@ -146,6 +189,14 @@ class NexoDM_KillerCam : Managed
         }
 
         if (!m_Camera)
+        {
+            FinishAndRespawn();
+            return;
+        }
+
+        // Space: respawn now. The server holds no respawn timer of its own (RespawnDelay only
+        // travels in KILLER_CAM), so this is the same respawn, just earlier.
+        if (ConsumeSkipPress())
         {
             FinishAndRespawn();
             return;
@@ -250,6 +301,39 @@ class NexoDM_KillerCam : Managed
 #endif
     }
 
+    // One true per fresh press of Space, read straight from the keyboard: the dead player's
+    // input actions are not reliable (vanilla excludes them on death). Ignored while a menu
+    // is up, so typing a space never respawns. Only called from the client-only part of OnUpdate.
+    // R2: KeyState(KeyCode) in scripts/1_core/proto/ensystem.c:291 (0 = not pressed);
+    // KeyCode.KC_SPACE in ensystem.c:214; vanilla use in scripts/4_world/classes/weapondebug.c:75.
+    protected bool ConsumeSkipPress()
+    {
+        bool skipDown = false;
+        if (KeyState(KeyCode.KC_SPACE) != 0)
+            skipDown = true;
+        bool skipPressed = false;
+        if (skipDown && !m_SkipKeyDown)
+            skipPressed = true;
+        m_SkipKeyDown = skipDown;
+        if (!skipPressed)
+            return false;
+
+        DayZGame skipGame = GetGame();
+        if (skipGame)
+        {
+            // R2: UIManager.GetMenu() in scripts/3_game/tools/uimanager.c:59;
+            // UIMenuPanel.IsVisible() in scripts/3_game/tools/uiscriptedmenu.c:16.
+            UIManager skipUi = skipGame.GetUIManager();
+            if (skipUi)
+            {
+                UIScriptedMenu skipMenu = skipUi.GetMenu();
+                if (skipMenu && skipMenu.IsVisible())
+                    return false;
+            }
+        }
+        return true;
+    }
+
     protected Object ResolveTarget(DayZGame game)
     {
 #ifndef SERVER
@@ -289,11 +373,24 @@ class NexoDM_KillerCam : Managed
             float cx = feetPos[0] - (dir[0] * 4.5);
             float cz = feetPos[2] - (dir[2] * 4.5);
             // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
-            return Vector(cx, feetPos[1] + 2.0, cz);
+            return Vector(cx, AboveTerrain(game, cx, cz, feetPos[1] + 2.0), cz);
         }
         // Corpse fallback: 2m above the corpse's feet, fixed diagonal offset.
+        float fx = m_CorpsePos[0] + 3.0;
+        float fz = m_CorpsePos[2] + 3.0;
         // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
-        return Vector(m_CorpsePos[0] + 3.0, m_CorpsePos[1] + 2.0, m_CorpsePos[2] + 3.0);
+        return Vector(fx, AboveTerrain(game, fx, fz, m_CorpsePos[1] + 2.0), fz);
+    }
+
+    // On a slope the ground behind the target can rise above feet+2m, putting the camera
+    // under the terrain. Keep it at least 1m above the terrain at its own (x,z).
+    protected float AboveTerrain(DayZGame game, float x, float z, float y)
+    {
+        // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
+        float minY = game.SurfaceY(x, z) + 1.0;
+        if (y < minY)
+            return minY;
+        return y;
     }
 
     protected void ClearDeadScreen()
@@ -357,6 +454,7 @@ class NexoDM_KillerCam : Managed
     void Abort()
     {
 #ifndef SERVER
+        m_Waiting = false;
         m_PendingRespawn = false;
         m_CorpsePlayer = null;
         CleanupCamera();

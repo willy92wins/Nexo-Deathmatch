@@ -59,6 +59,7 @@ class NexoDM_HudData
     protected ref array<ref NexoDM_HudTopRow> m_Top;
     protected ref array<ref NexoDM_HudGlobalRow> m_Global;
     protected int m_GlobalSerial;
+    protected int m_KillFeedGeneration;
     protected ref array<ref NexoDM_HudKillLine> m_KillsFeed;
 
     protected string m_RoundResultWinner;
@@ -66,6 +67,17 @@ class NexoDM_HudData
     protected int m_RoundResultKillsToWin;
     protected ref array<ref NexoDM_HudRoundResultRow> m_RoundResult;
     protected int m_RoundResultSerial;
+
+    protected bool m_MapVoteOpen;
+    protected int m_MapVoteSerial;
+    protected int m_MapVoteOpenedMs;
+    // End-of-round control lock, ms from m_MapVoteOpenedMs. 0 = none.
+    protected int m_EndLockMs;
+    protected int m_MapVoteSelected;
+    protected ref array<string> m_MapVoteNames;
+    // F12 (D12): two vectors per option: map centre (x, 0, z), then half-extents (x, 0, z) in metres.
+    protected ref array<vector> m_MapVoteViews;
+    protected ref array<int> m_MapVoteCounts;
 
     void NexoDM_HudData()
     {
@@ -88,12 +100,21 @@ class NexoDM_HudData
         m_Top = new array<ref NexoDM_HudTopRow>;
         m_Global = new array<ref NexoDM_HudGlobalRow>;
         m_GlobalSerial = 0;
+        m_KillFeedGeneration = 0;
         m_KillsFeed = new array<ref NexoDM_HudKillLine>;
         m_RoundResultWinner = string.Empty;
         m_RoundResultMap = string.Empty;
         m_RoundResultKillsToWin = 0;
         m_RoundResult = new array<ref NexoDM_HudRoundResultRow>;
         m_RoundResultSerial = 0;
+        m_MapVoteOpen = false;
+        m_MapVoteSerial = 0;
+        m_MapVoteOpenedMs = 0;
+        m_EndLockMs = 0;
+        m_MapVoteSelected = -1;
+        m_MapVoteNames = new array<string>;
+        m_MapVoteViews = new array<vector>;
+        m_MapVoteCounts = new array<int>;
     }
 
     static NexoDM_HudData Get()
@@ -164,8 +185,7 @@ class NexoDM_HudData
         if (m_Global)
             m_Global.Clear();
         m_GlobalSerial = 0;
-        if (m_KillsFeed)
-            m_KillsFeed.Clear();
+        ClearKillFeed();
         m_RoundResultWinner = string.Empty;
         m_RoundResultMap = string.Empty;
         m_RoundResultKillsToWin = 0;
@@ -229,8 +249,7 @@ class NexoDM_HudData
         m_Rank = 0;
         if (m_Top)
             m_Top.Clear();
-        if (m_KillsFeed)
-            m_KillsFeed.Clear();
+        ClearKillFeed();
     }
 
     void SetRound(int secondsLeft, int killsToWin, bool active)
@@ -259,6 +278,12 @@ class NexoDM_HudData
         }
         if (!active)
             m_RoundSecondsAtRecv = 0;
+        if (active)
+        {
+            CloseMapVote();
+            // The new round gives the character back.
+            m_EndLockMs = 0;
+        }
     }
 
     bool HasRound()
@@ -551,6 +576,18 @@ class NexoDM_HudData
         m_KillsFeed.Insert(line);
     }
 
+    protected void ClearKillFeed()
+    {
+        if (m_KillsFeed)
+            m_KillsFeed.Clear();
+        m_KillFeedGeneration = m_KillFeedGeneration + 1;
+    }
+
+    int GetKillFeedGeneration()
+    {
+        return m_KillFeedGeneration;
+    }
+
     int GetKillFeedCount()
     {
         if (!m_KillsFeed)
@@ -580,6 +617,214 @@ class NexoDM_HudData
         if (!line)
             return string.Empty;
         return line.weaponClass;
+    }
+
+    // D2: the vote list lives for 20 s after the server opens it. elapsedMs: how much of that
+    // window was already gone when the server sent this list. lockMs: how long, from the vote
+    // opening, the character stays without input (see IsEndLockActive).
+    void SetMapVoteOptions(int serial, array<string> names, array<vector> views, int elapsedMs, int lockMs)
+    {
+        m_EndLockMs = lockMs;
+        m_MapVoteSerial = serial;
+        m_MapVoteOpen = true;
+        m_MapVoteSelected = -1;
+        if (!m_MapVoteNames)
+            m_MapVoteNames = new array<string>;
+        if (!m_MapVoteViews)
+            m_MapVoteViews = new array<vector>;
+        if (!m_MapVoteCounts)
+            m_MapVoteCounts = new array<int>;
+        m_MapVoteNames.Clear();
+        m_MapVoteViews.Clear();
+        m_MapVoteCounts.Clear();
+        if (names)
+        {
+            int index = 0;
+            for (index = 0; index < names.Count(); index = index + 1)
+                m_MapVoteNames.Insert(names.Get(index));
+        }
+        if (views)
+        {
+            int viewIndex = 0;
+            for (viewIndex = 0; viewIndex < views.Count(); viewIndex = viewIndex + 1)
+                m_MapVoteViews.Insert(views.Get(viewIndex));
+        }
+        // A fresh option list starts with zero votes per option.
+        int countIndex = 0;
+        for (countIndex = 0; countIndex < m_MapVoteNames.Count(); countIndex = countIndex + 1)
+            m_MapVoteCounts.Insert(0);
+        m_MapVoteOpenedMs = 0;
+        DayZGame game = GetGame();
+        if (game)
+        {
+            // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+            m_MapVoteOpenedMs = game.GetTime() - elapsedMs;
+        }
+    }
+
+    bool IsMapVoteOpen()
+    {
+        if (!m_MapVoteOpen)
+            return false;
+        DayZGame game = GetGame();
+        if (!game)
+            return false;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            return false;
+        return elapsedMs < NexoDM_Constants.MAP_VOTE_WINDOW_MS;
+    }
+
+    // End of round: the character takes no input from the moment the vote opens until the next
+    // round starts. The length comes from the server (vote window or Autostart delay), so a
+    // round that never starts gives the character back instead of leaving it stuck.
+    bool IsEndLockActive()
+    {
+        if (m_RoundActive)
+            return false;
+        if (m_EndLockMs <= 0)
+            return false;
+        DayZGame game = GetGame();
+        if (!game)
+            return false;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            return false;
+        return elapsedMs < m_EndLockMs;
+    }
+
+    int GetMapVoteCount()
+    {
+        if (!m_MapVoteNames)
+            return 0;
+        return m_MapVoteNames.Count();
+    }
+
+    string GetMapVoteName(int index)
+    {
+        if (!m_MapVoteNames)
+            return string.Empty;
+        if (index < 0 || index >= m_MapVoteNames.Count())
+            return string.Empty;
+        return m_MapVoteNames.Get(index);
+    }
+
+    // F12 (D12): false when the option has no view (the row then shows only the name).
+    bool GetMapVoteView(int index, out vector center, out vector halfExtents)
+    {
+        if (!m_MapVoteViews)
+            return false;
+        int first = index * 2;
+        if (index < 0 || first + 1 >= m_MapVoteViews.Count())
+            return false;
+        center = m_MapVoteViews.Get(first);
+        halfExtents = m_MapVoteViews.Get(first + 1);
+        return true;
+    }
+
+    int GetMapVoteSelected()
+    {
+        return m_MapVoteSelected;
+    }
+
+    int GetMapVoteSerial()
+    {
+        return m_MapVoteSerial;
+    }
+
+    // D8: live count for display "N votes". Unknown/out-of-range index reads as 0.
+    int GetMapVoteVotes(int index)
+    {
+        if (!m_MapVoteCounts)
+            return 0;
+        if (index < 0 || index >= m_MapVoteCounts.Count())
+            return 0;
+        return m_MapVoteCounts.Get(index);
+    }
+
+    // D8: replace the per-option tally. The RPC handler already checked serial and option count.
+    void SetMapVoteCounts(array<int> counts)
+    {
+        if (!m_MapVoteCounts)
+            m_MapVoteCounts = new array<int>;
+        m_MapVoteCounts.Clear();
+        if (!counts)
+            return;
+        int index = 0;
+        for (index = 0; index < counts.Count(); index = index + 1)
+            m_MapVoteCounts.Insert(counts.Get(index));
+    }
+
+    int GetMapVoteSecondsLeft()
+    {
+        if (!IsMapVoteOpen())
+            return 0;
+        DayZGame game = GetGame();
+        if (!game)
+            return 0;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            elapsedMs = 0;
+        int leftMs = NexoDM_Constants.MAP_VOTE_WINDOW_MS - elapsedMs;
+        if (leftMs < 0)
+            return 0;
+        return leftMs / 1000;
+    }
+
+    void CastMapVote(int index)
+    {
+#ifndef SERVER
+        if (!IsMapVoteOpen())
+            return;
+        if (index < 0 || index >= GetMapVoteCount())
+            return;
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        // R2: DayZGame.IsDedicatedServer() in scripts/3_game/global/game.c:1127.
+        if (game.IsDedicatedServer())
+            return;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase player = PlayerBase.Cast(game.GetPlayer());
+        if (!player)
+            return;
+
+        // Only record the local selection once the vote can actually be sent.
+        m_MapVoteSelected = index;
+
+        ScriptRPC rpc = new ScriptRPC();
+        int serial = m_MapVoteSerial;
+        int voteIndex = index;
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        rpc.Write(serial);
+        rpc.Write(voteIndex);
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        rpc.Send(player, NexoDM_RPC.MAP_VOTE_CAST, true, null);
+#endif
+    }
+
+    void CloseMapVote()
+    {
+        m_MapVoteOpen = false;
+        m_MapVoteSelected = -1;
+    }
+
+    // Mission change: drop the whole vote payload. Not called from Reset(), which also runs on
+    // respawn (NexoDM_PlayerBase.c:276) and must not cancel an in-flight vote window.
+    void ClearMapVote()
+    {
+        m_MapVoteOpen = false;
+        m_MapVoteSerial = 0;
+        m_MapVoteOpenedMs = 0;
+        m_EndLockMs = 0;
+        m_MapVoteSelected = -1;
+        if (m_MapVoteNames)
+            m_MapVoteNames.Clear();
+        if (m_MapVoteViews)
+            m_MapVoteViews.Clear();
+        if (m_MapVoteCounts)
+            m_MapVoteCounts.Clear();
     }
 
     protected NexoDM_HudRoundResultRow RoundResultRow(int index)

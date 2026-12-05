@@ -16,6 +16,10 @@ class NexoDM_MapConfig
     string Name;
     string WorldName;
     float SpawnRadius;
+    // Fixed play-area circle (red wall, players cannot leave). Optional: "x,y,z" (y ignored) and metres.
+    // Missing, empty or <= 0 = computed from the spawn points (see NexoDM_ParsedMap.ComputeAutoZone).
+    string ZoneCenter;
+    float ZoneRadius;
     ref array<ref NexoDM_SpawnGroupConfig> SpawnGroups;
 
     void NexoDM_MapConfig()
@@ -42,11 +46,99 @@ class NexoDM_ParsedMap
     string Name;
     string WorldName;
     float SpawnRadius;
+    // Play-area circle on the ground plane: ZoneCenter[0] = x, ZoneCenter[2] = z (y unused).
+    vector ZoneCenter;
+    float ZoneRadius;
     ref array<ref NexoDM_ParsedSpawnGroup> SpawnGroups;
 
     void NexoDM_ParsedMap()
     {
         SpawnGroups = new array<ref NexoDM_ParsedSpawnGroup>();
+    }
+
+    // F12 (D12): area the vote thumbnail shows. Centre of the bounding box of every spawn point
+    // (world x, z) and half-extents in metres with the margin from NexoDM_Constants.
+    void GetVoteView(out float centerX, out float centerZ, out float halfX, out float halfZ)
+    {
+        float minX = 0;
+        float maxX = 0;
+        float minZ = 0;
+        float maxZ = 0;
+        bool hasPoint = false;
+        int groupIndex = 0;
+        for (groupIndex = 0; groupIndex < SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = SpawnGroups.Get(groupIndex);
+            if (!group || !group.Points)
+                continue;
+            int pointIndex = 0;
+            for (pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector point = group.Points.Get(pointIndex);
+                float px = point[0];
+                float pz = point[2];
+                if (!hasPoint || px < minX)
+                    minX = px;
+                if (!hasPoint || px > maxX)
+                    maxX = px;
+                if (!hasPoint || pz < minZ)
+                    minZ = pz;
+                if (!hasPoint || pz > maxZ)
+                    maxZ = pz;
+                hasPoint = true;
+            }
+        }
+
+        centerX = (minX + maxX) * 0.5;
+        centerZ = (minZ + maxZ) * 0.5;
+        float pad = SpawnRadius + NexoDM_Constants.MAP_VOTE_VIEW_PAD_M;
+        halfX = (maxX - minX) * 0.5 * NexoDM_Constants.MAP_VOTE_VIEW_SCALE + pad;
+        halfZ = (maxZ - minZ) * 0.5 * NexoDM_Constants.MAP_VOTE_VIEW_SCALE + pad;
+        if (halfX < NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M)
+            halfX = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+        if (halfZ < NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M)
+            halfZ = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+    }
+
+    // Farthest spawn point from (centerX, centerZ) on the ground plane, in metres.
+    float GetMaxSpawnDistance(float centerX, float centerZ)
+    {
+        float maxDist = 0;
+        int groupIndex = 0;
+        for (groupIndex = 0; groupIndex < SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = SpawnGroups.Get(groupIndex);
+            if (!group || !group.Points)
+                continue;
+            int pointIndex = 0;
+            for (pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector point = group.Points.Get(pointIndex);
+                float dx = point[0] - centerX;
+                float dz = point[2] - centerZ;
+                // R2: Math.Sqrt(float) in scripts/1_core/proto/enmath.c:305.
+                float dist = Math.Sqrt(dx * dx + dz * dz);
+                if (dist > maxDist)
+                    maxDist = dist;
+            }
+        }
+        return maxDist;
+    }
+
+    // Default play area: centre of the spawn bounding box, radius = farthest spawn + SpawnRadius
+    // + NexoDM_Constants.ZONE_AUTO_PAD_M, never below ZONE_MIN_RADIUS_M.
+    void ComputeAutoZone(out vector center, out float radius)
+    {
+        float centerX = 0;
+        float centerZ = 0;
+        float halfX = 0;
+        float halfZ = 0;
+        GetVoteView(centerX, centerZ, halfX, halfZ);
+        // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
+        center = Vector(centerX, 0, centerZ);
+        radius = GetMaxSpawnDistance(centerX, centerZ) + SpawnRadius + NexoDM_Constants.ZONE_AUTO_PAD_M;
+        if (radius < NexoDM_Constants.ZONE_MIN_RADIUS_M)
+            radius = NexoDM_Constants.ZONE_MIN_RADIUS_M;
     }
 }
 
@@ -63,6 +155,13 @@ class NexoDM_Config
     bool KnifeOneHit;
     bool Autostart;
     int AutostartDelaySeconds;
+    // Testing only. 1 = kills of AI survivors/dummies (no player behind them) count for the participant
+    // who kills them. 0 (default, also when the key is missing) = only participant deaths count.
+    int TestMode;
+    // 1 (default, also when the key is missing: set in the constructor, JsonFileLoader only
+    // overwrites keys present in the file) = after a death, film the killer (or the corpse)
+    // during RespawnDelay. 0 = no camera: the vanilla death screen stays for RespawnDelay.
+    int EnableDeathcam;
     string ClothingPreset;
     ref array<string> Loadouts;
     ref array<ref NexoDM_MapConfig> Maps;
@@ -76,6 +175,7 @@ class NexoDM_Config
         Admin = new array<string>();
         Loadouts = new array<string>();
         Maps = new array<ref NexoDM_MapConfig>();
+        EnableDeathcam = 1;
     }
 
     static NexoDM_Config Load()
@@ -129,8 +229,10 @@ class NexoDM_Config
         config.MinPlayersToScore = NexoDM_Constants.DEFAULT_MIN_PLAYERS_TO_SCORE;
         config.Knife = NexoDM_Constants.DEFAULT_KNIFE;
         config.KnifeOneHit = true;
-        config.Autostart = false;
+        config.Autostart = true;
         config.AutostartDelaySeconds = NexoDM_Constants.DEFAULT_AUTOSTART_DELAY_VALUE;
+        config.TestMode = 0;
+        config.EnableDeathcam = 1;
         config.ClothingPreset = NexoDM_Constants.DEFAULT_CLOTHING_PRESET;
         config.Loadouts.Insert(NexoDM_Constants.DEFAULT_LOADOUT_1);
         config.Loadouts.Insert(NexoDM_Constants.DEFAULT_LOADOUT_2);
@@ -321,6 +423,16 @@ class NexoDM_Config
         if (MinPlayersToScore >= 1)
             return MinPlayersToScore;
         return NexoDM_Constants.DEFAULT_MIN_PLAYERS_TO_SCORE;
+    }
+
+    bool IsTestMode()
+    {
+        return TestMode == 1;
+    }
+
+    bool IsDeathcamEnabled()
+    {
+        return EnableDeathcam != 0;
     }
 
     bool GetAutostart()
@@ -563,7 +675,55 @@ class NexoDM_Config
             return null;
         if (parsed.SpawnGroups.Count() == 0)
             return null;
+        ParseZone(mapCfg, parsed);
         return parsed;
+    }
+
+    // Fixed play area. A bad or missing ZoneCenter/ZoneRadius falls back to the automatic value
+    // (logged) instead of rejecting the map: the arena still plays, only the wall moves.
+    protected void ParseZone(NexoDM_MapConfig mapCfg, NexoDM_ParsedMap parsed)
+    {
+        vector autoCenter = vector.Zero;
+        float autoRadius = 0;
+        parsed.ComputeAutoZone(autoCenter, autoRadius);
+        parsed.ZoneCenter = autoCenter;
+        parsed.ZoneRadius = autoRadius;
+
+        // R2: string.Trim() in scripts/1_core/proto/enstring.c:304.
+        string rawCenter = mapCfg.ZoneCenter.Trim();
+        if (rawCenter != string.Empty)
+        {
+            vector customCenter = vector.Zero;
+            if (TryParseCoord(rawCenter, customCenter))
+            {
+                customCenter[1] = 0;
+                parsed.ZoneCenter = customCenter;
+            }
+            else
+            {
+                string badCenter = NexoDM_Constants.KEY_ZONE_CENTER;
+                badCenter = badCenter + " ";
+                badCenter = badCenter + mapCfg.Name;
+                LogRule(NexoDM_Constants.RULE_ZONE, badCenter);
+            }
+        }
+
+        if (mapCfg.ZoneRadius > 0)
+            parsed.ZoneRadius = mapCfg.ZoneRadius;
+        else if (rawCenter != string.Empty)
+            parsed.ZoneRadius = parsed.GetMaxSpawnDistance(parsed.ZoneCenter[0], parsed.ZoneCenter[2]) + parsed.SpawnRadius + NexoDM_Constants.ZONE_AUTO_PAD_M;
+
+        // A spawn outside the circle would be pushed back in the moment the player appears.
+        float farthest = parsed.GetMaxSpawnDistance(parsed.ZoneCenter[0], parsed.ZoneCenter[2]);
+        if (farthest > parsed.ZoneRadius)
+        {
+            string outside = NexoDM_Constants.KEY_ZONE_RADIUS;
+            outside = outside + " ";
+            outside = outside + mapCfg.Name;
+            outside = outside + " < ";
+            outside = outside + farthest.ToString();
+            LogRule(NexoDM_Constants.RULE_ZONE_SPAWN_OUTSIDE, outside);
+        }
     }
 
     protected bool TryParseCoord(string raw, out vector parsed)
@@ -738,6 +898,9 @@ class NexoDM_Config
     protected static bool IsUnguardedConfigRule(string ruleId)
     {
         if (ruleId == NexoDM_Constants.RULE_MAP_OTHER_WORLD)
+            return true;
+        // Zone warnings name a map each: a second map's warning must not be gated by the first's.
+        if (ruleId == NexoDM_Constants.RULE_ZONE || ruleId == NexoDM_Constants.RULE_ZONE_SPAWN_OUTSIDE)
             return true;
         // R2: string.IndexOf(string) in scripts/1_core/proto/enstring.c:240.
         if (ruleId.IndexOf("E_CFG_") == 0)

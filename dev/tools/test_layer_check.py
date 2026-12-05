@@ -1,0 +1,147 @@
+"""Exercise the layer check without a local DayZ installation."""
+from contextlib import redirect_stderr, redirect_stdout
+import errno
+import io
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+class LayerCheckTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.script = root / "dev" / "tools" / "layer_check.py"
+        self.script.parent.mkdir(parents=True)
+        shutil.copyfile(Path(__file__).with_name("layer_check.py"), self.script)
+        self.vanilla = root / "vanilla"
+        self.mod = root / "NexoDM" / "scripts"
+        for layer in ("3_Game", "4_World", "5_Mission"):
+            (self.mod / layer).mkdir(parents=True)
+            folder = self.vanilla / layer.lower()
+            folder.mkdir(parents=True)
+            name = "Van" + layer.replace("_", "")
+            (folder / "Vanilla.c").write_text(f"class {name} {{}}\n", encoding="utf-8")
+
+    def run_check(self, vanilla=None):
+        return subprocess.run(
+            [sys.executable, str(self.script), str(vanilla or self.vanilla)],
+            capture_output=True, encoding="utf-8", timeout=10,
+        )
+
+    def assert_input_error(self, result, layer):
+        self.assertEqual(result.returncode, 2, result)
+        self.assertIn(layer.casefold(), result.stderr.casefold())
+        self.assertNotIn("cross-layer uses", result.stdout)
+
+    def test_valid_refs_and_empty_mod_layers_are_clean(self):
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("0 cross-layer uses", result.stdout)
+
+    def test_existing_cross_layer_diagnostic_is_preserved(self):
+        (self.mod / "3_Game" / "Local.c").write_text("Van5Mission example;\n", encoding="utf-8")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("LAYER 3_Game uses Van5Mission:", result.stdout)
+
+    def test_multiline_comments_preserve_line_and_uppercase_extension(self):
+        target = self.mod / "3_Game" / "Local.C"
+        target.write_bytes(b"/* first\r\n second\r\n third */\r\nVan5Mission entry;\r\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        diagnostic = next(line for line in result.stdout.splitlines() if line.startswith("LAYER "))
+        self.assertTrue(diagnostic.endswith("Local.C:4"), diagnostic)
+
+    def test_ignores_class_like_sample_text(self):
+        (self.mod / "5_Mission" / "Sample.c").write_text(
+            '/*\nclass SampleComment {}\n*/\n'
+            'string sample = "\nclass SampleString {}\n";\n'
+            'class RealLocal {}\n',
+            encoding="utf-8",
+        )
+        (self.mod / "3_Game" / "Local.c").write_text(
+            "SampleComment a;\nSampleString b;\nRealLocal c;\n", encoding="utf-8",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("uses SampleComment", result.stdout)
+        self.assertNotIn("uses SampleString", result.stdout)
+        self.assertIn("uses RealLocal", result.stdout)
+
+    def test_comment_delimiters_inside_strings_do_not_hide_following_code(self):
+        (self.mod / "3_Game" / "Local.c").write_text(
+            'string sample = "example /*"; Van5Mission entry;\n'
+            'string label = "example */";\n',
+            encoding="utf-8",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Local.c:1", result.stdout)
+
+    def test_missing_vanilla_root(self):
+        missing = self.vanilla.with_name("absent-vanilla")
+        result = self.run_check(missing)
+        self.assert_input_error(result, "vanilla")
+        self.assertIn(missing.name, result.stderr)
+
+    def test_missing_vanilla_layer(self):
+        folder = self.vanilla / "4_world"
+        (folder / "Vanilla.c").unlink()
+        folder.rmdir()
+        self.assert_input_error(self.run_check(), "4_world")
+
+    def test_empty_vanilla_layer(self):
+        (self.vanilla / "4_world" / "Vanilla.c").unlink()
+        self.assert_input_error(self.run_check(), "4_world")
+
+    def test_missing_mod_layer(self):
+        (self.mod / "4_World").rmdir()
+        self.assert_input_error(self.run_check(), "4_world")
+
+    def run_with_mock_error(self, name, replacement, expected_name):
+        err = io.StringIO()
+        out = io.StringIO()
+        with (
+            patch(name, replacement),
+            patch.object(sys, "argv", [str(self.script), str(self.vanilla)]),
+            redirect_stderr(err),
+            redirect_stdout(out),
+        ):
+            with self.assertRaises(SystemExit) as stopped:
+                runpy.run_path(str(self.script), run_name="__main__")
+        self.assertEqual(stopped.exception.code, 2)
+        self.assertIn(expected_name, err.getvalue())
+        self.assertNotIn("cross-layer uses", out.getvalue())
+
+    def test_walk_error_is_not_a_clean_scan(self):
+        real_walk = os.walk
+        failed = self.mod / "4_World"
+
+        def fail_walk(folder, *args, **kwargs):
+            if Path(folder) == failed:
+                callback = kwargs.get("onerror")
+                if callback is not None:
+                    callback(PermissionError(errno.EACCES, "test walk error", str(failed)))
+                return iter(())
+            return real_walk(folder, *args, **kwargs)
+
+        self.run_with_mock_error("os.walk", fail_walk, "4_World")
+
+    def test_file_read_error_has_actionable_diagnostic(self):
+        real_open = open
+        failed = self.vanilla / "5_mission" / "Vanilla.c"
+
+        def fail_open(path, *args, **kwargs):
+            if Path(path) == failed:
+                raise PermissionError(errno.EACCES, "test read error", str(failed))
+            return real_open(path, *args, **kwargs)
+
+        self.run_with_mock_error("builtins.open", fail_open, "Vanilla.c")

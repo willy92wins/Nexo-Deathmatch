@@ -12,7 +12,8 @@ class NexoDM_PlayerEntry : Managed
     int lastKnifeHitTimeMs;     // S5.5 KB1-B obs
     string lastKnifeKillerId;   // E2 kill-credit fallback (scripted knife death -> EEKilled killer=null)
     string lastAttackerId;      // Option A: last participant who damaged this player (any weapon); credits the "downer" when the death reports no killer (respawn-suicide while KO / bleed-out)
-    int lastAttackerTimeMs;     // GetTime() of the lastAttackerId hit; recency-gated by ATTACKER_CREDIT_WINDOW_MS
+    int lastAttackerTimeMs;     // GetTime() of the lastAttackerId hit (kept for diagnosis; the credit has no time limit)
+    string lastAttackerWeapon;  // class of what lastAttackerId hit with (weapon, grenade, melee item); empty for bare hands
     string playerName;
 
     void NexoDM_PlayerEntry()
@@ -30,6 +31,7 @@ class NexoDM_PlayerEntry : Managed
         lastKnifeKillerId = string.Empty;
         lastAttackerId = string.Empty;
         lastAttackerTimeMs = 0;
+        lastAttackerWeapon = string.Empty;
         playerName = string.Empty;
     }
 }
@@ -51,16 +53,30 @@ class NexoDM_RoundManager : Managed
     protected ref Timer m_EndStateTimer;
     protected ref Timer m_FreezeTimer;
     protected ref Timer m_AutostartTimer;
+    // Fixed play area: repeating check that keeps participants inside the active map's circle.
+    protected ref Timer m_ZoneTimer;
     protected ref map<string, ref NexoDM_PlayerEntry> m_PlayerEntries;
     protected ref map<string, int> m_WarnLog;
     // GG-01v5: steamIds whose fresh respawn character was equipped DURING creation
     // (StartingEquipSetup -> EquipParticipantAtBirth). OnPlayerRespawn consumes this to skip the
     // post-creation teleport+wipe+equip path that desynced the loadout to observers.
     protected ref set<string> m_GG_BirthEquipped;
+    // F10 D11: SteamIDs killed by the round reset in BeginRound. Their next death is consumed by
+    // OnPlayerKilled without scoring (no death, kill, assist, leaderboard, killfeed or killer cam);
+    // the new character arrives through the normal respawn path. Server only.
+    protected ref set<string> m_RoundResetSteamIds;
     protected int m_SpawnRoundRobinIdx;
+    // Spawns handed out in the last SPAWN_RECENT_MS (position + GetTime), see PickRandomSpawn.
+    protected ref array<vector> m_RecentSpawnPos;
+    protected ref array<int> m_RecentSpawnMs;
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
     protected bool m_FreezeActive;
+    protected bool m_VoteOpen;
+    protected int m_VoteSerial;
+    protected int m_VoteOptionCount;
+    protected int m_VoteOpenedMs;
+    protected ref map<string, int> m_MapVotes;
     protected int m_RoundEndsAtMs;
     protected int m_HudTop5LastSendMs;
     protected int m_HudTop5Count;
@@ -79,13 +95,20 @@ class NexoDM_RoundManager : Managed
         m_EndStateTimer = new Timer();
         m_FreezeTimer = new Timer();
         m_AutostartTimer = new Timer();
+        m_ZoneTimer = new Timer();
         m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         m_WarnLog = new map<string, int>;
         m_GG_BirthEquipped = new set<string>();
+        m_RoundResetSteamIds = new set<string>();
         m_SpawnRoundRobinIdx = -1;
         m_ActiveMapIndex = 0;
         m_PreviousMapIndex = -1;
         m_FreezeActive = false;
+        m_VoteOpen = false;
+        m_VoteSerial = 0;
+        m_VoteOptionCount = 0;
+        m_VoteOpenedMs = 0;
+        m_MapVotes = new map<string, int>;
         m_RoundEndsAtMs = 0;
         m_HudTop5LastSendMs = 0;
         m_HudTop5Count = -1;
@@ -129,6 +152,77 @@ class NexoDM_RoundManager : Managed
 
         EnsureCollections();
         EnsureTimers();
+        // R2: Timer.Run(float,Managed,string,Param,bool) in scripts/3_game/tools/tools.c:595.
+        m_ZoneTimer.Run(NexoDM_Constants.ZONE_CHECK_SEC, this, "TickZone", NULL, true);
+#endif
+    }
+
+    // Fixed play area (server). The barrier is the collider ring NexoDM_ZoneWall builds here and on
+    // every client from the same circle; this keeps the server ring in step with the round (active
+    // map while ACTIVE, none otherwise). Rescue only: a living participant found more than
+    // ZONE_RESCUE_MARGIN_M outside (a glitch through the wall) is put back ZONE_PUSHBACK_M inside,
+    // on the same radial line, on the terrain.
+    void TickZone()
+    {
+#ifdef SERVER
+        NexoDM_ZoneWall wall = NexoDM_ZoneWall.Get();
+        NexoDM_ParsedMap zoneMap = null;
+        if (m_State == NexoDM_State.ACTIVE)
+            zoneMap = GetActiveMap();
+        if (!zoneMap || zoneMap.ZoneRadius <= 0)
+        {
+            if (wall)
+                wall.SetZone(0, 0, 0);
+            return;
+        }
+        if (wall)
+            wall.SetZone(zoneMap.ZoneCenter[0], zoneMap.ZoneCenter[2], zoneMap.ZoneRadius);
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+
+        float radius = zoneMap.ZoneRadius;
+        float rescueRadius = radius + NexoDM_Constants.ZONE_RESCUE_MARGIN_M;
+        float centerX = zoneMap.ZoneCenter[0];
+        float centerZ = zoneMap.ZoneCenter[2];
+        // One player list per tick; the role is the synced field ApplyRoleToPlayer sets.
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:945.
+        game.GetPlayers(players);
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player || player.m_GG_Role != NexoDM_Role.PARTICIPANT)
+                continue;
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:517.
+            if (!player.IsAlive())
+                continue;
+
+            // R2: Object.GetPosition() in scripts/3_game/entities/object.c:287.
+            vector pos = player.GetPosition();
+            float dx = pos[0] - centerX;
+            float dz = pos[2] - centerZ;
+            float distSq = dx * dx + dz * dz;
+            if (distSq <= rescueRadius * rescueRadius)
+                continue;
+
+            // R2: Math.Sqrt(float) in scripts/1_core/proto/enmath.c:305.
+            float dist = Math.Sqrt(distSq);
+            float inside = (radius - NexoDM_Constants.ZONE_PUSHBACK_M) / dist;
+            float backX = centerX + dx * inside;
+            float backZ = centerZ + dz * inside;
+            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1176.
+            float backY = game.SurfaceY(backX, backZ);
+            // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18;
+            // Object.SetPosition(vector) in scripts/3_game/entities/object.c:294.
+            player.SetPosition(Vector(backX, backY, backZ));
+            string rescueMessage = "zone rescue: participant outside the wall by ";
+            float outsideBy = dist - radius;
+            rescueMessage = rescueMessage + outsideBy.ToString();
+            rescueMessage = rescueMessage + " m";
+            LogRound(rescueMessage);
+        }
 #endif
     }
 
@@ -188,10 +282,13 @@ class NexoDM_RoundManager : Managed
         m_Config.LogPlaceholderWarnings();
 
         ResetStats();
+        EnsureCollections();
+        m_RoundResetSteamIds.Clear();
         // No previous spawn point this round. -1 so the first pick is not treated as a repeat of index 0.
         m_SpawnRoundRobinIdx = -1;
         EnrollConnectedParticipants();
         m_State = NexoDM_State.ACTIVE;
+        ApplyMapVoteResult();
         BeginRound();
         string startedMessage = "round entered active";
         LogRound(startedMessage);
@@ -267,6 +364,7 @@ class NexoDM_RoundManager : Managed
             ApplyRoundToLeaderboard();
             BroadcastRoundResult(finishedMapName, winnerSteamId, reason);
             BroadcastGlobalTop10();
+            OpenMapVote();
         }
 
         // #6: strip weapons/mags/ammo from every connected participant now, so
@@ -305,6 +403,87 @@ class NexoDM_RoundManager : Managed
         message = message + safeReason;
         LogRound(message);
         ScheduleIdleReset();
+#endif
+    }
+
+    // Vote intake from a client MAP_VOTE_CAST. Every guard returns before storing anything.
+    void OnMapVoteCast(PlayerIdentity sender, int serial, int index)
+    {
+#ifdef SERVER
+        if (!CanMutateState())
+            return;
+
+        if (!m_VoteOpen)
+            return;
+
+        if (!sender)
+            return;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string steamId = sender.GetPlainId();
+        if (steamId == string.Empty)
+            return;
+
+        if (serial != m_VoteSerial)
+            return;
+
+        if (index < 0 || index >= m_VoteOptionCount)
+            return;
+
+        DayZGame voteGame = GetGame();
+        if (!voteGame)
+            return;
+        // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+        int nowMs = voteGame.GetTime();
+        if (nowMs - m_VoteOpenedMs > NexoDM_Constants.MAP_VOTE_WINDOW_MS)
+            return;
+
+        EnsureCollections();
+        // Same vote again: nothing changes, so no recount is broadcast.
+        if (m_MapVotes.Contains(steamId) && m_MapVotes.Get(steamId) == index)
+            return;
+
+        // R2: map.Set(TKey,TValue) in scripts/1_core/proto/enscript.c:883.
+        m_MapVotes.Set(steamId, index);
+        BroadcastMapVoteCounts();
+#endif
+    }
+
+    // Respawn request (MissionServer.OnClientRespawnEvent, after vanilla). Vanilla kills the body
+    // only if it is unconscious or restrained when the server handles the request
+    // (missionserver.c:635-641). With the short KO the player can wake up in between: the body
+    // stays alive, nothing dies and whoever downed them gets no kill. A participant who asks for
+    // Respawn during a round leaves no living body: it dies here and OnPlayerKilled scores it,
+    // crediting the last attacker.
+    void OnRespawnRequested(PlayerIdentity identity, PlayerBase player)
+    {
+#ifdef SERVER
+        if (!CanMutateState())
+            return;
+
+        if (m_State != NexoDM_State.ACTIVE)
+            return;
+
+        if (!identity || !player)
+            return;
+
+        // R2: Object.IsAlive() in scripts/3_game/entities/object.c:517.
+        if (!player.IsAlive())
+            return;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string steamId = identity.GetPlainId();
+        if (steamId == string.Empty)
+            return;
+
+        NexoDM_PlayerEntry entry = GetEntry(steamId);
+        if (!entry || entry.role != NexoDM_Role.PARTICIPANT)
+            return;
+
+        // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
+        Print("[NexoDM][RESPAWN] body still alive after the respawn request, killed: " + steamId);
+        // R2: the vanilla respawn kill, player.SetHealth("", "", 0.0) in scripts/5_mission/mission/missionserver.c:641.
+        player.SetHealth("", "", 0.0);
 #endif
     }
 
@@ -459,34 +638,15 @@ class NexoDM_RoundManager : Managed
                 continue;
             }
 
-            vector spawn = PickRandomSpawn();
-            // R2: Object.SetPosition(vector) in scripts/3_game/entities/object.c:300.
-            player.SetPosition(spawn);
-
-            // F4: wipe lives inside EquipPlayer, after both presets resolve.
-            EquipPlayer(player, entry.role);
-
-            if (entry.role == NexoDM_Role.PARTICIPANT)
-            {
-                // R2: Entity.DisableSimulation(bool) in scripts/3_game/entities/entity.c:3.
-                player.DisableSimulation(true);
-                // R2: Object.SetAllowDamage(bool) in scripts/3_game/entities/object.c:1192.
-                player.SetAllowDamage(false);
-            }
-
-            if (entry.role == NexoDM_Role.PARTICIPANT)
-            {
-                PlayerIdentity identity = player.GetIdentity();
-                if (identity)
-                    BroadcastCountdown(identity, 10);
-            }
+            // F10 D11: a player still alive from the previous round is killed so the new round starts
+            // from a fresh character (full health, new weapon, default 1/2/3 shortcuts) through the
+            // normal respawn path (OnClientNewEvent -> birth at the round spawn -> round equipment).
+            // OnPlayerKilled consumes this death without scoring it.
+            ResetKillForNewRound(player, entry.steamId);
         }
 
-        m_FreezeActive = true;
-        float freezeSeconds = 10.0;
-        string callbackName = "EndFreeze";
-        // R2: Timer.Run(float,Managed,string,Param,bool) in scripts/3_game/tools/tools.c:595.
-        m_FreezeTimer.Run(freezeSeconds, this, callbackName, NULL, false);
+        // D1: no initial freeze or countdown; participants spawn free to move and shoot.
+        m_FreezeActive = false;
 
         // I2: start the round-duration countdown; OnRoundTimeout ends the round by tiebreak.
         int roundDuration = m_Config.GetRoundDuration();
@@ -592,16 +752,21 @@ class NexoDM_RoundManager : Managed
             victimEntry.lastKnifeKillerId = knifeAttackerId;
         }
 
-        // Option A downed-kill credit: remember the last participant attacker (ANY weapon) + time, to
-        // re-credit the kill in OnPlayerKilled when the death reports no killer - an unconscious player
-        // choosing Respawn (OnClientRespawnEvent -> SetHealth(0), missionserver.c:608) or a bleed-out.
-        // Recency-gated there (ATTACKER_CREDIT_WINDOW_MS); a clean finisher sets a valid killer so the
-        // fallback never overrides them.
+        // Last-attacker credit: remember the last participant who damaged this player in this life
+        // (ANY weapon) and what they hit with, to credit the kill in OnPlayerKilled when the death has
+        // no clear killer - an unconscious player choosing Respawn (OnClientRespawnEvent ->
+        // SetHealth(0), missionserver.c:641), a bleed-out, a fall. A real finisher is a valid killer,
+        // so the fallback never overrides them. Self-damage and non-participants never land here.
         // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
         if (attackerIsParticipant && knifeAttackerId != string.Empty)
         {
             victimEntry.lastAttackerId = knifeAttackerId;
             victimEntry.lastAttackerTimeMs = GetGame().GetTime();
+            // EEHitBy source is the weapon / grenade / melee item, or the attacker's body for bare
+            // hands (pluginadminlog.c:157-163 reads it the same way).
+            victimEntry.lastAttackerWeapon = string.Empty;
+            if (source && !PlayerBase.Cast(source))
+                victimEntry.lastAttackerWeapon = source.GetType();
         }
 
         // E2 [verify in-game]: one-hit knife. Force the victim's health to 0 so any knife hit is
@@ -625,15 +790,24 @@ class NexoDM_RoundManager : Managed
         if (!victim)
             return;
 
-        // Points and killer cam need a live identity. Anti-loot does not: a logout death
-        // can arrive with GetIdentity() == null. The steam id cached at equip still identifies
-        // the participant.
+        // A logout death can arrive with GetIdentity() == null (killed during the logout timer, or
+        // vanilla killing an unconscious player who disconnects). The steam id cached at equip still
+        // identifies the participant, so the death is scored and the killer credited as usual.
+        // Only the killer cam needs the live identity (SendKillerCam skips it).
         PlayerIdentity victimIdentity = victim.GetIdentity();
         string victimId = string.Empty;
         if (victimIdentity)
         {
             // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
             victimId = victimIdentity.GetPlainId();
+        }
+
+        // F10 D11: a death caused by the round reset is not scored and shows no killfeed or killer
+        // cam; only the corpse anti-loot runs.
+        if (ConsumeRoundResetDeath(victim, victimId))
+        {
+            ScheduleCorpseAntiLoot(victim);
+            return;
         }
 
         bool scoreThisDeath = false;
@@ -655,15 +829,26 @@ class NexoDM_RoundManager : Managed
             if (victim.m_GG_Role == NexoDM_Role.PARTICIPANT)
                 deadParticipant = true;
 
-            if (!deadParticipant && victim.m_GG_SteamId != string.Empty)
+            if (victim.m_GG_SteamId != string.Empty)
             {
                 NexoDM_PlayerEntry cachedEntry = GetEntry(victim.m_GG_SteamId);
                 if (cachedEntry && cachedEntry.role == NexoDM_Role.PARTICIPANT)
+                {
                     deadParticipant = true;
+                    victimId = victim.m_GG_SteamId;
+                    victimEntry = cachedEntry;
+                    scoreThisDeath = true;
+                }
             }
 
             if (!deadParticipant)
+            {
+                // TestMode=1: an AI survivor/dummy (no identity, never equipped as a participant)
+                // killed by a participant counts as that participant's kill.
+                if (!victimIdentity && victim.m_GG_SteamId == string.Empty && EnsureConfig() && m_Config.IsTestMode())
+                    CreditTestModeKill(victim, killer);
                 return;
+            }
         }
 
         bool roundEndsByKills = false;
@@ -683,6 +868,11 @@ class NexoDM_RoundManager : Managed
                 killerId = killerIdentity.GetPlainId();
         }
 
+        // Grenade: the killer object is the grenade, with no owner. Whoever pulled the pin gets
+        // the kill, by id, so it also counts when that player has no body online any more.
+        if (killerId == string.Empty)
+            killerId = GrenadeUnpinnerId(killer);
+
         // E2 fallback: a one-hit knife death (scripted SetHealth 0) reports EEKilled killer as
         // null OR as the victim itself (self-attributed scripted death), so both cases recover
         // the recorded knife attacker to credit the kill (kills counter).
@@ -692,23 +882,37 @@ class NexoDM_RoundManager : Managed
             killerPlayer = FindPlayerBySteamId(killerId);
         }
 
-        // Option A downed-kill credit: a no-killer death that was NOT a knife (or where the knife branch
-        // found nothing) - an unconscious player choosing Respawn (OnClientRespawnEvent SetHealth(0)) or a
-        // bleed-out after being downed by gunfire - credits the last participant attacker if recent. Only
-        // fires while the killer is still null/self, so a clean finisher (valid killer) is never overridden.
-        if ((killerId == string.Empty || killerId == victimId) && victimEntry.lastAttackerId != string.Empty)
+        // Last-attacker credit: a death with no clear killer - the killer is nobody, the victim
+        // itself or somebody who is not playing the round - goes to the last participant who damaged
+        // the victim in this life, however long ago. Covers an unconscious player choosing Respawn
+        // (OnClientRespawnEvent SetHealth(0)), a disconnect while unconscious, a bleed-out, a fall, the
+        // victim's own grenade. A real finisher (participant killer) is never overridden.
+        bool clearKiller = false;
+        if (killerId != string.Empty && killerId != victimId)
         {
-            // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
-            int sinceLastHitMs = GetGame().GetTime() - victimEntry.lastAttackerTimeMs;
-            if (sinceLastHitMs >= 0 && sinceLastHitMs < NexoDM_Constants.ATTACKER_CREDIT_WINDOW_MS)
-            {
-                killerId = victimEntry.lastAttackerId;
-                killerPlayer = FindPlayerBySteamId(killerId);
-            }
+            NexoDM_PlayerEntry reportedEntry = GetEntry(killerId);
+            if (reportedEntry && reportedEntry.role == NexoDM_Role.PARTICIPANT)
+                clearKiller = true;
         }
 
+        if (!clearKiller && victimEntry.lastAttackerId != string.Empty)
+        {
+            killerId = victimEntry.lastAttackerId;
+            killerPlayer = FindPlayerBySteamId(killerId);
+        }
+
+        // One line per scored death on the server RPT: what the engine reported and who got it.
+        // R2: Object.GetDebugName(Object) in scripts/3_game/entities/object.c:833.
+        string killDiag = "[NexoDM][KILL] victim=" + victimId + " killer_obj=" + Object.GetDebugName(killer);
+        killDiag = killDiag + " credited=" + killerId + " last_attacker=" + victimEntry.lastAttackerId;
+        killDiag = killDiag + " last_weapon=" + victimEntry.lastAttackerWeapon;
+        // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
+        Print(killDiag);
+
+        // The killer may already be offline (left while the victim bled out or lay KO): the kill
+        // still counts on their entry; only the killer cam needs the live body (creditedKiller).
         PlayerBase creditedKiller = null;
-        if (killerPlayer && killerId != string.Empty && killerId != victimId)
+        if (killerId != string.Empty && killerId != victimId)
         {
             NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
             if (killerEntry && killerEntry.role == NexoDM_Role.PARTICIPANT)
@@ -732,14 +936,15 @@ class NexoDM_RoundManager : Managed
         if (!roundEndsByKills)
             SendKillerCam(victim, creditedKiller);
 
-        PublishKillHud(victim, victimEntry, creditedKiller, killerId, killer);
+        PublishKillHud(victim, victimEntry, creditedKiller, winningKillerId, killer);
 
         // S5.5 KB1-A: consume-once - evita un credito stale entre kill y respawn (P2-2).
         victimEntry.lastDamageWasKnife = false;
         victimEntry.lastKnifeKillerId = string.Empty;
-        // Option A: consume the downed-credit attribution too, so it is not reused on a later death.
+        // Consume the last-attacker credit too, so it is not reused on a later death.
         victimEntry.lastAttackerId = string.Empty;
         victimEntry.lastAttackerTimeMs = 0;
+        victimEntry.lastAttackerWeapon = string.Empty;
         // F-15: clear the assist set at death too (it ran AwardAssists above). The set was only
         // cleared on respawn; a death not followed by a respawn-clear (round end / disconnect)
         // would otherwise re-award stale assists on the entry's next death.
@@ -759,6 +964,44 @@ class NexoDM_RoundManager : Managed
         {
             string killsReason = "kills_to_win";
             EndRound(killsReason, winningKillerId);
+        }
+#endif
+    }
+
+    // TestMode only: credit a participant for killing a non-player body. No death, assists,
+    // killer cam or anti-loot for the AI; it does count toward KillsToWin.
+    protected void CreditTestModeKill(PlayerBase victim, Object killer)
+    {
+#ifdef SERVER
+        PlayerBase killerPlayer = ResolveObjectPlayer(killer);
+        if (!killerPlayer || killerPlayer == victim)
+            return;
+
+        PlayerIdentity killerIdentity = killerPlayer.GetIdentity();
+        if (!killerIdentity)
+            return;
+
+        // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
+        string killerId = killerIdentity.GetPlainId();
+        NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
+        if (!killerEntry || killerEntry.role != NexoDM_Role.PARTICIPANT)
+            return;
+
+        killerEntry.kills = killerEntry.kills + 1;
+        AddPoints(killerEntry, NexoDM_Constants.POINTS_PER_KILL);
+        string killDetail = "test mode kill recorded (AI victim)";
+        LogRule(NexoDM_Constants.RULE_KILL_RECORDED, killDetail);
+
+        string victimName = victim.GetDisplayName();
+        string weaponClass = HudWeaponClass(killer, killerPlayer, null, string.Empty);
+        BroadcastHudKill(killerIdentity.GetName(), victimName, weaponClass);
+        BroadcastHudSelf();
+        RequestHudTop5();
+
+        if (EnsureConfig() && killerEntry.kills >= m_Config.GetKillsToWin())
+        {
+            string killsReason = "kills_to_win";
+            EndRound(killsReason, killerId);
         }
 #endif
     }
@@ -992,6 +1235,17 @@ class NexoDM_RoundManager : Managed
         if (steamId == string.Empty)
             return;
 
+        SendMapVoteIfOpen(identity, player);
+
+        // F10 D11: the new character has arrived; a reset death that never reached OnPlayerKilled must
+        // not swallow a later real death.
+        if (m_RoundResetSteamIds)
+        {
+            int resetIdx = m_RoundResetSteamIds.Find(steamId);
+            if (resetIdx >= 0)
+                m_RoundResetSteamIds.Remove(resetIdx);
+        }
+
         NexoDM_PlayerEntry entry = GetEntry(steamId);
         if (!entry)
             return;
@@ -1026,7 +1280,7 @@ class NexoDM_RoundManager : Managed
 
         if (!bornEquipped)
         {
-            vector spawn = PickRandomSpawn();
+            vector spawn = PickRandomSpawn(player);
             // R2: Object.SetPosition(vector) in scripts/3_game/entities/object.c:300.
             player.SetPosition(spawn);
             // F4: wipe lives inside EquipPlayer, after both presets resolve.
@@ -1042,6 +1296,7 @@ class NexoDM_RoundManager : Managed
         entry.lastKnifeKillerId = string.Empty;
         entry.lastAttackerId = string.Empty;
         entry.lastAttackerTimeMs = 0;
+        entry.lastAttackerWeapon = string.Empty;
 
         // F3 p8: a fresh character born during the freeze window stays frozen until EndFreeze.
         ApplyFreezeToPlayer(player);
@@ -1227,6 +1482,8 @@ class NexoDM_RoundManager : Managed
         if (steamId == string.Empty)
             return;
 
+        SendMapVoteIfOpen(identity, player);
+
         if (m_State == NexoDM_State.IDLE || m_State == NexoDM_State.ENDED)
             return;
 
@@ -1242,7 +1499,7 @@ class NexoDM_RoundManager : Managed
                 RememberPlayerName(activeEntry, identity);
                 if (player.IsAlive() && EnsureConfig())
                 {
-                    vector spawn = PickRandomSpawn();
+                    vector spawn = PickRandomSpawn(player);
                     player.SetPosition(spawn);
                     // F4: wipe lives inside EquipPlayer, after both presets resolve.
                     EquipPlayer(player, activeEntry.role);
@@ -1270,6 +1527,8 @@ class NexoDM_RoundManager : Managed
 
         if (!identity || !player)
             return;
+
+        SendMapVoteIfOpen(identity, player);
 
         // #9: a player frozen at disconnect stays frozen in the reconnect cache;
         // if no freeze is active now, thaw them (freeze paths below re-freeze if needed).
@@ -1327,7 +1586,7 @@ class NexoDM_RoundManager : Managed
             RememberPlayerName(entry, identity);
             if (player.IsAlive() && EnsureConfig())
             {
-                vector spawn = PickRandomSpawn();
+                vector spawn = PickRandomSpawn(player);
                 player.SetPosition(spawn);
                 // F4: wipe lives inside EquipPlayer, after both presets resolve.
                 EquipPlayer(player, entry.role);
@@ -1352,7 +1611,8 @@ class NexoDM_RoundManager : Managed
     {
 #ifdef SERVER
         string adminStop = "admin_stop";
-        if (reason == adminStop)
+        string adminNext = "admin_next";
+        if (reason == adminStop || reason == adminNext)
             return;
 
         string winnerName = GetPlayerName(winnerSteamId);
@@ -1373,7 +1633,7 @@ class NexoDM_RoundManager : Managed
     }
 
     // G3-G5: answer a client's SCOREBOARD_REQ with the participant table (server-authoritative).
-    // Serialized as count + per-row [name, kills, assists, deaths, points]; the client
+    // Serialized as count + per-row [name, kills, assists, deaths, points, isMe]; the client
     // reads the same order in NexoDM_PlayerBase.NexoDM_HandleScoreboardDataRPC.
     void OnScoreboardRequest(PlayerIdentity sender)
     {
@@ -1442,6 +1702,8 @@ class NexoDM_RoundManager : Managed
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57 (raw primitives/strings).
         rpc.Write(count);
 
+        string senderSteamId = sender.GetPlainId();
+
         for (a = 0; a < count; a = a + 1)
         {
             NexoDM_PlayerEntry entry = ranked.Get(a);
@@ -1450,12 +1712,16 @@ class NexoDM_RoundManager : Managed
             int rAssists = entry.assists;
             int rDeaths = entry.deaths;
             int rPoints = entry.points;
+            int isMe = 0;
+            if (entry.steamId == senderSteamId)
+                isMe = 1;
 
             rpc.Write(name);
             rpc.Write(rKills);
             rpc.Write(rAssists);
             rpc.Write(rDeaths);
             rpc.Write(rPoints);
+            rpc.Write(isMe);
         }
 
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
@@ -1504,6 +1770,115 @@ class NexoDM_RoundManager : Managed
         return picked;
     }
 
+    // D5: pure vote tally. Unknown/empty input falls back to the rotation pick. Ties are broken
+    // randomly among the tied indices; no votes also falls back.
+    int PickVotedMapIndex(array<int> counts, int fallback)
+    {
+        if (!counts || counts.Count() == 0)
+            return fallback;
+
+        int maxVotes = 0;
+        int index = 0;
+        for (index = 0; index < counts.Count(); index = index + 1)
+        {
+            int value = counts.Get(index);
+            if (value > maxVotes)
+                maxVotes = value;
+        }
+
+        if (maxVotes <= 0)
+            return fallback;
+
+        array<int> tied = new array<int>();
+        for (index = 0; index < counts.Count(); index = index + 1)
+        {
+            if (counts.Get(index) == maxVotes)
+                tied.Insert(index);
+        }
+
+        if (tied.Count() == 0)
+            return fallback;
+
+        if (tied.Count() == 1)
+            return tied.Get(0);
+
+        // R2: Math.RandomInt(int,int) max-exclusive in scripts/1_core/proto/enmath.c:38.
+        int choice = Math.RandomInt(0, tied.Count());
+        return tied.Get(choice);
+    }
+
+    // D5/D8: count the stored votes into one bucket per option. Shared by the result pick
+    // (ApplyMapVoteResult) and the live broadcast (BroadcastMapVoteCounts) so both agree.
+    protected array<int> BuildMapVoteCounts()
+    {
+        array<int> counts = new array<int>();
+#ifdef SERVER
+        int optionIndex = 0;
+        for (optionIndex = 0; optionIndex < m_VoteOptionCount; optionIndex = optionIndex + 1)
+            counts.Insert(0);
+
+        int keyIndex = 0;
+        for (keyIndex = 0; keyIndex < m_MapVotes.Count(); keyIndex = keyIndex + 1)
+        {
+            int votedIndex = m_MapVotes.GetElement(keyIndex);
+            if (votedIndex < 0 || votedIndex >= counts.Count())
+                continue;
+            int current = counts.Get(votedIndex);
+            counts.Set(votedIndex, current + 1);
+        }
+#endif
+        return counts;
+    }
+
+    // D5: consume the vote tally right before BeginRound. Runs only on the path that reaches
+    // BeginRound (StartGame already rejected every other start). The rotation fallback was set in EndRound.
+    protected void ApplyMapVoteResult()
+    {
+#ifdef SERVER
+        if (!m_VoteOpen)
+            return;
+
+        EnsureCollections();
+
+        array<int> counts = BuildMapVoteCounts();
+        int voteCount = 0;
+        int countIndex = 0;
+        for (countIndex = 0; countIndex < counts.Count(); countIndex = countIndex + 1)
+            voteCount = voteCount + counts.Get(countIndex);
+
+        int validCount = 0;
+        if (m_Config)
+        {
+            // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+            array<ref NexoDM_ParsedMap> validMaps = m_Config.GetValidMaps();
+            if (validMaps)
+                validCount = validMaps.Count();
+        }
+
+        if (m_VoteOptionCount > validCount)
+        {
+            string staleMessage = "vote ignored: config map count is now ";
+            staleMessage = staleMessage + validCount.ToString();
+            LogRule("W_VOTE_STALE", staleMessage);
+        }
+        else
+        {
+            int fallback = m_ActiveMapIndex;
+            int picked = PickVotedMapIndex(counts, fallback);
+            m_ActiveMapIndex = picked;
+            string resultMessage = "index ";
+            resultMessage = resultMessage + picked.ToString();
+            resultMessage = resultMessage + " votes ";
+            resultMessage = resultMessage + voteCount.ToString();
+            LogRule("VOTE_RESULT", resultMessage);
+        }
+
+        m_VoteOpen = false;
+        m_MapVotes.Clear();
+        m_VoteOptionCount = 0;
+#endif
+    }
+
     protected NexoDM_ParsedMap GetActiveMap()
     {
         if (!m_Config)
@@ -1520,7 +1895,12 @@ class NexoDM_RoundManager : Managed
         return maps.Get(idx);
     }
 
-    protected vector PickRandomSpawn()
+    // Spawn choice (see SPAWN_FAR_FRACTION). Distances are measured to every living
+    // player and from every spawn handed out in the last SPAWN_RECENT_MS (a character being created
+    // is not in GetPlayers yet, and at round start everybody is placed within the same second).
+    // Picks at random among the far points, leaving out the one used last; if that leaves none,
+    // the one farthest from everybody. ignorePlayer: the living character being moved, if any.
+    protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)
     {
         DayZGame game = GetGame();
         if (!game)
@@ -1529,60 +1909,100 @@ class NexoDM_RoundManager : Managed
             return Vector(0, 0, 0);
         }
 
-        // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:321.
-        array<ref NexoDM_ParsedMap> maps = m_Config.GetValidMaps();
-        if (!maps || maps.Count() == 0)
-        {
-            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
-            float originY = game.SurfaceY(0, 0);
-            // R2: Vector(float,float,float) in scripts/1_core/proto/enmath3d.c:18.
-            return Vector(0, originY, 0);
-        }
-
-        // F3 p6: the active arena is m_ActiveMapIndex (rotated in EndRound).
+        // F3 p6: the active arena is m_ActiveMapIndex (rotated in EndRound). GetActiveMap is null
+        // without a config or without valid maps.
         NexoDM_ParsedMap activeMap = GetActiveMap();
         if (!activeMap || !activeMap.SpawnGroups || activeMap.SpawnGroups.Count() == 0)
         {
+            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1162.
             float emptyY = game.SurfaceY(0, 0);
             return Vector(0, emptyY, 0);
         }
 
-        int groupCount = activeMap.SpawnGroups.Count();
-        // R2: Math.RandomInt(min,max) is max-exclusive (enforce-script-reference Math section).
-        int groupIndex = Math.RandomInt(0, groupCount);
-        NexoDM_ParsedSpawnGroup group = activeMap.SpawnGroups.Get(groupIndex);
-        if (!group || !group.Points || group.Points.Count() == 0)
+        array<vector> blockers = new array<vector>();
+        CollectSpawnBlockers(game, ignorePlayer, blockers);
+
+        array<vector> allPoints = new array<vector>();
+        array<float> allDistSq = new array<float>();
+        array<int> freeFlat = new array<int>();
+        array<vector> freePoints = new array<vector>();
+        bool haveBest = false;
+        float bestDistSq = 0;
+        int bestFlat = -1;
+        vector bestPoint = vector.Zero;
+        int totalPoints = 0;
+        int groupIndex = 0;
+        for (groupIndex = 0; groupIndex < activeMap.SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = activeMap.SpawnGroups.Get(groupIndex);
+            if (!group || !group.Points)
+                continue;
+
+            int pointIndex = 0;
+            for (pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector candidate = group.Points.Get(pointIndex);
+                float candidateDistSq = NearestBlockerDistSq(candidate, blockers);
+                if (!haveBest || candidateDistSq > bestDistSq)
+                {
+                    haveBest = true;
+                    bestDistSq = candidateDistSq;
+                    bestFlat = totalPoints;
+                    bestPoint = candidate;
+                }
+                allPoints.Insert(candidate);
+                allDistSq.Insert(candidateDistSq);
+                totalPoints = totalPoints + 1;
+            }
+        }
+
+        if (!haveBest)
         {
             float groupY = game.SurfaceY(0, 0);
             return Vector(0, groupY, 0);
         }
 
-        int pointCount = group.Points.Count();
-        int pointIndex = Math.RandomInt(0, pointCount);
-        int flatIndex = FlatSpawnIndex(activeMap, groupIndex, pointIndex);
-        int totalPoints = CountSpawnPoints(activeMap);
-        if (totalPoints > 1 && flatIndex == m_SpawnRoundRobinIdx)
+        // The draw is among the far points only: those at least SPAWN_FAR_FRACTION of the best
+        // distance away from everybody, never the point used last. With nobody alive every point
+        // ties, so the draw is over the whole map.
+        float farSq = bestDistSq * NexoDM_Constants.SPAWN_FAR_FRACTION * NexoDM_Constants.SPAWN_FAR_FRACTION;
+        int flatIndex = 0;
+        for (flatIndex = 0; flatIndex < totalPoints; flatIndex = flatIndex + 1)
         {
-            pointIndex = pointIndex + 1;
-            if (pointIndex >= pointCount)
-            {
-                pointIndex = 0;
-                if (groupCount > 1)
-                {
-                    groupIndex = groupIndex + 1;
-                    if (groupIndex >= groupCount)
-                        groupIndex = 0;
-                    group = activeMap.SpawnGroups.Get(groupIndex);
-                    if (group && group.Points && group.Points.Count() > 0)
-                        pointCount = group.Points.Count();
-                }
-            }
-            if (group && group.Points && pointIndex >= 0 && pointIndex < group.Points.Count())
-                flatIndex = FlatSpawnIndex(activeMap, groupIndex, pointIndex);
+            if (flatIndex == m_SpawnRoundRobinIdx)
+                continue;
+            if (allDistSq.Get(flatIndex) < farSq)
+                continue;
+            freeFlat.Insert(flatIndex);
+            freePoints.Insert(allPoints.Get(flatIndex));
         }
-        m_SpawnRoundRobinIdx = flatIndex;
 
-        vector base = group.Points.Get(pointIndex);
+        vector base = bestPoint;
+        int pickedFlat = bestFlat;
+        float pickedDistSq = bestDistSq;
+        if (freePoints.Count() > 0)
+        {
+            // R2: Math.RandomInt(int,int) max-exclusive in scripts/1_core/proto/enmath.c:38.
+            int freeChoice = Math.RandomInt(0, freePoints.Count());
+            base = freePoints.Get(freeChoice);
+            pickedFlat = freeFlat.Get(freeChoice);
+            pickedDistSq = NearestBlockerDistSq(base, blockers);
+        }
+        m_SpawnRoundRobinIdx = pickedFlat;
+        RememberSpawn(game, base);
+
+        string spawnMsg = "[NexoDM][SPAWN] point " + pickedFlat.ToString() + "/" + totalPoints.ToString();
+        spawnMsg = spawnMsg + " far=" + freePoints.Count().ToString();
+        spawnMsg = spawnMsg + " blockers=" + blockers.Count().ToString();
+        if (blockers.Count() > 0)
+        {
+            // R2: Math.Sqrt(float) in scripts/1_core/proto/enmath.c:172.
+            float pickedDist = Math.Sqrt(pickedDistSq);
+            spawnMsg = spawnMsg + " nearest_m=" + pickedDist.ToString();
+        }
+        // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
+        Print(spawnMsg);
+
         float radius = activeMap.SpawnRadius;
         float minRadius = 0.0 - radius;
         // R2: Math.RandomFloat(float,float) in scripts/1_core/proto/enmath.c:91.
@@ -1596,36 +2016,80 @@ class NexoDM_RoundManager : Managed
         return Vector(x, y, z);
     }
 
-    protected int CountSpawnPoints(NexoDM_ParsedMap mapCfg)
+    // Positions a new spawn should stay away from: every living player (dead bodies and the
+    // character being moved do not count) and the spawns handed out in the last SPAWN_RECENT_MS.
+    protected void CollectSpawnBlockers(DayZGame game, PlayerBase ignorePlayer, array<vector> blockers)
     {
-        int total = 0;
-        if (!mapCfg || !mapCfg.SpawnGroups)
-            return total;
+        if (!game || !blockers)
+            return;
 
-        int groupIndex = 0;
-        for (groupIndex = 0; groupIndex < mapCfg.SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+        int playerIndex = 0;
+        for (playerIndex = 0; playerIndex < players.Count(); playerIndex = playerIndex + 1)
         {
-            NexoDM_ParsedSpawnGroup group = mapCfg.SpawnGroups.Get(groupIndex);
-            if (group && group.Points)
-                total = total + group.Points.Count();
+            Man man = players.Get(playerIndex);
+            if (!man)
+                continue;
+            if (ignorePlayer && man == ignorePlayer)
+                continue;
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:517.
+            if (!man.IsAlive())
+                continue;
+            // R2: Object.GetPosition() in scripts/3_game/entities/object.c:287.
+            blockers.Insert(man.GetPosition());
         }
-        return total;
+
+        if (!m_RecentSpawnPos || !m_RecentSpawnMs)
+            return;
+        // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+        int nowMs = game.GetTime();
+        int recentIndex = m_RecentSpawnPos.Count() - 1;
+        while (recentIndex >= 0)
+        {
+            int ageMs = nowMs - m_RecentSpawnMs.Get(recentIndex);
+            if (ageMs < 0 || ageMs > NexoDM_Constants.SPAWN_RECENT_MS)
+            {
+                // R2: array.RemoveOrdered(int) in scripts/1_core/proto/enscript.c:470.
+                m_RecentSpawnPos.RemoveOrdered(recentIndex);
+                m_RecentSpawnMs.RemoveOrdered(recentIndex);
+            }
+            else
+            {
+                blockers.Insert(m_RecentSpawnPos.Get(recentIndex));
+            }
+            recentIndex = recentIndex - 1;
+        }
     }
 
-    protected int FlatSpawnIndex(NexoDM_ParsedMap mapCfg, int groupIndex, int pointIndex)
+    protected void RememberSpawn(DayZGame game, vector spawnPoint)
     {
-        int flat = pointIndex;
-        if (!mapCfg || !mapCfg.SpawnGroups)
-            return flat;
+        if (!game)
+            return;
+        if (!m_RecentSpawnPos)
+            m_RecentSpawnPos = new array<vector>();
+        if (!m_RecentSpawnMs)
+            m_RecentSpawnMs = new array<int>();
+        m_RecentSpawnPos.Insert(spawnPoint);
+        m_RecentSpawnMs.Insert(game.GetTime());
+    }
 
-        int i = 0;
-        for (i = 0; i < groupIndex && i < mapCfg.SpawnGroups.Count(); i = i + 1)
+    // Squared distance from a point to the nearest blocker; with no blockers, farther than any map.
+    protected float NearestBlockerDistSq(vector point, array<vector> blockers)
+    {
+        float nearestSq = 999999999.0;
+        if (!blockers)
+            return nearestSq;
+        int blockerIndex = 0;
+        for (blockerIndex = 0; blockerIndex < blockers.Count(); blockerIndex = blockerIndex + 1)
         {
-            NexoDM_ParsedSpawnGroup group = mapCfg.SpawnGroups.Get(i);
-            if (group && group.Points)
-                flat = flat + group.Points.Count();
+            // R2: vector.DistanceSq(vector,vector) in scripts/1_core/proto/enconvert.c:210.
+            float blockerSq = vector.DistanceSq(point, blockers.Get(blockerIndex));
+            if (blockerSq < nearestSq)
+                nearestSq = blockerSq;
         }
-        return flat;
+        return nearestSq;
     }
 
     // E_CFG_PRESET in 4_World. 3_Game has already rejected empty names. A missing LBmaster preset rejects the round.
@@ -2064,9 +2528,9 @@ class NexoDM_RoundManager : Managed
 
         // Bandage on hotbar slot 3 (index 2). Independent of the Knife config (m1). Scope recorded in
         // product-spec Changelog 2026-06-14 (C3/F2 amended). F4: a BandageDressing already spawned by
-        // the preset is bound instead of creating another.
+        // the preset is bound instead of creating another; the preset's extra bandages are kept.
         string bandageType = "BandageDressing";
-        EntityAI bandageItem = GG_TakeSingleOfType(player, bandageType);
+        EntityAI bandageItem = GG_TakeSingleOfType(player, bandageType, false);
         if (!bandageItem)
         {
             // R2: GameInventory.CreateInInventory(string) in scripts/3_game/systems/inventory/inventory.c:876.
@@ -2078,8 +2542,8 @@ class NexoDM_RoundManager : Managed
     }
 
     // F4: first carried item of typeName stays; any further match is deleted so the hotbar slot
-    // binds a single object. Returns null when the player has none. Server-only.
-    protected EntityAI GG_TakeSingleOfType(PlayerBase player, string typeName)
+    // binds a single object (deleteExtras false: the extras stay). Returns null when the player has none. Server-only.
+    protected EntityAI GG_TakeSingleOfType(PlayerBase player, string typeName, bool deleteExtras = true)
     {
 #ifdef SERVER
         if (!player)
@@ -2111,6 +2575,9 @@ class NexoDM_RoundManager : Managed
             return null;
 
         EntityAI kept = matches.Get(0);
+        if (!deleteExtras)
+            return kept;
+
         DayZGame game = GetGame();
         int extraIndex = 1;
         for (extraIndex = 1; extraIndex < matches.Count(); extraIndex = extraIndex + 1)
@@ -2214,6 +2681,11 @@ class NexoDM_RoundManager : Managed
         bool equipped = EquipPlayer(player, NexoDM_Role.PARTICIPANT);
         if (!equipped)
             return;
+
+        // Role in the birth snapshot: OnPlayerReady applies it one tick later,
+        // and until that netsync delta arrives the client HUD hides itself
+        // (HiddenReason role check), sometimes for seconds under load.
+        ApplyRoleToPlayer(player, NexoDM_Role.PARTICIPANT);
 
         if (!m_GG_BirthEquipped)
             m_GG_BirthEquipped = new set<string>();
@@ -2506,7 +2978,54 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // F3 p3 (server): send the victim the credited killer's NetworkID + RespawnDelay.
+    // F10 D11: kills a participant still alive when a new round begins. The SteamID is recorded
+    // first, so OnPlayerKilled skips scoring whether EEKilled runs inside SetHealth or later. The
+    // client gets the respawn RPC with no killer, delay 0 and no camera: it respawns at once.
+    protected void ResetKillForNewRound(PlayerBase player, string steamId)
+    {
+#ifdef SERVER
+        if (!player || steamId == string.Empty)
+            return;
+
+        EnsureCollections();
+        if (m_RoundResetSteamIds.Find(steamId) < 0)
+            m_RoundResetSteamIds.Insert(steamId);
+
+        SendKillerCamPayload(player, 0, 0, 0, 0);
+
+        string resetMessage = "round reset kill ";
+        resetMessage = resetMessage + steamId;
+        LogRound(resetMessage);
+
+        // R2: EntityAI.SetHealth("","",0) in scripts/4_world/entities/explosivesbase/plastic_explosive.c:247.
+        player.SetHealth("", "", 0);
+#endif
+    }
+
+    // F10 D11: true (and forgets the SteamID) when this death is the round-reset kill.
+    protected bool ConsumeRoundResetDeath(PlayerBase victim, string victimId)
+    {
+        if (!m_RoundResetSteamIds || m_RoundResetSteamIds.Count() <= 0)
+            return false;
+
+        string resetId = victimId;
+        if (resetId == string.Empty && victim)
+            resetId = victim.m_GG_SteamId;
+        if (resetId == string.Empty)
+            return false;
+
+        int resetIdx = m_RoundResetSteamIds.Find(resetId);
+        if (resetIdx < 0)
+            return false;
+
+        m_RoundResetSteamIds.Remove(resetIdx);
+        string resetDeathMessage = "round reset death not scored ";
+        resetDeathMessage = resetDeathMessage + resetId;
+        LogRound(resetDeathMessage);
+        return true;
+    }
+
+    // F3 p3 (server): send the victim the credited killer's NetworkID + RespawnDelay + EnableDeathcam.
     // No credited killer (or self-kill) goes out as 0,0: the client films its own corpse.
     protected void SendKillerCam(PlayerBase victim, PlayerBase killerPlayer)
     {
@@ -2530,8 +3049,25 @@ class NexoDM_RoundManager : Managed
         }
 
         int respawnDelay = m_Config.GetRespawnDelay();
+        int showCamera = 0;
+        if (m_Config.IsDeathcamEnabled())
+            showCamera = 1;
+        SendKillerCamPayload(victim, lo, hi, respawnDelay, showCamera);
+#endif
+    }
+
+    protected void SendKillerCamPayload(PlayerBase victim, int lo, int hi, int respawnDelay, int showCamera)
+    {
+#ifdef SERVER
+        if (!victim)
+            return;
+
+        PlayerIdentity victimIdentity = victim.GetIdentity();
+        if (!victimIdentity)
+            return;
+
         ScriptRPC rpc = new ScriptRPC();
-        Param3<int, int, int> payload = new Param3<int, int, int>(lo, hi, respawnDelay);
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(lo, hi, respawnDelay, showCamera);
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
         rpc.Write(payload);
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
@@ -2597,6 +3133,27 @@ class NexoDM_RoundManager : Managed
         rpc.Write(payload);
         // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
         rpc.Send(player, NexoDM_RPC.HUD_ROUND, true, identity);
+
+        // Fixed play area for the red wall: x, z, radius of the active map; radius 0 = no wall
+        // (round not active), so the client removes it.
+        float zoneX = 0;
+        float zoneZ = 0;
+        float zoneRadius = 0;
+        NexoDM_ParsedMap zoneMap = null;
+        if (activeFlag == 1)
+            zoneMap = GetActiveMap();
+        if (zoneMap)
+        {
+            zoneX = zoneMap.ZoneCenter[0];
+            zoneZ = zoneMap.ZoneCenter[2];
+            zoneRadius = zoneMap.ZoneRadius;
+        }
+        Param3<float, float, float> zonePayload = new Param3<float, float, float>(zoneX, zoneZ, zoneRadius);
+        ScriptRPC zoneRpc = new ScriptRPC();
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        zoneRpc.Write(zonePayload);
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        zoneRpc.Send(player, NexoDM_RPC.ZONE, true, identity);
 #endif
     }
 
@@ -2615,7 +3172,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    protected void SendHudSelf(PlayerBase player, NexoDM_PlayerEntry entry)
+    protected void SendHudSelf(PlayerBase player, NexoDM_PlayerEntry entry, int rank = -1)
     {
 #ifdef SERVER
         if (!player || !entry)
@@ -2624,16 +3181,19 @@ class NexoDM_RoundManager : Managed
         if (!identity)
             return;
 
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
-        int rank = 0;
-        int index = 0;
-        for (index = 0; index < ranked.Count(); index = index + 1)
+        if (rank < 0)
         {
-            NexoDM_PlayerEntry row = ranked.Get(index);
-            if (row && row.steamId == entry.steamId)
+            array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+            rank = 0;
+            int index = 0;
+            for (index = 0; index < ranked.Count(); index = index + 1)
             {
-                rank = index + 1;
-                break;
+                NexoDM_PlayerEntry row = ranked.Get(index);
+                if (row && row.steamId == entry.steamId)
+                {
+                    rank = index + 1;
+                    break;
+                }
             }
         }
 
@@ -2684,6 +3244,7 @@ class NexoDM_RoundManager : Managed
     {
 #ifdef SERVER
         EnsureCollections();
+        map<string, int> rankBySteamId = null;
         int index = 0;
         for (index = 0; index < m_PlayerEntries.Count(); index = index + 1)
         {
@@ -2692,7 +3253,27 @@ class NexoDM_RoundManager : Managed
                 continue;
             if (!IsEntryOnline(entry))
                 continue;
-            SendHudSelf(FindPlayerBySteamId(entry.steamId), entry);
+            PlayerBase player = FindPlayerBySteamId(entry.steamId);
+            if (!player || !player.GetIdentity())
+                continue;
+            // Keep the ranking and membership snapshot local to this broadcast.
+            if (!rankBySteamId)
+            {
+                rankBySteamId = new map<string, int>;
+                array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+                int rankIndex = 0;
+                for (rankIndex = 0; rankIndex < ranked.Count(); rankIndex = rankIndex + 1)
+                {
+                    NexoDM_PlayerEntry rankedEntry = ranked.Get(rankIndex);
+                    if (rankedEntry && !rankBySteamId.Contains(rankedEntry.steamId))
+                        rankBySteamId.Set(rankedEntry.steamId, rankIndex + 1);
+                }
+            }
+
+            int rank = 0;
+            if (rankBySteamId.Contains(entry.steamId))
+                rank = rankBySteamId.Get(entry.steamId);
+            SendHudSelf(player, entry, rank);
         }
 #endif
     }
@@ -2711,6 +3292,15 @@ class NexoDM_RoundManager : Managed
                 killerName = killerIdentity.GetName();
         }
 
+        // killerId is the credited killer's steam id (empty if nobody was credited). An offline
+        // killer has no body to read the name from: use the name stored on their entry.
+        if (killerName == string.Empty && killerId != string.Empty)
+        {
+            NexoDM_PlayerEntry killerEntry = GetEntry(killerId);
+            if (killerEntry)
+                killerName = killerEntry.playerName;
+        }
+
         string victimName = string.Empty;
         if (victim)
         {
@@ -2719,7 +3309,11 @@ class NexoDM_RoundManager : Managed
                 victimName = victimIdentity.GetName();
         }
 
-        string weaponClass = HudWeaponClass(killerObject, creditedKiller, victimEntry);
+        // Logout death: no identity left, use the name stored on the entry.
+        if (victimName == string.Empty)
+            victimName = victimEntry.playerName;
+
+        string weaponClass = HudWeaponClass(killerObject, creditedKiller, victimEntry, killerId);
         BroadcastHudKill(killerName, victimName, weaponClass);
         // Points changed: every participant's rank may have moved.
         BroadcastHudSelf();
@@ -2727,7 +3321,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    protected string HudWeaponClass(Object killerObject, PlayerBase creditedKiller, NexoDM_PlayerEntry victimEntry)
+    protected string HudWeaponClass(Object killerObject, PlayerBase creditedKiller, NexoDM_PlayerEntry victimEntry, string killerId)
     {
 #ifdef SERVER
         if (victimEntry && victimEntry.lastDamageWasKnife && m_Config)
@@ -2745,6 +3339,11 @@ class NexoDM_RoundManager : Managed
             if (typed != string.Empty)
                 return typed;
         }
+
+        // No killer object to read (respawn while unconscious, bleed-out, fall): show what the
+        // credited player last hit the victim with, not whatever they hold now.
+        if (victimEntry && killerId != string.Empty && victimEntry.lastAttackerId == killerId && victimEntry.lastAttackerWeapon != string.Empty)
+            return victimEntry.lastAttackerWeapon;
 
         if (creditedKiller)
         {
@@ -2847,7 +3446,12 @@ class NexoDM_RoundManager : Managed
             NexoDM_PlayerEntry entry = m_PlayerEntries.GetElement(index);
             if (!entry || entry.role != NexoDM_Role.PARTICIPANT)
                 continue;
-            SendHudTop5To(FindPlayerBySteamId(entry.steamId));
+            PlayerBase player = FindPlayerBySteamId(entry.steamId);
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (identity)
+                SendRankedHudTop5To(player, identity, ranked, rowCount);
         }
 #endif
     }
@@ -2866,6 +3470,13 @@ class NexoDM_RoundManager : Managed
         if (rowCount > 5)
             rowCount = 5;
 
+        SendRankedHudTop5To(player, identity, ranked, rowCount);
+#endif
+    }
+
+    protected void SendRankedHudTop5To(PlayerBase player, PlayerIdentity identity, array<NexoDM_PlayerEntry> ranked, int rowCount)
+    {
+#ifdef SERVER
         ScriptRPC rpc = new ScriptRPC();
         rpc.Write(rowCount);
         int index = 0;
@@ -3015,12 +3626,211 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
+    // D7: open the vote for the next map. Options are the first up-to-8 valid maps; every
+    // connected player (not only participants) receives the option list.
+    protected void OpenMapVote()
+    {
+#ifdef SERVER
+        if (!m_Config)
+            return;
+
+        // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+        array<ref NexoDM_ParsedMap> validMaps = m_Config.GetValidMaps();
+        if (!validMaps || validMaps.Count() == 0)
+        {
+            m_VoteOpen = false;
+            return;
+        }
+
+        int availableCount = validMaps.Count();
+        int optionCount = availableCount;
+        if (optionCount > 8)
+        {
+            optionCount = 8;
+            string truncatedMessage = "valid maps exceed vote slots: ";
+            truncatedMessage = truncatedMessage + availableCount.ToString();
+            LogRule("W_VOTE_MAPS_TRUNCATED", truncatedMessage);
+        }
+
+        if (optionCount <= 0)
+        {
+            m_VoteOpen = false;
+            return;
+        }
+
+        EnsureCollections();
+        m_VoteOpen = true;
+        m_VoteSerial = m_VoteSerial + 1;
+        m_MapVotes.Clear();
+        m_VoteOptionCount = optionCount;
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        // F9: the vote window is bounded from this instant (server-side deadline in OnMapVoteCast).
+        m_VoteOpenedMs = game.GetTime();
+
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (!identity)
+                continue;
+            SendMapVoteOptionsTo(player, identity, validMaps, optionCount);
+        }
+#endif
+    }
+
+    // OpenMapVote only reaches the characters that exist in that instant. A player who was dead,
+    // respawning or still connecting gets the list when their character arrives, while the
+    // window is still open. The client drops a copy of the vote it already holds.
+    protected void SendMapVoteIfOpen(PlayerIdentity identity, PlayerBase player)
+    {
+#ifdef SERVER
+        if (!m_VoteOpen || !m_Config)
+            return;
+        if (!identity || !player)
+            return;
+
+        DayZGame lateGame = GetGame();
+        if (!lateGame)
+            return;
+        if (lateGame.GetTime() - m_VoteOpenedMs >= NexoDM_Constants.MAP_VOTE_WINDOW_MS)
+            return;
+
+        // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+        array<ref NexoDM_ParsedMap> lateMaps = m_Config.GetValidMaps();
+        if (!lateMaps)
+            return;
+        // Same guard as ApplyMapVoteResult: a config reload may have shrunk the list.
+        if (m_VoteOptionCount <= 0 || m_VoteOptionCount > lateMaps.Count())
+            return;
+
+        SendMapVoteOptionsTo(player, identity, lateMaps, m_VoteOptionCount);
+#endif
+    }
+
+    protected void SendMapVoteOptionsTo(PlayerBase player, PlayerIdentity identity, array<ref NexoDM_ParsedMap> maps, int optionCount)
+    {
+#ifdef SERVER
+        if (!player || !identity || !maps)
+            return;
+
+        ScriptRPC rpc = new ScriptRPC();
+        int serial = m_VoteSerial;
+        int count = optionCount;
+        // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+        rpc.Write(serial);
+        rpc.Write(count);
+        // Time already gone from the vote window, so a list sent late (SendMapVoteIfOpen)
+        // shows the real time left instead of a fresh 20 s.
+        int elapsedMs = 0;
+        DayZGame elapsedGame = GetGame();
+        if (elapsedGame)
+            elapsedMs = elapsedGame.GetTime() - m_VoteOpenedMs;
+        if (elapsedMs < 0)
+            elapsedMs = 0;
+        rpc.Write(elapsedMs);
+        // How long the client keeps the character without input, counted from the vote opening:
+        // until the next round is due when Autostart is on, never less than the vote window.
+        int lockMs = NexoDM_Constants.MAP_VOTE_WINDOW_MS;
+        if (m_Config && m_Config.GetAutostart())
+        {
+            int autostartMs = m_Config.GetAutostartDelaySeconds() * 1000;
+            if (autostartMs > lockMs)
+                lockMs = autostartMs;
+        }
+        lockMs = lockMs + NexoDM_Constants.END_LOCK_GRACE_MS;
+        rpc.Write(lockMs);
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            NexoDM_ParsedMap optionMap = maps.Get(index);
+            string optionName = string.Empty;
+            // F12 (D12): the thumbnail is the game map around the arena, framed from the spawn points.
+            float viewX = 0;
+            float viewZ = 0;
+            float viewHalfX = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+            float viewHalfZ = NexoDM_Constants.MAP_VOTE_VIEW_MIN_HALF_M;
+            if (optionMap)
+            {
+                optionName = optionMap.Name;
+                optionMap.GetVoteView(viewX, viewZ, viewHalfX, viewHalfZ);
+            }
+            rpc.Write(optionName);
+            rpc.Write(viewX);
+            rpc.Write(viewZ);
+            rpc.Write(viewHalfX);
+            rpc.Write(viewHalfZ);
+        }
+        // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+        rpc.Send(player, NexoDM_RPC.MAP_VOTE_OPTIONS, true, identity);
+#endif
+    }
+
+    // D8: push the live tally to every connected player after an accepted vote, same traversal as
+    // OpenMapVote. Payload: serial, option count, then one vote count per option.
+    protected void BroadcastMapVoteCounts()
+    {
+#ifdef SERVER
+        if (!m_VoteOpen)
+            return;
+
+        EnsureCollections();
+        array<int> counts = BuildMapVoteCounts();
+
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+
+        array<Man> players = new array<Man>();
+        // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+        game.GetPlayers(players);
+
+        int index = 0;
+        for (index = 0; index < players.Count(); index = index + 1)
+        {
+            PlayerBase player = PlayerBase.Cast(players.Get(index));
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (!identity)
+                continue;
+
+            ScriptRPC rpc = new ScriptRPC();
+            int serial = m_VoteSerial;
+            int count = m_VoteOptionCount;
+            // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
+            rpc.Write(serial);
+            rpc.Write(count);
+            int optionIndex = 0;
+            for (optionIndex = 0; optionIndex < count; optionIndex = optionIndex + 1)
+            {
+                int votes = 0;
+                if (optionIndex < counts.Count())
+                    votes = counts.Get(optionIndex);
+                rpc.Write(votes);
+            }
+            // R2: ScriptRPC.Send(Object,int,bool,PlayerIdentity) in scripts/3_game/gameplay.c:117.
+            rpc.Send(player, NexoDM_RPC.MAP_VOTE_COUNTS, true, identity);
+        }
+#endif
+    }
+
     protected void BroadcastRoundResult(string mapName, string winnerSteamId, string reason)
     {
 #ifdef SERVER
         string winnerName = string.Empty;
         string adminStop = "admin_stop";
-        if (reason != adminStop && winnerSteamId != string.Empty)
+        string adminNext = "admin_next";
+        if (reason != adminStop && reason != adminNext && winnerSteamId != string.Empty)
         {
             winnerName = GetPlayerName(winnerSteamId);
             if (winnerName == string.Empty)
@@ -3430,7 +4240,27 @@ class NexoDM_RoundManager : Managed
         // R2: EntityAI.GetHierarchyRootPlayer() in scripts/3_game/entities/entityai.c:877.
         Man rootMan = entity.GetHierarchyRootPlayer();
         PlayerBase rootPlayer = PlayerBase.Cast(rootMan);
+        if (!rootPlayer)
+            rootPlayer = GrenadeUnpinnerPlayer(entity);
         return rootPlayer;
+    }
+
+    // Steam id of whoever pulled the pin of obj, if obj is a grenade (NexoDM_GrenadeBase.c).
+    protected string GrenadeUnpinnerId(Object obj)
+    {
+        Grenade_Base grenade = Grenade_Base.Cast(obj);
+        if (!grenade)
+            return string.Empty;
+        return grenade.NexoDM_GetUnpinnerId();
+    }
+
+    // Current body of that player; null when they are offline.
+    protected PlayerBase GrenadeUnpinnerPlayer(Object obj)
+    {
+        string unpinnerId = GrenadeUnpinnerId(obj);
+        if (unpinnerId == string.Empty)
+            return null;
+        return FindPlayerBySteamId(unpinnerId);
     }
 
     protected PlayerBase ResolveSourcePlayer(EntityAI source)
@@ -3445,6 +4275,8 @@ class NexoDM_RoundManager : Managed
         // R2: EntityAI.GetHierarchyRootPlayer() in scripts/3_game/entities/entityai.c:877.
         Man rootMan = source.GetHierarchyRootPlayer();
         PlayerBase rootPlayer = PlayerBase.Cast(rootMan);
+        if (!rootPlayer)
+            rootPlayer = GrenadeUnpinnerPlayer(source);
         return rootPlayer;
     }
 
@@ -3500,6 +4332,10 @@ class NexoDM_RoundManager : Managed
             m_PlayerEntries = new map<string, ref NexoDM_PlayerEntry>;
         if (!m_WarnLog)
             m_WarnLog = new map<string, int>;
+        if (!m_MapVotes)
+            m_MapVotes = new map<string, int>;
+        if (!m_RoundResetSteamIds)
+            m_RoundResetSteamIds = new set<string>();
     }
 
     protected void EnsureTimers()
@@ -3512,6 +4348,8 @@ class NexoDM_RoundManager : Managed
             m_FreezeTimer = new Timer();
         if (!m_AutostartTimer)
             m_AutostartTimer = new Timer();
+        if (!m_ZoneTimer)
+            m_ZoneTimer = new Timer();
     }
 
     protected void StopTimer(Timer timer)

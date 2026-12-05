@@ -19,6 +19,21 @@ FrameWidgetClass HudRoot {
    text "#STR_NEXODM_HUD_ROUND_TAG"
    color 0.66 0.65 0.61 1
   }
+  TextWidgetClass RespawnHint {
+   position 0.30 0.84
+   size 0.40 0.03
+   hexactpos 0
+   vexactpos 0
+   hexactsize 0
+   vexactsize 0
+   ignorepointer 1
+   visible 0
+   text "#STR_NEXODM_HUD_RESPAWN_HINT"
+   color 1 1 1 0.7843
+   font "gui/fonts/sdf_MetronLight24"
+   "text halign" center
+   "text valign" center
+  }
   FrameWidgetClass CountGroup {
    position 0.42 0.30
    size 0.16 0.34
@@ -38,17 +53,6 @@ FrameWidgetClass HudRoot {
      ignorepointer 1
      text "#STR_NEXODM_HUD_STARTING"
      color 0.89 0.88 0.84 1
-    }
-    TextWidgetClass CountLabelEN {
-     position 0 0.12
-     size 1 0.08
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text "Starting in"
-     color 0.66 0.65 0.61 1
     }
     TextWidgetClass CountNumber {
      position 0 0.28
@@ -87,11 +91,11 @@ FrameWidgetClass HudRoot {
   }
   FrameWidgetClass KdaGroup {
    position 0.05 0.05
-   size 0.20 0.06
+   size 214 44
    hexactpos 0
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     ImageWidgetClass KdaPanel {
@@ -106,7 +110,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaKillsLabel {
      position 0.05 0.10
-     size 0.26 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -115,6 +119,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -129,6 +135,8 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
@@ -144,7 +152,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaDeathsLabel {
      position 0.37 0.10
-     size 0.26 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -153,6 +161,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -167,6 +177,8 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
@@ -182,7 +194,7 @@ FrameWidgetClass HudRoot {
     }
     TextWidgetClass KdaAssistsLabel {
      position 0.70 0.10
-     size 0.28 0.28
+     size 0.29 0.28
      hexactpos 0
      vexactpos 0
      hexactsize 0
@@ -191,6 +203,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 9
      "text halign" left
      "text valign" center
     }
@@ -205,18 +219,21 @@ FrameWidgetClass HudRoot {
      text "0"
      color 1 1 1 1
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 18
      "text halign" left
      "text valign" center
     }
    }
   }
   FrameWidgetClass ClockGroup {
-   position 0.40 0.05
-   size 0.20 0.11
-   hexactpos 0
+   position 0 0.05
+   size 326 101
+   halign center_ref
+   hexactpos 1
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     TextWidgetClass ClockTime {
@@ -280,12 +297,13 @@ FrameWidgetClass HudRoot {
    }
   }
   FrameWidgetClass KillGroup {
-   position 0.60 0.05
-   size 0.35 0.115
+   position 0.05 0.05
+   size 571 106
+   halign right_ref
    hexactpos 0
    vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     FrameWidgetClass KillRow0 {
@@ -611,12 +629,14 @@ FrameWidgetClass HudRoot {
    }
   }
   FrameWidgetClass TopGroup {
-   position 0.3542 0.4046
-   size 0.2917 0.1907
-   hexactpos 0
-   vexactpos 0
-   hexactsize 0
-   vexactsize 0
+   position 0 0
+   size 560 206
+   halign center_ref
+   valign center_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
    visible 0
    {
     ImageWidgetClass TopPanel {
@@ -640,6 +660,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" left
      "text valign" center
     }
@@ -654,6 +676,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -668,6 +692,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -682,6 +708,8 @@ FrameWidgetClass HudRoot {
      text ""
      color 1 1 1 0.7843
      font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
      "text halign" right
      "text valign" center
     }
@@ -714,6 +742,8 @@ FrameWidgetClass HudRoot {
        text "1"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -728,6 +758,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -742,6 +774,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -756,6 +790,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -770,6 +806,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -804,6 +842,8 @@ FrameWidgetClass HudRoot {
        text "2"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -818,6 +858,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -832,6 +874,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -846,6 +890,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -860,6 +906,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -894,6 +942,8 @@ FrameWidgetClass HudRoot {
        text "3"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -908,6 +958,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -922,6 +974,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -936,6 +990,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -950,6 +1006,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -984,6 +1042,8 @@ FrameWidgetClass HudRoot {
        text "4"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -998,6 +1058,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1012,6 +1074,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1026,6 +1090,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1040,6 +1106,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1074,6 +1142,8 @@ FrameWidgetClass HudRoot {
        text "5"
        color 1 1 1 0.7843
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1088,6 +1158,8 @@ FrameWidgetClass HudRoot {
        text ""
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" left
        "text valign" center
       }
@@ -1102,6 +1174,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1116,6 +1190,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1130,6 +1206,8 @@ FrameWidgetClass HudRoot {
        text "0"
        color 1 1 1 1
        font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
        "text halign" right
        "text valign" center
       }
@@ -1137,3269 +1215,2179 @@ FrameWidgetClass HudRoot {
     }
    }
   }
-  FrameWidgetClass RoundGroup {
-   position 0.3333 0.05
-   size 0.3333 0.90
-   hexactpos 0
-   vexactpos 0
-   hexactsize 0
-   vexactsize 0
-   visible 0
+  FrameWidgetClass EndArea {
+   position 0 0
+   size 1184 472
+   halign center_ref
+   valign center_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   ignorepointer 1
+   visible 1
    {
-    ImageWidgetClass RoundPanel {
-     position 0 0
-     size 1 1
+    FrameWidgetClass EndFrame {
+     position 0.22973 0
+     size 0.540541 1
      hexactpos 0
      vexactpos 0
      hexactsize 0
      vexactsize 0
      ignorepointer 1
-     color 0 0 0 0.549
-    }
-    TextWidgetClass RoundTitle {
-     position 0.0219 0
-     size 0.60 0.0535
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 1
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" left
-     "text valign" center
-    }
-    TextWidgetClass RoundSub {
-     position 0.64 0
-     size 0.3381 0.0535
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    TextWidgetClass RoundHeadTitle {
-     position 0.0219 0.0535
-     size 0.45 0.037
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" left
-     "text valign" center
-    }
-    TextWidgetClass RoundKillsHead {
-     position 0.5531 0.0535
-     size 0.1219 0.037
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    TextWidgetClass RoundDeathsHead {
-     position 0.6875 0.0535
-     size 0.1219 0.037
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    TextWidgetClass RoundAssistsHead {
-     position 0.8219 0.0535
-     size 0.1563 0.037
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    FrameWidgetClass RoundRow0 {
-     position 0 0.0905
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
+     visible 1
      {
-      ImageWidgetClass RoundRowBg0 {
+      FrameWidgetClass RoundGroup {
        position 0 0
        size 1 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
+       visible 0
+       {
+        PanelWidgetClass RoundPanel {
+         style rover_sim_colorable
+         position 0 0
+         size 1 1
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         color 0 0 0 0.808
+        }
+        TextWidgetClass RoundTitle {
+         position 0.0219 0.067797
+         size 0.60 0.110169
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 1
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 22
+         "text halign" left
+         "text valign" center
+        }
+        TextWidgetClass RoundSub {
+         position 0.64 0.067797
+         size 0.3381 0.110169
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        TextWidgetClass RoundHeadTitle {
+         position 0.0219 0.177966
+         size 0.45 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" left
+         "text valign" center
+        }
+        TextWidgetClass RoundKillsHead {
+         position 0.5531 0.177966
+         size 0.1219 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        TextWidgetClass RoundDeathsHead {
+         position 0.6875 0.177966
+         size 0.1219 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        TextWidgetClass RoundAssistsHead {
+         position 0.8219 0.177966
+         size 0.1563 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        FrameWidgetClass RoundRow0 {
+         position 0 0.254237
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg0 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank0 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "1"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName0 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills0 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths0 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists0 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow1 {
+         position 0 0.326271
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg1 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank1 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "2"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName1 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills1 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths1 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists1 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow2 {
+         position 0 0.398305
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg2 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank2 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "3"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName2 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills2 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths2 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists2 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow3 {
+         position 0 0.470339
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg3 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank3 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "4"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName3 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills3 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths3 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists3 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow4 {
+         position 0 0.542373
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg4 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank4 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "5"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName4 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills4 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths4 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists4 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow5 {
+         position 0 0.614407
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg5 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank5 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "6"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName5 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills5 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths5 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists5 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow6 {
+         position 0 0.686441
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg6 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank6 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "7"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName6 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills6 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths6 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists6 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow7 {
+         position 0 0.758475
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg7 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank7 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "8"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName7 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills7 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths7 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists7 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow8 {
+         position 0 0.830508
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg8 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank8 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "9"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName8 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills8 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths8 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists8 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass RoundRow9 {
+         position 0 0.902542
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass RoundRowBg9 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass RoundRank9 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "10"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundName9 {
+           position 0.0813 0
+           size 0.4594 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass RoundKills9 {
+           position 0.5531 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundDeaths9 {
+           position 0.6875 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass RoundAssists9 {
+           position 0.8219 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+       }
       }
-      TextWidgetClass RoundRank0 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "1"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName0 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills0 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths0 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists0 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow1 {
-     position 0 0.1255
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg1 {
+      FrameWidgetClass GlobalTopGroup {
        position 0 0
        size 1 1
        hexactpos 0
        vexactpos 0
        hexactsize 0
        vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
+       visible 0
+       {
+        PanelWidgetClass GlobalPanel {
+         style rover_sim_colorable
+         position 0 0
+         size 1 1
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         color 0 0 0 0.808
+        }
+        TextWidgetClass GlobalTitle {
+         position 0.0219 0.067797
+         size 0.60 0.110169
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 1
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 22
+         "text halign" left
+         "text valign" center
+        }
+        TextWidgetClass GlobalPointsHead {
+         position 0.6875 0.177966
+         size 0.1563 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        TextWidgetClass GlobalKillsHead {
+         position 0.8563 0.177966
+         size 0.1219 0.076271
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 12
+         "text halign" right
+         "text valign" center
+        }
+        TextWidgetClass GlobalEmpty {
+         visible 0
+         position 0.0219 0.254237
+         size 0.9562 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         text ""
+         color 1 1 1 0.57
+         font "gui/fonts/sdf_MetronLight24"
+         "exact text" 1
+         "exact text size" 17
+         "text halign" left
+         "text valign" center
+        }
+        FrameWidgetClass GlobalRow0 {
+         position 0 0.254237
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg0 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank0 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "1"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName0 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints0 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills0 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow1 {
+         position 0 0.326271
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg1 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank1 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "2"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName1 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints1 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills1 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow2 {
+         position 0 0.398305
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg2 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank2 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "3"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName2 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints2 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills2 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow3 {
+         position 0 0.470339
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg3 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank3 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "4"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName3 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints3 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills3 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow4 {
+         position 0 0.542373
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg4 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank4 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "5"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName4 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints4 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills4 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow5 {
+         position 0 0.614407
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg5 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank5 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "6"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName5 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints5 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills5 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow6 {
+         position 0 0.686441
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg6 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank6 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "7"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName6 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints6 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills6 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow7 {
+         position 0 0.758475
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg7 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank7 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "8"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName7 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints7 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills7 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow8 {
+         position 0 0.830508
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg8 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank8 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "9"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName8 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints8 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills8 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalRow9 {
+         position 0 0.902542
+         size 1 0.072034
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalRowBg9 {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalRank9 {
+           position 0.0219 0
+           size 0.0469 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "10"
+           color 1 1 1 0.57
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalName9 {
+           position 0.0813 0
+           size 0.5937 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalPoints9 {
+           position 0.6875 0
+           size 0.1563 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+          TextWidgetClass GlobalKills9 {
+           position 0.8563 0
+           size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+       }
       }
-      TextWidgetClass RoundRank1 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "2"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName1 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills1 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths1 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists1 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow2 {
-     position 0 0.1605
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg2 {
+      FrameWidgetClass EndTabs {
        position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank2 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "3"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName2 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills2 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths2 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists2 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow3 {
-     position 0 0.1955
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg3 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank3 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "4"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName3 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills3 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths3 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists3 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow4 {
-     position 0 0.2305
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg4 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank4 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "5"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName4 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills4 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths4 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists4 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow5 {
-     position 0 0.2655
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg5 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank5 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "6"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName5 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills5 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths5 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists5 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow6 {
-     position 0 0.3005
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg6 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank6 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "7"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName6 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills6 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths6 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists6 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow7 {
-     position 0 0.3355
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg7 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank7 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "8"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName7 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills7 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths7 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists7 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow8 {
-     position 0 0.3705
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg8 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank8 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "9"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName8 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills8 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths8 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists8 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow9 {
-     position 0 0.4055
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg9 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank9 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "10"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName9 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills9 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths9 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists9 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow10 {
-     position 0 0.4405
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg10 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank10 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "11"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName10 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills10 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths10 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists10 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow11 {
-     position 0 0.4755
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg11 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank11 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "12"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName11 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills11 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths11 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists11 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow12 {
-     position 0 0.5105
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg12 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank12 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "13"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName12 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills12 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths12 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists12 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow13 {
-     position 0 0.5455
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg13 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank13 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "14"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName13 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills13 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths13 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists13 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow14 {
-     position 0 0.5805
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg14 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank14 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "15"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName14 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills14 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths14 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists14 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow15 {
-     position 0 0.6155
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg15 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank15 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "16"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName15 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills15 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths15 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists15 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow16 {
-     position 0 0.6505
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg16 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank16 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "17"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName16 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills16 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths16 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists16 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow17 {
-     position 0 0.6855
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg17 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank17 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "18"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName17 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills17 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths17 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists17 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow18 {
-     position 0 0.7205
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg18 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank18 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "19"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName18 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills18 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths18 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists18 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow19 {
-     position 0 0.7555
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg19 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank19 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "20"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName19 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills19 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths19 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists19 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow20 {
-     position 0 0.7905
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg20 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank20 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "21"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName20 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills20 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths20 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists20 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow21 {
-     position 0 0.8255
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg21 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank21 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "22"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName21 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills21 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths21 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists21 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow22 {
-     position 0 0.8605
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg22 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank22 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "23"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName22 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills22 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths22 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists22 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow23 {
-     position 0 0.8955
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg23 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank23 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "24"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName23 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills23 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths23 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists23 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow24 {
-     position 0 0.9305
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg24 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank24 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "25"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName24 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills24 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths24 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists24 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass RoundRow25 {
-     position 0 0.9655
-     size 1 0.0345
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass RoundRowBg25 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass RoundRank25 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "26"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundName25 {
-       position 0.0813 0
-       size 0.4594 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass RoundKills25 {
-       position 0.5531 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundDeaths25 {
-       position 0.6875 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass RoundAssists25 {
-       position 0.8219 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-   }
-  }
-  FrameWidgetClass GlobalTopGroup {
-   position 0.3333 0.3019
-   size 0.3333 0.3963
-   hexactpos 0
-   vexactpos 0
-   hexactsize 0
-   vexactsize 0
-   visible 0
-   {
-    ImageWidgetClass GlobalPanel {
-     position 0 0
-     size 1 1
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     color 0 0 0 0.549
-    }
-    TextWidgetClass GlobalTitle {
-     position 0.0219 0
-     size 0.60 0.1215
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 1
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" left
-     "text valign" center
-    }
-    TextWidgetClass GlobalPointsHead {
-     position 0.6875 0.1215
-     size 0.1563 0.0841
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    TextWidgetClass GlobalKillsHead {
-     position 0.8563 0.1215
-     size 0.1219 0.0841
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     ignorepointer 1
-     text ""
-     color 1 1 1 0.7843
-     font "gui/fonts/sdf_MetronLight24"
-     "text halign" right
-     "text valign" center
-    }
-    FrameWidgetClass GlobalRow0 {
-     position 0 0.2056
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg0 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank0 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "1"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName0 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints0 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills0 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow1 {
-     position 0 0.2850
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg1 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank1 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "2"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName1 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints1 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills1 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow2 {
-     position 0 0.3644
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg2 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank2 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "3"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName2 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints2 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills2 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow3 {
-     position 0 0.4438
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg3 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank3 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "4"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName3 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints3 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills3 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow4 {
-     position 0 0.5232
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg4 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank4 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "5"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName4 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints4 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills4 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow5 {
-     position 0 0.6026
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg5 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank5 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "6"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName5 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints5 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills5 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow6 {
-     position 0 0.6820
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg6 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank6 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "7"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName6 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints6 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills6 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow7 {
-     position 0 0.7614
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg7 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank7 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "8"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName7 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints7 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills7 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow8 {
-     position 0 0.8408
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg8 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank8 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "9"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName8 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints8 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills8 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-     }
-    }
-    FrameWidgetClass GlobalRow9 {
-     position 0 0.9202
-     size 1 0.0794
-     hexactpos 0
-     vexactpos 0
-     hexactsize 0
-     vexactsize 0
-     {
-      ImageWidgetClass GlobalRowBg9 {
-       position 0 0
-       size 1 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       color 0 0 0 0
-      }
-      TextWidgetClass GlobalRank9 {
-       position 0.0219 0
-       size 0.0469 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "10"
-       color 1 1 1 0.7843
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalName9 {
-       position 0.0813 0
-       size 0.5937 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text ""
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" left
-       "text valign" center
-      }
-      TextWidgetClass GlobalPoints9 {
-       position 0.6875 0
-       size 0.1563 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
-      }
-      TextWidgetClass GlobalKills9 {
-       position 0.8563 0
-       size 0.1219 1
-       hexactpos 0
-       vexactpos 0
-       hexactsize 0
-       vexactsize 0
-       ignorepointer 1
-       text "0"
-       color 1 1 1 1
-       font "gui/fonts/sdf_MetronLight24"
-       "text halign" right
-       "text valign" center
+       size 1 0.067797
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       visible 0
+       {
+        FrameWidgetClass EndTabRound {
+         position 0 0
+         size 0.5 1
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         {
+          PanelWidgetClass EndTabRoundBg {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0.56
+          }
+          TextWidgetClass EndTabRoundText {
+           position 0.04375 0
+           size 0.9125 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "#STR_NEXODM_END_TAB_ROUND"
+           color 0.66 0.65 0.61 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 12
+           "text halign" left
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass EndTabGlobal {
+         position 0.5 0
+         size 0.5 1
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         ignorepointer 1
+         {
+          PanelWidgetClass EndTabGlobalBg {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0.56
+          }
+          TextWidgetClass EndTabGlobalText {
+           position 0.04375 0
+           size 0.9125 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "#STR_NEXODM_END_TAB_GLOBAL"
+           color 0.66 0.65 0.61 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 12
+           "text halign" left
+           "text valign" center
+          }
+         }
+        }
+       }
       }
      }
     }

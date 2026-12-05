@@ -2,10 +2,67 @@
 import re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
-p = subprocess.run([sys.executable, UI, str(REPO / "NexoDM")], capture_output=True, text=True, encoding="utf-8", errors="replace")
-mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
-van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
-for line in p.stdout.splitlines():
+ROOT = str(REPO / "NexoDM")
+p = subprocess.run([sys.executable, UI, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
+addon = ROOT
+footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
+lines = p.stdout.rstrip().splitlines()
+begin = None
+foot = None
+for i, line in enumerate(lines):
+    if begin is None and line == f"== {addon}":
+        begin = i
+    m = footer.match(line)
+    if m:
+        foot = (i, int(m.group(1)), int(m.group(2)))
+def die(msg):
+    sys.stderr.write("ui_classify: cannot trust ui_reconcile report: %s\n" % msg)
+    if p.stderr and p.stderr.strip():
+        sys.stderr.write("--- ui_reconcile stderr ---\n%s\n" % p.stderr.rstrip("\n"))
+    else:
+        sys.stderr.write("ui_reconcile stderr: <empty>\n")
+    sys.stderr.write("ui_reconcile exit code: %r\n" % p.returncode)
+    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, UI))
+    sys.exit(1)
+if begin is None:
+    die("no report header '%s' for addon %r in stdout" % ("== ...", addon))
+if foot is None:
+    die("no anchored footer '-> N FAIL, N WARN' for addon %r" % addon)
+if foot[0] < begin:
+    die("footer at line %d precedes header at line %d" % (foot[0] + 1, begin + 1))
+if foot[0] != len(lines) - 1:
+    die("unexpected output after the report footer")
+fails, warns = foot[1], foot[2]
+expect = 1 if fails else (2 if warns else 0)
+if p.returncode != expect:
+    die("exit code %r incoherent with footer (%d FAIL, %d WARN -> expected %d)"
+        % (p.returncode, fails, warns, expect))
+finding_header = re.compile(r"   \[(FAIL|WARN)\] \S+  \S.*")
+observed = {"FAIL": 0, "WARN": 0}
+for line in lines[begin + 1:foot[0]]:
+    match = finding_header.fullmatch(line)
+    if match:
+        observed[match[1]] += 1
+if (observed["FAIL"], observed["WARN"]) != (fails, warns):
+    die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
+        % (observed["FAIL"], observed["WARN"], fails, warns))
+report = "\n".join(lines[begin:foot[0] + 1])
+mod_layouts = None
+van = None
+
+def get_mod_layouts():
+    global mod_layouts
+    if mod_layouts is None:
+        mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
+    return mod_layouts
+
+def get_vanilla():
+    global van
+    if van is None:
+        van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
+    return van
+
+for line in report.splitlines():
     m = re.search(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)", line)
     if not m:
         continue
@@ -16,11 +73,11 @@ for line in p.stdout.splitlines():
         print(sev, rule, f"{f}:{ln}", "?", src.strip()[:100]); continue
     name, concat = nm.group(1), bool(nm.group(2))
     if concat:
-        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), mod_layouts)), key=int)
+        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), get_mod_layouts())), key=int)
         verdict = "CONCAT indices=" + ",".join(idx)
-    elif re.search(r"\b%s\b" % re.escape(name), van):
+    elif re.search(r"\b%s\b" % re.escape(name), get_vanilla()):
         verdict = "VANILLA day_z_hud.layout"
-    elif re.search(r"\b%s\b" % re.escape(name), mod_layouts):
+    elif re.search(r"\b%s\b" % re.escape(name), get_mod_layouts()):
         verdict = "IN-MOD-LAYOUT"
     else:
         verdict = "MISSING"

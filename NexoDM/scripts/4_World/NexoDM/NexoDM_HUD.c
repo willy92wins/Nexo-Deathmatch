@@ -51,7 +51,7 @@ class NexoDM_HUD : Managed
     protected TextWidget m_RoundTitle;
     protected TextWidget m_RoundSub;
     protected ref array<Widget> m_RoundRows;
-    protected ref array<ImageWidget> m_RoundRowBgs;
+    protected ref array<Widget> m_RoundRowBgs;
     protected ref array<TextWidget> m_RoundRanks;
     protected ref array<TextWidget> m_RoundNames;
     protected ref array<TextWidget> m_RoundKills;
@@ -60,8 +60,15 @@ class NexoDM_HUD : Managed
     protected int m_RoundSerialSeen;
     protected float m_RoundHideAt;
     protected Widget m_GlobalGroup;
+    protected TextWidget m_GlobalEmpty;
+    protected Widget m_EndTabs;
+    protected Widget m_EndFrame;
+    protected Widget m_EndTabRoundBg;
+    protected TextWidget m_EndTabRoundText;
+    protected Widget m_EndTabGlobalBg;
+    protected TextWidget m_EndTabGlobalText;
     protected ref array<Widget> m_GlobalRows;
-    protected ref array<ImageWidget> m_GlobalRowBgs;
+    protected ref array<Widget> m_GlobalRowBgs;
     protected ref array<TextWidget> m_GlobalRanks;
     protected ref array<TextWidget> m_GlobalNames;
     protected ref array<TextWidget> m_GlobalPoints;
@@ -74,16 +81,35 @@ class NexoDM_HUD : Managed
     protected float m_HudTime;
     protected float m_RefreshAcc;
     protected int m_KillSeenCount;
+    protected int m_KillFeedGenerationSeen;
     protected ref array<float> m_KillTimes;
     protected bool m_HudVisible;
+    // Killer camera: only the killfeed is drawn (the rest of the HUD stays hidden).
+    protected bool m_SpectateFeed;
+    protected TextWidget m_RespawnHint;
+    protected bool m_RespawnHintShown;
+    protected string m_LastHiddenReason;
 
     protected const int KILL_ROWS = 4;
     protected const int TOP_ROWS = 5;
-    protected const int ROUND_ROWS = 26;
+    // F10: the end tables are 472 px tall like the vote list (Neon mock), so they hold 10 rows.
+    protected const int ROUND_ROWS = 10;
     protected const int GLOBAL_ROWS = 10;
     protected const int KILL_ICON_CACHE_MAX = 16;
     protected const float END_PANEL_SECONDS = 10.0;
     protected const float KILL_FEED_SECONDS = 6.0;
+    // EndArea is the 1184x472 exact box centred on screen (table 640 + gap 84 + vote list 460). EndFrame
+    // holds the tables and the tabs and moves inside it in fractions of EndArea: centred alone
+    // ((1184 - 640) / 2 / 1184), at its left edge beside the vote list. A script SetPos on an exact
+    // widget takes screen pixels, not the layout's 1/1080 units, so only proportional x is set here.
+    protected const float END_FRAME_X_NORMAL = 0.22973;
+    protected const float END_FRAME_X_VOTE = 0;
+    // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
+    protected const float KILL_GAP_PX = 10.0;
+    // KillRow height at 1080p: KillGroup is 106 units tall and a row takes 0.25 of it.
+    protected const float KILL_ROW_REF_PX = 26.5;
+    protected const float KILL_ICON_SLOT = 0.10;
+    protected const float KILL_KILLER_W = 0.38;
 
     void NexoDM_HUD()
     {
@@ -107,7 +133,10 @@ class NexoDM_HUD : Managed
         m_HudTime = 0;
         m_RefreshAcc = 0;
         m_KillSeenCount = 0;
+        m_KillFeedGenerationSeen = 0;
         m_HudVisible = false;
+        m_SpectateFeed = false;
+        m_RespawnHintShown = false;
         m_KillRows = new array<Widget>;
         m_KillKillers = new array<TextWidget>;
         m_KillPreviews = new array<ItemPreviewWidget>;
@@ -125,14 +154,14 @@ class NexoDM_HUD : Managed
         m_TopDeaths = new array<TextWidget>;
         m_TopAssists = new array<TextWidget>;
         m_RoundRows = new array<Widget>;
-        m_RoundRowBgs = new array<ImageWidget>;
+        m_RoundRowBgs = new array<Widget>;
         m_RoundRanks = new array<TextWidget>;
         m_RoundNames = new array<TextWidget>;
         m_RoundKills = new array<TextWidget>;
         m_RoundDeaths = new array<TextWidget>;
         m_RoundAssists = new array<TextWidget>;
         m_GlobalRows = new array<Widget>;
-        m_GlobalRowBgs = new array<ImageWidget>;
+        m_GlobalRowBgs = new array<Widget>;
         m_GlobalRanks = new array<TextWidget>;
         m_GlobalNames = new array<TextWidget>;
         m_GlobalPoints = new array<TextWidget>;
@@ -184,6 +213,9 @@ class NexoDM_HUD : Managed
         m_CountNumber = null;
         m_CountBar = null;
         m_RoundTag = null;
+        m_RespawnHint = null;
+        m_RespawnHintShown = false;
+        m_SpectateFeed = false;
         m_KdaGroup = null;
         m_KdaKills = null;
         m_KdaDeaths = null;
@@ -199,6 +231,13 @@ class NexoDM_HUD : Managed
         m_RoundTitle = null;
         m_RoundSub = null;
         m_GlobalGroup = null;
+        m_GlobalEmpty = null;
+        m_EndTabs = null;
+        m_EndFrame = null;
+        m_EndTabRoundBg = null;
+        m_EndTabRoundText = null;
+        m_EndTabGlobalBg = null;
+        m_EndTabGlobalText = null;
         if (m_KillRows)
             m_KillRows.Clear();
         m_KillRows = null;
@@ -325,6 +364,11 @@ class NexoDM_HUD : Managed
         }
     }
 
+    bool IsCountdownActive()
+    {
+        return m_CountdownActive;
+    }
+
     void StartCountdown(int seconds)
     {
         if (seconds <= 0)
@@ -351,6 +395,7 @@ class NexoDM_HUD : Managed
         UpdateCountdown(timeslice);
         UpdateHud(timeslice);
         UpdateEndPanels();
+        UpdateRespawnHint();
     }
 
     protected void UpdateCountdown(float timeslice)
@@ -392,6 +437,12 @@ class NexoDM_HUD : Managed
             m_RoundTag.SetText(Widget.TranslateString("#STR_NEXODM_HUD_ROUND_TAG"));
         if (m_CountLabel)
             m_CountLabel.SetText(Widget.TranslateString("#STR_NEXODM_HUD_STARTING"));
+        m_RespawnHint = TextWidget.Cast(m_Root.FindAnyWidget("RespawnHint"));
+        if (m_RespawnHint)
+        {
+            m_RespawnHint.SetText(Widget.TranslateString("#STR_NEXODM_HUD_RESPAWN_HINT"));
+            m_RespawnHint.Show(false);
+        }
         if (m_CountBar)
             m_CountBar.GetSize(m_BarBaseW, m_BarBaseH);
         m_KdaGroup = m_Root.FindAnyWidget("KdaGroup");
@@ -479,7 +530,7 @@ class NexoDM_HUD : Managed
         {
             string roundSuffix = roundIndex.ToString();
             m_RoundRows.Insert(m_Root.FindAnyWidget("RoundRow" + roundSuffix));
-            m_RoundRowBgs.Insert(ImageWidget.Cast(m_Root.FindAnyWidget("RoundRowBg" + roundSuffix)));
+            m_RoundRowBgs.Insert(m_Root.FindAnyWidget("RoundRowBg" + roundSuffix));
             m_RoundRanks.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundRank" + roundSuffix)));
             m_RoundNames.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundName" + roundSuffix)));
             m_RoundKills.Insert(TextWidget.Cast(m_Root.FindAnyWidget("RoundKills" + roundSuffix)));
@@ -489,6 +540,12 @@ class NexoDM_HUD : Managed
         if (m_RoundGroup)
             m_RoundGroup.Show(false);
         m_GlobalGroup = m_Root.FindAnyWidget("GlobalTopGroup");
+        m_GlobalEmpty = TextWidget.Cast(m_Root.FindAnyWidget("GlobalEmpty"));
+        if (m_GlobalEmpty)
+        {
+            m_GlobalEmpty.SetText(Widget.TranslateString("#STR_NEXODM_HUD_GLOBAL_EMPTY"));
+            m_GlobalEmpty.Show(false);
+        }
         TextWidget globalTitle = TextWidget.Cast(m_Root.FindAnyWidget("GlobalTitle"));
         if (globalTitle)
             globalTitle.SetText(Widget.TranslateString("#STR_NEXODM_HUD_GLOBAL_TOP"));
@@ -503,7 +560,7 @@ class NexoDM_HUD : Managed
         {
             string globalSuffix = globalIndex.ToString();
             m_GlobalRows.Insert(m_Root.FindAnyWidget("GlobalRow" + globalSuffix));
-            m_GlobalRowBgs.Insert(ImageWidget.Cast(m_Root.FindAnyWidget("GlobalRowBg" + globalSuffix)));
+            m_GlobalRowBgs.Insert(m_Root.FindAnyWidget("GlobalRowBg" + globalSuffix));
             m_GlobalRanks.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalRank" + globalSuffix)));
             m_GlobalNames.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalName" + globalSuffix)));
             m_GlobalPoints.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalPoints" + globalSuffix)));
@@ -511,6 +568,19 @@ class NexoDM_HUD : Managed
         }
         if (m_GlobalGroup)
             m_GlobalGroup.Show(false);
+        m_EndTabs = m_Root.FindAnyWidget("EndTabs");
+        m_EndFrame = m_Root.FindAnyWidget("EndFrame");
+        m_EndTabRoundBg = m_Root.FindAnyWidget("EndTabRoundBg");
+        m_EndTabRoundText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabRoundText"));
+        m_EndTabGlobalBg = m_Root.FindAnyWidget("EndTabGlobalBg");
+        m_EndTabGlobalText = TextWidget.Cast(m_Root.FindAnyWidget("EndTabGlobalText"));
+        // HUD widgets come from workspace.CreateWidgets, where baked #STR_ keys do not resolve.
+        if (m_EndTabRoundText)
+            m_EndTabRoundText.SetText(Widget.TranslateString("#STR_NEXODM_END_TAB_ROUND"));
+        if (m_EndTabGlobalText)
+            m_EndTabGlobalText.SetText(Widget.TranslateString("#STR_NEXODM_END_TAB_GLOBAL"));
+        if (m_EndTabs)
+            m_EndTabs.Show(false);
     }
 
     protected void HideHudGroups()
@@ -526,59 +596,111 @@ class NexoDM_HUD : Managed
         ClearKillPreviews();
         m_Top5Held = false;
         m_HudVisible = false;
+        m_SpectateFeed = false;
     }
 
     protected bool CanShowHud()
     {
+        return HiddenReason() == "";
+    }
+
+    // "" = our HUD may show; otherwise why it is hidden (logged on change
+    // so an in-game test shows which rule hides it).
+    protected string HiddenReason()
+    {
         DayZGame game = GetGame();
         if (!game)
-            return false;
+            return "!game";
         if (game.IsDedicatedServer())
-            return false;
+            return "game.IsDedicatedServer()";
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
-            return false;
+            return "!data";
         if (!data.IsRoundActive())
-            return false;
+            return "!data.IsRoundActive()";
         if (m_CountdownActive)
-            return false;
+            return "m_CountdownActive";
         PlayerBase player = PlayerBase.Cast(game.GetPlayer());
         if (!player)
-            return false;
+            return "!player";
         if (player.m_GG_Role != NexoDM_Role.PARTICIPANT)
-            return false;
+            return "player.m_GG_Role != NexoDM_Role.PARTICIPANT";
         if (!player.IsAlive())
-            return false;
+            return "!player.IsAlive()";
         if (player.IsUnconscious())
-            return false;
+            return "player.IsUnconscious()";
         NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
         if (cam && cam.IsActive())
-            return false;
+            return "cam && cam.IsActive()";
         if (cam && cam.IsSuppressingDeathScreen())
-            return false;
+            return "cam && cam.IsSuppressingDeathScreen()";
         Mission mission = game.GetMission();
         if (mission && mission.IsPlayerRespawning())
-            return false;
+            return "mission && mission.IsPlayerRespawning()";
         UIManager ui = game.GetUIManager();
-        if (ui && ui.GetMenu())
+        if (IsVisibleMenuOpen(ui))
+            return "menu " + ui.GetMenu().ClassName();
+        return "";
+    }
+
+    // LBmaster persistent menus (Groups map, SavePersistentState true) close
+    // with UIManager.HideScriptedMenu (LBmaster_Core LBMenuBase.c CloseMe), so
+    // GetMenu() can still return the hidden menu and our HUD never came back.
+    // R2: UIManager.GetMenu() scripts/3_game/tools/uimanager.c:59;
+    // UIMenuPanel.IsVisible() scripts/3_game/tools/uiscriptedmenu.c:16.
+    protected bool IsVisibleMenuOpen(UIManager ui)
+    {
+        if (!ui)
             return false;
-        return true;
+        UIScriptedMenu menu = ui.GetMenu();
+        if (!menu)
+            return false;
+        return menu.IsVisible();
     }
 
     protected void UpdateHud(float timeslice)
     {
         m_HudTime = m_HudTime + timeslice;
-        if (!CanShowHud())
+        string hiddenReason = HiddenReason();
+        if (hiddenReason != m_LastHiddenReason)
         {
+            NexoDM_Debug.Log("HUD hidden reason: '" + m_LastHiddenReason + "' -> '" + hiddenReason + "'");
+            m_LastHiddenReason = hiddenReason;
+        }
+        if (hiddenReason != "")
+        {
+            // Killer camera: the killfeed keeps running, everything else stays hidden.
+            bool spectateFeed = CanShowSpectateFeed();
             if (m_HudVisible)
                 HideHudGroups();
+            if (m_SpectateFeed && !spectateFeed)
+                HideHudGroups();
+            if (!spectateFeed)
+                return;
+            m_RefreshAcc = m_RefreshAcc + timeslice;
+            if (m_RefreshAcc < 0.25)
+                return;
+            m_RefreshAcc = 0;
+            m_SpectateFeed = true;
+            if (m_Root && !m_Root.IsVisible())
+                m_Root.Show(true);
+            // UpdateKillfeed shows KillGroup and refills the rows HideHudGroups cleared.
+            UpdateKillfeed();
             return;
         }
+        m_SpectateFeed = false;
         m_RefreshAcc = m_RefreshAcc + timeslice;
         if (m_RefreshAcc < 0.25)
             return;
         m_RefreshAcc = 0;
         m_HudVisible = true;
+        // Self-heal: if anything outside this class hid our root (only
+        // MissionGameplay.OnInit shows it), bring it back.
+        if (m_Root && !m_Root.IsVisible())
+        {
+            NexoDM_Debug.Log("HUD root was hidden externally; showing it again");
+            m_Root.Show(true);
+        }
         if (m_KdaGroup)
             m_KdaGroup.Show(true);
         if (m_ClockGroup)
@@ -586,6 +708,54 @@ class NexoDM_HUD : Managed
         UpdateKdaAndClock();
         UpdateKillfeed();
         UpdateTop5();
+    }
+
+    // Killfeed-only mode: round running and the killer camera filming. Not during the
+    // plain respawn wait (EnableDeathcam 0: the death screen covers it), a menu or the countdown.
+    protected bool CanShowSpectateFeed()
+    {
+        DayZGame feedGame = GetGame();
+        if (!feedGame)
+            return false;
+        if (feedGame.IsDedicatedServer())
+            return false;
+        NexoDM_HudData feedData = NexoDM_HudData.Get();
+        if (!feedData)
+            return false;
+        if (!feedData.IsRoundActive())
+            return false;
+        if (m_CountdownActive)
+            return false;
+        NexoDM_KillerCam feedCam = NexoDM_KillerCam.Get();
+        if (!feedCam)
+            return false;
+        if (!feedCam.IsActive())
+            return false;
+        if (IsVisibleMenuOpen(feedGame.GetUIManager()))
+            return false;
+        return true;
+    }
+
+    // "Space: respawn now" while NexoDM_KillerCam accepts the skip (camera or plain wait).
+    protected void UpdateRespawnHint()
+    {
+        if (!m_RespawnHint)
+            return;
+        bool showHint = false;
+        NexoDM_KillerCam hintCam = NexoDM_KillerCam.Get();
+        if (hintCam && hintCam.CanSkip())
+        {
+            showHint = true;
+            DayZGame hintGame = GetGame();
+            if (hintGame && IsVisibleMenuOpen(hintGame.GetUIManager()))
+                showHint = false;
+        }
+        if (showHint == m_RespawnHintShown)
+            return;
+        m_RespawnHintShown = showHint;
+        m_RespawnHint.Show(showHint);
+        if (showHint && m_Root && !m_Root.IsVisible())
+            m_Root.Show(true);
     }
 
     protected void UpdateKdaAndClock()
@@ -731,8 +901,9 @@ class NexoDM_HUD : Managed
         }
     }
 
-    // Local preview entity per weapon classname (F8-weapon-icon.md). Only Weapon_Base
-    // classes spawn; anything else returns null and the caller uses the fallback.
+    // Local preview entity per weapon classname (F8-weapon-icon.md). Firearms and hand items
+    // (knife, grenade: any Inventory_Base) spawn; anything else returns null and the caller
+    // uses the fallback, so a vehicle or an infected named as the killer is never created here.
     protected EntityAI GetKillIcon(string weaponClass)
     {
         if (weaponClass == string.Empty)
@@ -764,9 +935,20 @@ class NexoDM_HUD : Managed
         DayZGame game = GetGame();
         if (!game)
             return null;
-        if (!game.IsKindOf(weaponClass, "Weapon_Base"))
-            return null;
-        if (!game.ConfigIsExisting("CfgWeapons " + weaponClass))
+        // R2: CGame.IsKindOf(string,string) in scripts/3_game/global/game.c:1437 (walks CfgVehicles,
+        // CfgAmmo, CfgMagazines, cfgWeapons).
+        bool iconKnown = false;
+        if (game.IsKindOf(weaponClass, "Weapon_Base"))
+        {
+            if (game.ConfigIsExisting("CfgWeapons " + weaponClass))
+                iconKnown = true;
+        }
+        else if (game.ConfigIsExisting("CfgVehicles " + weaponClass))
+        {
+            if (game.IsKindOf(weaponClass, "Inventory_Base"))
+                iconKnown = true;
+        }
+        if (!iconKnown)
         {
             m_KillIconFailed.Insert(weaponClass);
             return null;
@@ -813,8 +995,11 @@ class NexoDM_HUD : Managed
         if (!data)
             return;
         int total = data.GetKillFeedCount();
-        if (total < m_KillSeenCount)
+        // Clear and refill can happen between refreshes without lowering the count.
+        int generation = data.GetKillFeedGeneration();
+        if (generation != m_KillFeedGenerationSeen || total < m_KillSeenCount)
         {
+            m_KillFeedGenerationSeen = generation;
             m_KillSeenCount = 0;
             m_KillTimes.Clear();
         }
@@ -875,6 +1060,7 @@ class NexoDM_HUD : Managed
                 victimWidget = m_KillVictims.Get(slot);
             if (victimWidget)
                 victimWidget.SetText(data.GetKillVictim(feedIndex));
+            AlignKillRow(row, killerWidget, victimWidget, preview, fallback, weaponText);
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
@@ -942,6 +1128,39 @@ class NexoDM_HUD : Managed
         }
     }
 
+    protected void AlignKillRow(Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    {
+        if (!row || !killer || !victim)
+            return;
+        float rowW = 0;
+        float rowH = 0;
+        row.GetScreenSize(rowW, rowH);
+        int victimW = 0;
+        int textH = 0;
+        victim.GetTextSize(victimW, textH);
+        // Sin medidas (primer frame) se queda la colocación del layout.
+        if (rowW <= 0 || rowH <= 0 || victimW <= 0)
+            return;
+        // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
+        // with the screen height, so the gap follows it.
+        float gap = KILL_GAP_PX * rowH / KILL_ROW_REF_PX / rowW;
+        // GetTextSize da int; en Enforce el tipo lo marca el operando izquierdo, así que se pasa a float antes de dividir.
+        float victimWf = victimW;
+        float victimX = 1 - victimWf / rowW;
+        float iconX = victimX - gap - KILL_ICON_SLOT;
+        victim.SetPos(victimX, 0);
+        if (preview)
+            preview.SetPos(iconX, 0.2);
+        if (fallback)
+            fallback.SetPos(iconX, 0.2);
+        if (weaponText)
+            weaponText.SetPos(iconX, 0);
+        float killerX = iconX - gap - KILL_KILLER_W;
+        if (killerX < 0)
+            killerX = 0;
+        killer.SetPos(killerX, 0);
+    }
+
     protected void UpdateTop5()
     {
         if (m_TopGroup)
@@ -981,7 +1200,7 @@ class NexoDM_HUD : Managed
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(ARGB(230, 0, 0, 0));
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
@@ -1056,7 +1275,7 @@ class NexoDM_HUD : Managed
         if (game)
         {
             UIManager ui = game.GetUIManager();
-            if (ui && ui.GetMenu())
+            if (IsVisibleMenuOpen(ui) && ui.GetMenu().GetID() != NexoDM_MenuIDs.MAP_VOTE)
                 blocked = true;
             NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
             if (cam && cam.IsActive())
@@ -1144,6 +1363,87 @@ class NexoDM_HUD : Managed
         m_GlobalGroup.Show(showGlobal);
         if (showGlobal && data)
             FillGlobalPanel(data);
+        UpdateEndTabs(showRound, showGlobal, data);
+    }
+
+    // F9: the phase tabs sit directly above the visible end table. While the map vote is open the
+    // round table, the global table and the tabs shift left so table (640) + gap (84) + vote list
+    // (460) are centered on the 1920 px screen; otherwise they return to their usual x.
+    protected void UpdateEndTabs(bool showRound, bool showGlobal, NexoDM_HudData data)
+    {
+        if (!m_EndTabs || !m_RoundGroup || !m_GlobalGroup)
+            return;
+
+        // Shift only while the vote menu itself is on screen: after Esc the vote stays open server
+        // side but the list is gone, so the table returns to the centre.
+        bool voteOpen = false;
+        if (data && data.IsMapVoteOpen())
+        {
+            DayZGame voteGame = GetGame();
+            if (voteGame)
+            {
+                UIManager voteUi = voteGame.GetUIManager();
+                if (IsVisibleMenuOpen(voteUi) && voteUi.GetMenu().GetID() == NexoDM_MenuIDs.MAP_VOTE)
+                    voteOpen = true;
+            }
+        }
+
+        float targetX = END_FRAME_X_NORMAL;
+        if (voteOpen)
+            targetX = END_FRAME_X_VOTE;
+
+        if (m_EndFrame)
+        {
+            float posX = 0;
+            float posY = 0;
+            // R2: Widget.GetPos/SetPos in scripts/1_core/proto/enwidgets.c:140,152.
+            m_EndFrame.GetPos(posX, posY);
+            float diff = posX - targetX;
+            if (diff < -0.0001 || diff > 0.0001)
+                m_EndFrame.SetPos(targetX, 0);
+        }
+
+        bool showTabs = false;
+        if (showRound || showGlobal)
+            showTabs = true;
+        m_EndTabs.Show(showTabs);
+        if (!showTabs)
+            return;
+
+        ApplyEndTabState(showRound);
+    }
+
+    protected void ApplyEndTabState(bool roundPhase)
+    {
+        // Neon mock 0.90 active / 0.32 idle, compensated for linear blending (NexoDM_UIConst).
+        int activeBg = NexoDM_UIConst.COL_END_SELECTED;
+        int idleBg = NexoDM_UIConst.COL_END_TAB_IDLE;
+        int activeText = NexoDM_UIConst.COL_DANGER;
+        int idleText = NexoDM_UIConst.COL_MUTED;
+
+        if (m_EndTabRoundBg)
+            m_EndTabRoundBg.SetColor(idleBg);
+        if (m_EndTabGlobalBg)
+            m_EndTabGlobalBg.SetColor(idleBg);
+        if (m_EndTabRoundText)
+            m_EndTabRoundText.SetColor(idleText);
+        if (m_EndTabGlobalText)
+            m_EndTabGlobalText.SetColor(idleText);
+
+        if (roundPhase)
+        {
+            if (m_EndTabRoundBg)
+                m_EndTabRoundBg.SetColor(activeBg);
+            if (m_EndTabRoundText)
+                m_EndTabRoundText.SetColor(activeText);
+        }
+        else
+        {
+            if (m_EndTabGlobalBg)
+                m_EndTabGlobalBg.SetColor(activeBg);
+            if (m_EndTabGlobalText)
+                m_EndTabGlobalText.SetColor(activeText);
+        }
     }
 
     protected void FillRoundPanel(NexoDM_HudData data)
@@ -1171,12 +1471,28 @@ class NexoDM_HUD : Managed
                 subText = killsToWin.ToString() + " " + Widget.TranslateString("#STR_NEXODM_HUD_KILLS_LABEL");
             m_RoundSub.SetText(subText);
         }
-        int count = data.GetRoundResultCount();
+        int total = data.GetRoundResultCount();
+        int count = total;
         if (count > ROUND_ROWS)
             count = ROUND_ROWS;
+        // F10: the table shows the top 10. A receiver ranked below that takes the last row with their
+        // real rank, so every player still finds their own line.
+        int receiverIndex = -1;
+        int scanIndex = 0;
+        for (scanIndex = 0; scanIndex < total; scanIndex = scanIndex + 1)
+        {
+            if (data.GetRoundResultIsReceiver(scanIndex) != 0)
+            {
+                receiverIndex = scanIndex;
+                break;
+            }
+        }
         int rowIndex = 0;
         for (rowIndex = 0; rowIndex < ROUND_ROWS; rowIndex = rowIndex + 1)
         {
+            int dataIndex = rowIndex;
+            if (rowIndex == ROUND_ROWS - 1 && receiverIndex >= ROUND_ROWS)
+                dataIndex = receiverIndex;
             Widget row = null;
             if (rowIndex < m_RoundRows.Count())
                 row = m_RoundRows.Get(rowIndex);
@@ -1189,31 +1505,31 @@ class NexoDM_HUD : Managed
             if (row)
                 row.Show(true);
             bool isMe = false;
-            if (data.GetRoundResultIsReceiver(rowIndex) != 0)
+            if (data.GetRoundResultIsReceiver(dataIndex) != 0)
                 isMe = true;
-            ImageWidget bg = null;
+            Widget bg = null;
             if (rowIndex < m_RoundRowBgs.Count())
                 bg = m_RoundRowBgs.Get(rowIndex);
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(NexoDM_UIConst.COL_END_SELECTED);
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
             int textColor = ARGB(255, 255, 255, 255);
-            int dimColor = ARGB(200, 255, 255, 255);
+            int dimColor = NexoDM_UIConst.COL_END_TEXT_DIM;
             if (isMe)
             {
-                textColor = ARGB(255, 255, 0, 0);
-                dimColor = ARGB(255, 255, 0, 0);
+                textColor = NexoDM_UIConst.COL_DANGER;
+                dimColor = NexoDM_UIConst.COL_DANGER;
             }
             TextWidget rankWidget = null;
             if (rowIndex < m_RoundRanks.Count())
                 rankWidget = m_RoundRanks.Get(rowIndex);
             if (rankWidget)
             {
-                rankWidget.SetText((rowIndex + 1).ToString());
+                rankWidget.SetText((dataIndex + 1).ToString());
                 rankWidget.SetColor(dimColor);
             }
             TextWidget nameWidget = null;
@@ -1221,7 +1537,7 @@ class NexoDM_HUD : Managed
                 nameWidget = m_RoundNames.Get(rowIndex);
             if (nameWidget)
             {
-                nameWidget.SetText(data.GetRoundResultName(rowIndex));
+                nameWidget.SetText(data.GetRoundResultName(dataIndex));
                 nameWidget.SetColor(textColor);
             }
             TextWidget killsWidget = null;
@@ -1229,7 +1545,7 @@ class NexoDM_HUD : Managed
                 killsWidget = m_RoundKills.Get(rowIndex);
             if (killsWidget)
             {
-                killsWidget.SetText(data.GetRoundResultKills(rowIndex).ToString());
+                killsWidget.SetText(data.GetRoundResultKills(dataIndex).ToString());
                 killsWidget.SetColor(textColor);
             }
             TextWidget deathsWidget = null;
@@ -1237,7 +1553,7 @@ class NexoDM_HUD : Managed
                 deathsWidget = m_RoundDeaths.Get(rowIndex);
             if (deathsWidget)
             {
-                deathsWidget.SetText(data.GetRoundResultDeaths(rowIndex).ToString());
+                deathsWidget.SetText(data.GetRoundResultDeaths(dataIndex).ToString());
                 deathsWidget.SetColor(textColor);
             }
             TextWidget assistsWidget = null;
@@ -1245,7 +1561,7 @@ class NexoDM_HUD : Managed
                 assistsWidget = m_RoundAssists.Get(rowIndex);
             if (assistsWidget)
             {
-                assistsWidget.SetText(data.GetRoundResultAssists(rowIndex).ToString());
+                assistsWidget.SetText(data.GetRoundResultAssists(dataIndex).ToString());
                 assistsWidget.SetColor(textColor);
             }
         }
@@ -1253,6 +1569,10 @@ class NexoDM_HUD : Managed
 
     protected void FillGlobalPanel(NexoDM_HudData data)
     {
+        // F10: with no scored rounds yet (MinPlayersToScore) the board has no rows; say so instead
+        // of showing an empty table.
+        if (m_GlobalEmpty)
+            m_GlobalEmpty.Show(data.GetGlobalCount() <= 0);
         int rowIndex = 0;
         for (rowIndex = 0; rowIndex < GLOBAL_ROWS; rowIndex = rowIndex + 1)
         {
@@ -1270,22 +1590,22 @@ class NexoDM_HUD : Managed
             bool isMe = false;
             if (data.GetGlobalIsReceiver(rowIndex) != 0)
                 isMe = true;
-            ImageWidget bg = null;
+            Widget bg = null;
             if (rowIndex < m_GlobalRowBgs.Count())
                 bg = m_GlobalRowBgs.Get(rowIndex);
             if (bg)
             {
                 if (isMe)
-                    bg.SetColor(ARGB(255, 0, 0, 0));
+                    bg.SetColor(NexoDM_UIConst.COL_END_SELECTED);
                 else
                     bg.SetColor(ARGB(0, 0, 0, 0));
             }
             int textColor = ARGB(255, 255, 255, 255);
-            int dimColor = ARGB(200, 255, 255, 255);
+            int dimColor = NexoDM_UIConst.COL_END_TEXT_DIM;
             if (isMe)
             {
-                textColor = ARGB(255, 255, 0, 0);
-                dimColor = ARGB(255, 255, 0, 0);
+                textColor = NexoDM_UIConst.COL_DANGER;
+                dimColor = NexoDM_UIConst.COL_DANGER;
             }
             TextWidget rankWidget = null;
             if (rowIndex < m_GlobalRanks.Count())

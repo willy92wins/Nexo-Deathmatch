@@ -1,0 +1,651 @@
+FrameWidgetClass MapVoteRoot {
+ position 0 0
+ size 1 1
+ hexactpos 0
+ vexactpos 0
+ hexactsize 0
+ vexactsize 0
+ visible 1
+ {
+  FrameWidgetClass MapVoteGroup {
+   position 362 0
+   size 460 472
+   halign center_ref
+   valign center_ref
+   hexactpos 1
+   vexactpos 1
+   hexactsize 1
+   vexactsize 1
+   visible 1
+   {
+    PanelWidgetClass MapVoteBg {
+     style rover_sim_colorable
+     position 0 0
+     size 1 1
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     color 0 0 0 0.808
+    }
+    TextWidgetClass MapVoteTitle {
+     position 0.034783 0.029661
+     size 0.73913 0.09322
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     text "#STR_NEXODM_VOTE_TITLE"
+     color 1 1 1 1
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 20
+     "text halign" left
+     "text valign" center
+    }
+    TextWidgetClass MapVoteTimer {
+     position 0.791304 0.029661
+     size 0.173913 0.09322
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     text ""
+     color 1 1 1 1
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 24
+     "text halign" right
+     "text valign" center
+    }
+    PanelWidgetClass MapVoteBarTrack {
+     style rover_sim_colorable
+     position 0 0.152542
+     size 1 0.006356
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     color 0 0 0 0.764
+    }
+    ImageWidgetClass MapVoteBarFill {
+     position 0 0.152542
+     size 1 0.006356
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     color 0.769 0.329 0.259 1
+    }
+    ButtonWidgetClass MapVoteBtn0 {
+     position 0 0.167373
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg0 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap0 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName0 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount0 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn1 {
+     position 0 0.294492
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg1 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap1 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName1 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount1 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn2 {
+     position 0 0.421610
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg2 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap2 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName2 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount2 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn3 {
+     position 0 0.548729
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg3 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap3 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName3 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount3 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn4 {
+     position 0 0.675847
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg4 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap4 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName4 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount4 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn5 {
+     position 0 0.802966
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg5 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap5 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName5 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount5 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn6 {
+     position 0 0.802966
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg6 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap6 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName6 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount6 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    ButtonWidgetClass MapVoteBtn7 {
+     position 0 0.802966
+     size 1 0.118644
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     text ""
+     style Empty
+     color 0 0 0 0
+     {
+      PanelWidgetClass MapVoteRowBg7 {
+       style rover_sim_colorable
+       position 0 0
+       size 1 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       color 0 0 0 0
+      }
+      MapWidgetClass MapVoteMap7 {
+       visible 0
+       clipchildren 1
+       position 0.034783 0.107143
+       size 0.173913 0.785714
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+      }
+      TextWidgetClass MapVoteName7 {
+       position 0.034783 0
+       size 0.76087 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.886 0.878 0.839 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 17
+       "text halign" left
+       "text valign" center
+      }
+      TextWidgetClass MapVoteCount7 {
+       position 0.813043 0
+       size 0.152174 1
+       hexactpos 0
+       vexactpos 0
+       hexactsize 0
+       vexactsize 0
+       ignorepointer 1
+       text ""
+       color 0.659 0.651 0.612 1
+       font "gui/fonts/sdf_MetronLight24"
+       "exact text" 1
+       "exact text size" 14
+       "text halign" right
+       "text valign" center
+      }
+     }
+    }
+    PanelWidgetClass MapVoteFooter {
+     style rover_sim_colorable
+     position 0 0.923729
+     size 1 0.076271
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     color 0 0 0 0.46
+    }
+    TextWidgetClass MapVoteEscHint {
+     position 0.034783 0.923729
+     size 0.456522 0.076271
+     hexactpos 0
+     vexactpos 0
+     hexactsize 0
+     vexactsize 0
+     ignorepointer 1
+     text "#STR_NEXODM_VOTE_ESC"
+     color 0.659 0.651 0.612 1
+     font "gui/fonts/sdf_MetronLight24"
+     "exact text" 1
+     "exact text size" 12
+     "text halign" left
+     "text valign" center
+    }
+   }
+  }
+ }
+}

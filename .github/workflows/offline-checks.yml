@@ -1,0 +1,64 @@
+name: Offline checks
+
+# Evidence only: read-only unit tests over the PR merge ref. No game build,
+# no AddonBuilder, no protected settings, no secrets, no network installs.
+on:
+  pull_request:
+    branches:
+      - main
+      - claude/project-thread-fctx00
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  offline-checks:
+    name: unittest discovery (offline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # Official actions/checkout, pinned. Default ref = PR merge commit, so the
+      # tests run against the real post-merge tree (integration path).
+      - name: Checkout PR merge ref
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Record checked-out commit
+        run: |
+          git rev-parse HEAD
+
+      # unittest discover on a path with no test_*.py exits 0 with "Ran 0 tests",
+      # so fail loudly if the expected modules went missing from the tree.
+      - name: Guard that expected test modules exist
+        run: |
+          missing=0
+          for f in dev/tools/test_build.py dev/tools/test_stringtable.py; do
+            if [ -f "$f" ]; then
+              echo "ok: $f"
+            else
+              echo "::error file=$f::missing required test module"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Run dev/tools unit tests
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import sys
+          import unittest
+
+          suite = unittest.defaultTestLoader.discover("dev/tools", pattern="test_*.py")
+          count = suite.countTestCases()
+          if count == 0:
+              sys.stderr.write("error: discovered 0 tests in dev/tools\n")
+              sys.exit(1)
+          result = unittest.TextTestRunner(stream=sys.stderr, verbosity=2).run(suite)
+          sys.exit(0 if result.wasSuccessful() else 1)
+          PY

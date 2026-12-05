@@ -1,0 +1,203 @@
+"""Offline catalogue checks for the Nexo Deathmatch config fixtures (pin 60dc190).
+
+Verifies, without running the game or the engine:
+  - EXPECTED.md exists and carries a readable Fixture table;
+  - every table row names a legal backticked *.json basename in its first cell;
+  - every indexed fixture exists, exactly once;
+  - no unlisted .json fixture is present;
+  - every fixture parses to a JSON object root.
+
+The index is the first column of the Fixture table only. Backticked names in
+prose, log lines or later columns are not index entries.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "configs"
+
+TABLE_ROW = re.compile(r"^\s*\|(.+)\|\s*$")
+BACKTICK_TOKEN = re.compile(r"`([^`]+)`")
+INDEX_NAME = re.compile(r"^[A-Za-z0-9_.-]+\.json$")
+
+
+class CatalogueError(AssertionError):
+    """Raised when the fixture catalogue is inconsistent."""
+
+
+def _first_cell_name(raw: str) -> str:
+    match = TABLE_ROW.match(raw)
+    if match is None:
+        raise CatalogueError(f"not a table row: {raw!r}")
+    cell = match.group(1).split("|")[0].strip()
+    tokens = [t for t in BACKTICK_TOKEN.findall(cell) if INDEX_NAME.match(t)]
+    if len(tokens) != 1:
+        raise CatalogueError(
+            f"row must name exactly one backticked *.json basename in its first cell: {raw!r}"
+        )
+    return tokens[0]
+
+
+def parse_index(index_path: Path) -> list[str]:
+    """Return fixture names from the first column of the Fixture table.
+
+    Fails loudly when the file is absent, when no Fixture header is found,
+    when the table has no data rows, or when any table row is malformed.
+    """
+    if not index_path.is_file():
+        raise CatalogueError(f"index file not found: {index_path}")
+    lines = index_path.read_text(encoding="utf-8").splitlines()
+
+    names: list[str] = []
+    in_table = False
+    need_separator = True
+    for raw in lines:
+        if not in_table:
+            if TABLE_ROW.match(raw) is None:
+                continue
+            cells = [c.strip() for c in raw.strip().strip("|").split("|")]
+            if cells and cells[0] == "Fixture":
+                in_table = True
+            continue
+        if TABLE_ROW.match(raw) is None:
+            break  # table ended at end of target table
+        cells = [c.strip() for c in raw.strip().strip("|").split("|")]
+        if need_separator:
+            if not cells or not re.fullmatch(r":?-{3,}:?", cells[0]):
+                raise CatalogueError(f"missing Fixture table separator in {index_path}")
+            need_separator = False
+            continue
+        names.append(_first_cell_name(raw))
+
+    if not in_table:
+        raise CatalogueError(f"no 'Fixture' table header in {index_path}")
+    if not names:
+        raise CatalogueError(f"Fixture table in {index_path} has no data rows")
+    return names
+
+
+def json_fixture_names(fixture_dir: Path) -> set[str]:
+    return {p.name for p in fixture_dir.glob("*.json") if p.is_file()}
+
+
+def check_catalogue(fixture_dir: Path) -> None:
+    """Validate the whole catalogue under fixture_dir. Raises CatalogueError.
+
+    Shared by the real-directory positive tests and every temporary-tree
+    negative test, so a drift mode is only "detected" if this same helper
+    refuses it.
+    """
+    indexed = parse_index(fixture_dir / "EXPECTED.md")
+    present = json_fixture_names(fixture_dir)
+
+    duplicates = sorted({n for n in indexed if indexed.count(n) > 1})
+    if duplicates:
+        raise CatalogueError(f"fixtures indexed more than once: {duplicates}")
+
+    missing = sorted(n for n in indexed if n not in present)
+    if missing:
+        raise CatalogueError(f"indexed fixtures missing on disk: {missing}")
+
+    stray = sorted(present - set(indexed))
+    if stray:
+        raise CatalogueError(f"json fixtures absent from the index: {stray}")
+
+    for name in sorted(present):
+        data = json.loads((fixture_dir / name).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise CatalogueError(
+                f"{name} root must be a JSON object, got {type(data).__name__}"
+            )
+
+
+def make_tree(dest: Path, index_text: str | None, files: dict[str, str]) -> None:
+    dest.mkdir(parents=True, exist_ok=True)
+    if index_text is not None:
+        (dest / "EXPECTED.md").write_text(index_text, encoding="utf-8")
+    for name, body in files.items():
+        (dest / name).write_text(body, encoding="utf-8")
+
+
+TABLE = "| Fixture | Regla |\n|---|---|\n"
+
+
+class TemporaryCatalogueTest(unittest.TestCase):
+    """Negative and acceptance cases on throwaway trees."""
+
+    def assert_tree_fails(self, index_text: str | None, files: dict[str, str]) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root, index_text, files)
+            with self.assertRaises(CatalogueError):
+                check_catalogue(root)
+
+    def assert_tree_passes(self, index_text: str | None, files: dict[str, str]) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(root, index_text, files)
+            check_catalogue(root)
+            self.assertEqual(sorted(parse_index(root / "EXPECTED.md")), sorted(files))
+
+    def test_absent_index_file_fails(self) -> None:
+        self.assert_tree_fails(None, {"a.json": "{}"})
+
+    def test_empty_catalogue_fails(self) -> None:
+        self.assert_tree_fails(TABLE, {})
+
+    def test_prose_without_table_fails(self) -> None:
+        self.assert_tree_fails("Solo prosa `a.json`.\n", {"a.json": "{}"})
+
+    def test_row_missing_filename_fails(self) -> None:
+        self.assert_tree_fails(
+            TABLE + "| `a.json` | - |\n| - | sin nombre |\n",
+            {"a.json": "{}"},
+        )
+
+    def test_row_with_illegal_filename_fails(self) -> None:
+        self.assert_tree_fails(
+            TABLE + "| `a.txt` | no json |\n",
+            {"a.txt": "{}"},
+        )
+
+    def test_missing_indexed_file_fails(self) -> None:
+        self.assert_tree_fails(TABLE + "| `a.json` | — |\n| `b.json` | — |\n",
+                               {"a.json": "{}"})  # b.json absent
+
+    def test_duplicate_index_entry_fails(self) -> None:
+        self.assert_tree_fails(TABLE + "| `a.json` | — |\n| `a.json` | — |\n",
+                               {"a.json": "{}"})
+
+    def test_stray_unindexed_file_fails(self) -> None:
+        self.assert_tree_fails(TABLE + "| `a.json` | — |\n",
+                               {"a.json": "{}", "stray.json": "{}"})
+
+    def test_non_object_root_fails(self) -> None:
+        self.assert_tree_fails(TABLE + "| `a.json` | — |\n", {"a.json": "[1, 2, 3]\n"})
+
+    def test_inline_mention_is_not_an_index_entry(self) -> None:
+        self.assert_tree_passes(
+            "Prosa: `inline.json` no cuenta.\n\n" + TABLE + "| `a.json` | — |\n",
+            {"a.json": "{}"},
+        )
+
+    def test_valid_added_fixture_passes(self) -> None:
+        self.assert_tree_passes(
+            TABLE + "| `a.json` | — |\n| `new_one.json` | — |\n",
+            {"a.json": "{}", "new_one.json": '{"version": 1}'},
+        )
+
+
+class RealCatalogueTest(unittest.TestCase):
+    """Positive: the checked-in catalogue must be consistent."""
+
+    def test_catalogue_is_consistent(self) -> None:
+        check_catalogue(FIXTURE_DIR)
+
+
+if __name__ == "__main__":
+    unittest.main()
