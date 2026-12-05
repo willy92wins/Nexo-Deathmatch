@@ -26,6 +26,14 @@ Estado: NexoDM se desarrolla por fases. El código actual del mod está en `Nexo
 - Para ajustarlo, en cada mapa de `config.json`: `"ZoneCenter": "x,y,z"` (la y se ignora) y `"ZoneRadius"` en metros. Vacío o 0 = automático. Un `ZoneCenter` mal escrito avisa `W_CFG_ZONE` y usa el automático; si queda algún spawn fuera del círculo avisa `W_CFG_ZONE_SPAWN_OUTSIDE`.
 - El modelo del panel se genera con `dev/assets/zonewall/` (ver su README).
 
+## Primera ronda en un servidor de pruebas
+
+1. Usa un perfil de pruebas separado. La primera vez que el mod carga su configuración, crea `$profile:NexoDM\config.json` si no existe. Si ya hay un archivo, guarda una copia antes de editarlo. `dev/examples/config.json` es del formato antiguo: no lo copies encima ni esperes una migración automática.
+2. En `Admin`, sustituye `CAMBIAR_STEAMID64` por tu SteamID64 como texto dentro de la lista. En `ClothingPreset` y `Loadouts`, usa los nombres exactos de los presets de LBmaster que hayas configurado en `ItemPresets.json`; los nombres `CAMBIAR_*` son marcadores. Deja en `Maps` al menos una arena válida para el mundo cargado, con `WorldName` y puntos en `SpawnGroups`. Si necesitas preparar más arenas, consulta el [exportador de spawns](dev/F0-discovery.md).
+3. Reinicia el servidor de pruebas para que el permiso de admin no dependa de la configuración que quedó en memoria. Entra con la cuenta del paso anterior y escribe `!nexodm` en el chat.
+
+Si no arranca, mira el log del servidor: `E_CFG_LOAD_FAILED` indica un problema de lectura o formato; `E_CFG_MAPS`, que no hay una arena válida; `E_CFG_PRESET`, que faltan nombres válidos o que LBmaster no pudo resolverlos. Si la ronda termina pero el ranking no cambia, busca `no puntúa`: por defecto, el ranking global solo registra rondas con al menos 20 participantes contabilizados al cierre (`MinPlayersToScore`). No es un mínimo para iniciar la ronda.
+
 ## Comandos de admin (chat)
 - `!nexodm`: arranca una ronda si no hay ninguna.
 - `!nexodmstop`: termina la ronda en curso sin ganador.
