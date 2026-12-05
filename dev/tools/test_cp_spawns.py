@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -411,3 +412,68 @@ class SpawnToolTests(unittest.TestCase):
             '        "Points": [\n          "12190.0,5.0,3458.0"\n        ]\n      }\n    ]\n  }\n]'
         )
         self.assertEqual(self.dest.read_bytes(), expected.replace("\n", os.linesep).encode("utf-8"))
+
+
+class ExplicitMapSubprocessTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="nexo map source ")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.roads = root / "road export.json"
+        self.map = root / "vanilla mapgrouppos.xml"
+        self.dest = root / "rotation maps.json"
+        self.dest.write_bytes(b"previous output")
+        self.roads.write_text(json.dumps({"objects": [
+            {"pos": [x + 35, 0, z], "is_bridge": False, "p3d": "road"}
+            for x, z in [(12170, 3458), (3909.8311, 9019.6143),
+                         (2016, 3408), (5980, 10257)]
+        ]}), encoding="utf-8")
+        self.map.write_text(normal_map_xml(), encoding="utf-8")
+
+    def invoke(self, *args):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest), *args],
+            cwd=self.roads.parent, capture_output=True, text=True, timeout=30,
+        )
+
+    def assert_rejected(self, result, detail):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(detail, result.stderr)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest})
+
+    def test_explicit_map_with_spaces_both_flag_orders(self):
+        option = ("--mapgrouppos", str(self.map))
+        self.assertEqual(self.invoke(*option).returncode, 0)
+        legacy = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(len(legacy), 4)
+        self.assertTrue(all(entry["World"] == "ChernarusPlus" for entry in legacy))
+        expected_full = []
+        for entry in legacy:
+            entry = dict(entry)
+            entry["WorldName"] = entry.pop("World")
+            expected_full.append(entry)
+        first = self.invoke("--full-maps", *option)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        output = self.dest.read_bytes()
+        self.assertEqual(json.loads(output), expected_full)
+        second = self.invoke(*option, "--full-maps")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.dest.read_bytes(), output)
+        self.assertEqual(second.stdout, first.stdout)
+
+    def test_missing_or_malformed_override_does_not_replace_destination(self):
+        absent = str(self.map.with_name("absent.xml"))
+        self.assert_rejected(self.invoke("--mapgrouppos", absent), absent)
+        self.map.write_text("<map><group", encoding="utf-8")
+        self.assert_rejected(self.invoke("--mapgrouppos", str(self.map)), "malformed/truncated")
+
+    def test_rejects_bad_options_before_opening_inputs(self):
+        self.roads.write_text("invalid json", encoding="utf-8")
+        option = ("--mapgrouppos", str(self.map))
+        for args in [("--mapgrouppos",), ("--mapgrouppos", "--full-maps"),
+                     ("--mapgrouppos", "--full-map"), ("--mapgrouppos", ""),
+                     ("--full-maps", "--full-maps"), (*option, *option),
+                     (*option, "--full-map"), (*option, "trailing")]:
+            with self.subTest(args=args):
+                self.assert_rejected(self.invoke(*args), "usage:")
