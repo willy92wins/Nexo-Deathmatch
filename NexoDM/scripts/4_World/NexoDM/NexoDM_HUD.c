@@ -81,6 +81,7 @@ class NexoDM_HUD : Managed
     protected float m_HudTime;
     protected float m_RefreshAcc;
     protected int m_KillSeenCount;
+    protected int m_KillFeedGenerationSeen;
     protected ref array<float> m_KillTimes;
     protected bool m_HudVisible;
     protected string m_LastHiddenReason;
@@ -126,6 +127,7 @@ class NexoDM_HUD : Managed
         m_HudTime = 0;
         m_RefreshAcc = 0;
         m_KillSeenCount = 0;
+        m_KillFeedGenerationSeen = 0;
         m_HudVisible = false;
         m_KillRows = new array<Widget>;
         m_KillKillers = new array<TextWidget>;
@@ -893,8 +895,11 @@ class NexoDM_HUD : Managed
         if (!data)
             return;
         int total = data.GetKillFeedCount();
-        if (total < m_KillSeenCount)
+        // Clear and refill can happen between refreshes without lowering the count.
+        int generation = data.GetKillFeedGeneration();
+        if (generation != m_KillFeedGenerationSeen || total < m_KillSeenCount)
         {
+            m_KillFeedGenerationSeen = generation;
             m_KillSeenCount = 0;
             m_KillTimes.Clear();
         }
