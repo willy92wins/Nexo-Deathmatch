@@ -62,12 +62,41 @@ def get_vanilla():
         van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
     return van
 
-for line in report.splitlines():
-    m = re.search(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)", line)
-    if not m:
-        continue
-    sev, rule, f, ln = m.groups()
-    src = (REPO / "NexoDM" / f).read_text(encoding="utf-8", errors="replace").splitlines()[int(ln) - 1]
+LOC_RE = re.compile(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)")
+
+
+def _preflight_locations(report):
+    """Parse every [FAIL]/[WARN] location and validate it before any output.
+
+    Checks that the source file exists and is readable, the line number is
+    one-based and within range. Dies via the classifier's existing die(msg)
+    on the first bad location with a message naming the specific location.
+    Returns a list of (sev, rule, f, ln, src_line) in report order.
+    """
+    locations = []
+    for line in report.splitlines():
+        m = LOC_RE.search(line)
+        if not m:
+            continue
+        sev, rule, f, ln = m.groups()
+        try:
+            n = int(ln)
+        except ValueError:
+            die(f"bad location {f}:{ln}: invalid line number")
+        src_path = REPO / "NexoDM" / f
+        if n <= 0:
+            die(f"bad location {f}:{ln}: line number must be one-based")
+        try:
+            lines = src_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError as e:
+            die(f"bad location {f}:{ln}: source not readable ({type(e).__name__})")
+        if n > len(lines):
+            die(f"bad location {f}:{ln}: beyond end of {f} ({len(lines)} lines)")
+        locations.append((sev, rule, f, ln, lines[n - 1]))
+    return locations
+
+
+for sev, rule, f, ln, src in _preflight_locations(report):
     nm = re.search(r'FindAnyWidget\(\s*"([^"]+)"\s*(\+)?', src)
     if not nm:
         print(sev, rule, f"{f}:{ln}", "?", src.strip()[:100]); continue

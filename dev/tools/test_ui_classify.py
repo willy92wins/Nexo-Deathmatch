@@ -99,3 +99,32 @@ class UIClassifyTests(unittest.TestCase):
         self.assertNotEqual(status, 0)
         self.assertEqual(out, "")
         self.assertTrue(err.strip())
+
+    def test_zero_location_cannot_select_last_source_line(self):
+        report = "== NexoDM\n   [FAIL] UI_TEST  scripts/Example.c:0\n   -> 1 FAIL, 0 WARN\n"
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Example.c:0", err)
+        self.assertIn("one-based", err)
+
+    def test_out_of_range_location_prevents_partial_report(self):
+        report = (
+            "== NexoDM\n"
+            "   [FAIL] UI_TEST  scripts/Example.c:1\n"
+            "   [FAIL] UI_TEST  scripts/Example.c:999\n"
+            "   -> 2 FAIL, 0 WARN\n"
+        )
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Example.c:999", err)
+        self.assertIn("beyond end", err)
+
+    def test_missing_source_has_location_diagnostic(self):
+        report = "== NexoDM\n   [FAIL] UI_TEST  scripts/Absent.c:1\n   -> 1 FAIL, 0 WARN\n"
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Absent.c:1", err)
+        self.assertIn("source not readable", err)
