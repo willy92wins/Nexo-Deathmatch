@@ -68,6 +68,15 @@ function Ok($m)   { Write-Host "   [ok] $m"     -ForegroundColor Green }
 function Warn($m) { Write-Host "   [warn] $m"   -ForegroundColor Yellow }
 function Die($m)  { Write-Host "   [FAIL] $m"   -ForegroundColor Red; exit 1 }
 
+# Reject conflicting inspection switches before resolving or testing any prerequisite.
+if ($CheckOnly) {
+    $conflicts = @()
+    foreach ($name in @('Build','Clean','Kill','Preflight','Retail','RunId','AdminSteamId','NoFilePatching')) {
+        if (Get-Variable -Name $name -ValueOnly) { $conflicts += "-$name" }
+    }
+    if ($conflicts.Count -gt 0) { Die ("-CheckOnly cannot be combined with: " + ($conflicts -join ', ')) }
+}
+
 # ---------------------------------------------------------------------------
 # Path resolution: env var override -> Steam default (DAYZ_INFRA.md L113-124)
 # ---------------------------------------------------------------------------
@@ -285,6 +294,42 @@ function Initialize-VppSuperadmin {
 # ---------------------------------------------------------------------------
 # Preflight (DAYZ_INFRA.md L18-64)
 # ---------------------------------------------------------------------------
+# Return normalized path spelling only; never resolve a junction or probe its target.
+function Convert-CheckPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
+    if ([IO.Path]::DirectorySeparatorChar -eq [char]92) {
+        if ($Path.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) { $Path = '\\' + $Path.Substring(8) }
+        elseif ($Path.StartsWith('\\?\') -or $Path.StartsWith('\??\')) { $Path = $Path.Substring(4) }
+        if ($Path -notmatch '^(?:[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)') { return $null }
+    }
+    elseif (-not [IO.Path]::IsPathRooted($Path)) { return $null }
+    if (($Path -split '[\\/]') -contains '..') { return $null }
+    try { return [IO.Path]::GetFullPath($Path).TrimEnd([char]92, [char]47) }
+    catch { return $null }
+}
+
+# Narrow readiness check for this one directive, not a general server config parser.
+function Test-CheckFilePatchingDirective {
+    param([string]$Text)
+    if ([string]::IsNullOrWhiteSpace($Text)) { return $false }
+    # Tokenize quotes before comments, then mask both so a string is never parsed as a directive.
+    # Preserve newlines and use a nonnumeric token for quoted values.
+    $malformed = [ref]$false
+    $tokens = '(?s)(?<quote>"(?:""|\\.|[^"\\])*")|(?<comment>/\*.*?\*/|//[^\r\n]*)|(?<unterminated>/\*.*\z|".*\z)'
+    $clean = [regex]::Replace($Text, $tokens, [System.Text.RegularExpressions.MatchEvaluator]{
+        param($m)
+        if ($m.Groups['unterminated'].Success) { $malformed.Value = $true }
+        if ($m.Groups['quote'].Success) { return [regex]::Replace($m.Value, '[^\r\n]', '_') }
+        return [regex]::Replace($m.Value, '[^\r\n]', ' ')
+    })
+    if ($malformed.Value) { return $false }
+    $assignments = [regex]::Matches($clean, '(?im)(?:^|(?<=;))[ \t]*allowFilePatching\b')
+    if ($assignments.Count -ne 1) { return $false }
+    $rhs = $clean.Substring($assignments[0].Index + $assignments[0].Length)
+    return ($rhs -match '^[ \t]*=[ \t]*1[ \t]*;')
+}
+
 function Invoke-ReadOnlyCheck {
     Info 'Check-only (no build/run/stop/write)...'
 
@@ -310,7 +355,17 @@ function Invoke-ReadOnlyCheck {
         if ($modsItem.LinkType -ne 'Junction') {
             $bad.Add("$ModsDir exists but is NOT a junction (expected -> $Workshop)")
         }
-        else { Ok "junction ok: $ModsDir" }
+        else {
+            if ($modsItem.LinkTarget) { $targets = @($modsItem.LinkTarget) }
+            else { $targets = @($modsItem.Target) }
+            $target = $null
+            if ($targets.Count -eq 1) { $target = Convert-CheckPath $targets[0] }
+            $expected = Convert-CheckPath $Workshop
+            if (-not $target -or -not $expected -or -not [string]::Equals($target, $expected, [StringComparison]::OrdinalIgnoreCase)) {
+                $bad.Add("$ModsDir is not a junction to configured Workshop: $Workshop")
+            }
+            else { Ok "junction ok: $ModsDir -> $Workshop" }
+        }
     }
 
     # Server-side requirements.
@@ -330,7 +385,7 @@ function Invoke-ReadOnlyCheck {
                 $cfg = $null
                 $bad.Add("unreadable serverDZ.cfg: $ServerCfg")
             }
-            if ($null -eq $cfg -or $cfg -notmatch '(?m)^[ \t]*allowFilePatching[ \t]*=[ \t]*1[ \t]*;') {
+            if (-not (Test-CheckFilePatchingDirective -Text $cfg)) {
                 $bad.Add("serverDZ.cfg has no active allowFilePatching = 1 directive: $ServerCfg")
             }
             else { Ok 'serverDZ.cfg: allowFilePatching = 1' }
@@ -559,17 +614,6 @@ function Show-VppHint {
 # Main
 # ---------------------------------------------------------------------------
 if ($CheckOnly) {
-    $conflicts = @()
-    if ($Build)       { $conflicts += '-Build' }
-    if ($Clean)       { $conflicts += '-Clean' }
-    if ($Kill)        { $conflicts += '-Kill' }
-    if ($Preflight)   { $conflicts += '-Preflight' }
-    if ($Retail)      { $conflicts += '-Retail' }
-    if ($RunId)       { $conflicts += '-RunId' }
-    if ($AdminSteamId) { $conflicts += '-AdminSteamId' }
-    if ($conflicts.Count -gt 0) {
-        Die ("-CheckOnly cannot be combined with: " + ($conflicts -join ', '))
-    }
     $script:MissionPath = Resolve-Mission -M $Mission
     Invoke-ReadOnlyCheck
     exit 0
