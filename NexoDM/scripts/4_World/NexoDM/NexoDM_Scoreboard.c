@@ -18,6 +18,13 @@ class NexoDM_Scoreboard extends UIScriptedMenu
     protected static ref NexoDM_Scoreboard s_Instance;
 
     protected Widget m_RowsContainer;
+    // nexodm_scoreboard_row.layout: Row is 0.05326 of RowsContainer (34 of its 638 units). The
+    // WrapSpacer adds ROW_GAP (2 units) before the first row and after each one (measured in
+    // game: row pitch 35.98 units), so 17 rows fit: 2 + 17 * 35.98 = 613.7 of 638.
+    protected const float ROW_H = 0.05326;
+    protected const int ROW_FIT = 17;
+    protected const float ROW_GAP = 0.003135;
+    protected const float ROW_MIN_H = 0.0314;
     protected ref array<Widget> m_Rows;
     protected ref Timer m_RefreshTimer;
     protected ref array<ref NexoDM_ScoreRow> m_LastSnapshot;
@@ -138,6 +145,20 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         int ownTextColor = ARGB(255, 255, 0, 0);
 
         bool bIncomplete = false;
+
+        // The layout row is ROW_H of the container (ROW_FIT rows fit). With more players the rows
+        // shrink so that the gaps and the rows fill it exactly, down to ROW_MIN_H (28 rows: 20
+        // units for the 17-unit text); beyond that the container clips the tail.
+        float rowH = ROW_H;
+        int rowCount = rows.Count();
+        if (rowCount > ROW_FIT)
+        {
+            float rowCountF = rowCount;
+            rowH = (1.0 - ROW_GAP) / rowCountF - ROW_GAP;
+            if (rowH < ROW_MIN_H)
+                rowH = ROW_MIN_H;
+        }
+
         // Rows arrive ranked best-first (points, then fewer deaths, then earlier score).
         int index = 0;
         for (index = 0; index < rows.Count(); index = index + 1)
@@ -152,6 +173,8 @@ class NexoDM_Scoreboard extends UIScriptedMenu
                 bIncomplete = true;
                 continue;
             }
+            if (rowCount > ROW_FIT)
+                row.SetSize(1, rowH);
 
             int rank = index + 1;
             string rankStr = rank.ToString();

@@ -71,6 +71,8 @@ class NexoDM_HudData
     protected bool m_MapVoteOpen;
     protected int m_MapVoteSerial;
     protected int m_MapVoteOpenedMs;
+    // End-of-round control lock, ms from m_MapVoteOpenedMs. 0 = none.
+    protected int m_EndLockMs;
     protected int m_MapVoteSelected;
     protected ref array<string> m_MapVoteNames;
     // F12 (D12): two vectors per option: map centre (x, 0, z), then half-extents (x, 0, z) in metres.
@@ -108,6 +110,7 @@ class NexoDM_HudData
         m_MapVoteOpen = false;
         m_MapVoteSerial = 0;
         m_MapVoteOpenedMs = 0;
+        m_EndLockMs = 0;
         m_MapVoteSelected = -1;
         m_MapVoteNames = new array<string>;
         m_MapVoteViews = new array<vector>;
@@ -276,7 +279,11 @@ class NexoDM_HudData
         if (!active)
             m_RoundSecondsAtRecv = 0;
         if (active)
+        {
             CloseMapVote();
+            // The new round gives the character back.
+            m_EndLockMs = 0;
+        }
     }
 
     bool HasRound()
@@ -612,9 +619,12 @@ class NexoDM_HudData
         return line.weaponClass;
     }
 
-    // D2: the vote list lives for 20 s after the server opens it.
-    void SetMapVoteOptions(int serial, array<string> names, array<vector> views)
+    // D2: the vote list lives for 20 s after the server opens it. elapsedMs: how much of that
+    // window was already gone when the server sent this list. lockMs: how long, from the vote
+    // opening, the character stays without input (see IsEndLockActive).
+    void SetMapVoteOptions(int serial, array<string> names, array<vector> views, int elapsedMs, int lockMs)
     {
+        m_EndLockMs = lockMs;
         m_MapVoteSerial = serial;
         m_MapVoteOpen = true;
         m_MapVoteSelected = -1;
@@ -648,7 +658,7 @@ class NexoDM_HudData
         if (game)
         {
             // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
-            m_MapVoteOpenedMs = game.GetTime();
+            m_MapVoteOpenedMs = game.GetTime() - elapsedMs;
         }
     }
 
@@ -663,6 +673,24 @@ class NexoDM_HudData
         if (elapsedMs < 0)
             return false;
         return elapsedMs < NexoDM_Constants.MAP_VOTE_WINDOW_MS;
+    }
+
+    // End of round: the character takes no input from the moment the vote opens until the next
+    // round starts. The length comes from the server (vote window or Autostart delay), so a
+    // round that never starts gives the character back instead of leaving it stuck.
+    bool IsEndLockActive()
+    {
+        if (m_RoundActive)
+            return false;
+        if (m_EndLockMs <= 0)
+            return false;
+        DayZGame game = GetGame();
+        if (!game)
+            return false;
+        int elapsedMs = game.GetTime() - m_MapVoteOpenedMs;
+        if (elapsedMs < 0)
+            return false;
+        return elapsedMs < m_EndLockMs;
     }
 
     int GetMapVoteCount()
@@ -789,6 +817,7 @@ class NexoDM_HudData
         m_MapVoteOpen = false;
         m_MapVoteSerial = 0;
         m_MapVoteOpenedMs = 0;
+        m_EndLockMs = 0;
         m_MapVoteSelected = -1;
         if (m_MapVoteNames)
             m_MapVoteNames.Clear();

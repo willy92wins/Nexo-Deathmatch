@@ -6,6 +6,10 @@ modded class MissionGameplay
     // R2: UAIDWrapper in scripts/3_game/inputapi/uainput.c:24-30; vanilla use in
     // scripts/4_world/classes/useractionscomponent/actioninput.c:21.
     protected UAIDWrapper m_NexoDM_Top5Wrapper;
+    // Serial of the last vote whose list was opened here (one opening per vote).
+    protected int m_NexoDM_VoteMenuSerial;
+    // True while the "menu" input exclude of the end-of-round lock is ours to remove.
+    protected bool m_NexoDM_EndLockApplied;
 
     // R2: MissionGameplay.OnInit() in scripts/5_mission/mission/missiongameplay.c:96.
     override void OnInit()
@@ -30,6 +34,13 @@ modded class MissionGameplay
             m_HUD.Destroy();
 
         m_HUD = null;
+
+        // Never carry the end-of-round lock out of the mission.
+        if (m_NexoDM_EndLockApplied)
+        {
+            m_NexoDM_EndLockApplied = false;
+            NexoDM_RemoveEndLockExclude();
+        }
 
         super.OnMissionFinish();
 
@@ -79,6 +90,8 @@ modded class MissionGameplay
         NexoDM_UpdateScoreboardToggle();
         NexoDM_UpdateScoreboardEscClose();
         NexoDM_UpdateTop5Hold();
+        NexoDM_UpdateMapVoteMenu();
+        NexoDM_UpdateEndControlLock();
     }
 
     // Correccion 1 (#1): vanilla menu respawn flow, identical to GameRespawn in
@@ -188,6 +201,137 @@ modded class MissionGameplay
         m_HUD.SetTop5Visible(held);
     }
 
+    // The vote list opens on its own once per vote, as soon as nothing is in the way. The
+    // options can arrive while the player is dead, respawning or has another menu up (the
+    // inventory, the scoreboard, an LBmaster menu), so this keeps trying for as long as the
+    // vote is open instead of giving up in the RPC frame. After Esc it stays closed.
+    protected void NexoDM_UpdateMapVoteMenu()
+    {
+        NexoDM_HudData voteData = NexoDM_HudData.Get();
+        if (!voteData)
+            return;
+        if (!voteData.IsMapVoteOpen())
+            return;
+        int voteSerial = voteData.GetMapVoteSerial();
+        if (voteSerial == m_NexoDM_VoteMenuSerial)
+            return;
+
+        DayZGame voteGame = GetGame();
+        if (!voteGame)
+            return;
+        // R2: CGame.GetPlayer() in scripts/3_game/global/game.c:1090.
+        PlayerBase votePlayer = PlayerBase.Cast(voteGame.GetPlayer());
+        if (!votePlayer)
+            return;
+        if (!votePlayer.IsAlive())
+            return;
+        if (votePlayer.IsUnconscious())
+            return;
+        // R2: MissionGameplay.IsPlayerRespawning() in scripts/5_mission/mission/missiongameplay.c:1702.
+        if (IsPlayerRespawning())
+            return;
+        NexoDM_KillerCam voteCam = NexoDM_KillerCam.Get();
+        if (voteCam && voteCam.IsSuppressingDeathScreen())
+            return;
+        if (voteCam && voteCam.CanSkip())
+            return;
+
+        UIManager voteUi = voteGame.GetUIManager();
+        if (!voteUi)
+            return;
+
+        // The scoreboard is a passive overlay: it gives way to the vote (opened next frame).
+        NexoDM_Scoreboard voteBoard = NexoDM_Scoreboard.GetInstance();
+        if (voteBoard)
+        {
+            voteBoard.CloseBoard();
+            return;
+        }
+
+        // Any other menu on screen: wait for it. A hidden one does not count (LBmaster keeps its
+        // persistent menus as GetMenu() after closing them, see NexoDM_HUD.IsVisibleMenuOpen).
+        // R2: UIManager.GetMenu() in scripts/3_game/tools/uimanager.c:59;
+        // UIMenuPanel.IsVisible() in scripts/3_game/tools/uiscriptedmenu.c:16.
+        UIScriptedMenu voteTop = voteUi.GetMenu();
+        if (voteTop && voteTop.IsVisible())
+            return;
+
+        m_NexoDM_VoteMenuSerial = voteSerial;
+        // R2: UIManager.EnterScriptedMenu(int,UIMenuPanel) in scripts/3_game/tools/uimanager.c:4.
+        voteUi.EnterScriptedMenu(NexoDM_MenuIDs.MAP_VOTE, null);
+    }
+
+    // End of round: no input for the character from the vote opening until the next round
+    // (NexoDM_HudData.IsEndLockActive). The vote list only takes the mouse, so the keyboard kept
+    // moving the character, and after Esc everything did. Uses the vanilla "menu" exclude group,
+    // the one the pause menu and the debug camera use to stop the character
+    // (missiongameplay.c:896-899, scripts/4_world/plugins/pluginbase/plugindeveloper.c:896); UI
+    // inputs, our scoreboard/top-5 keys and the vote cursor keep working. Checked every frame
+    // because any menu that closes in between removes the group again (PlayerControlEnable).
+    protected void NexoDM_UpdateEndControlLock()
+    {
+        bool wantLock = false;
+        NexoDM_HudData lockData = NexoDM_HudData.Get();
+        DayZGame lockGame = GetGame();
+        if (lockData && lockGame && lockData.IsEndLockActive())
+        {
+            // Dead or respawning: the death/respawn flow owns the inputs.
+            PlayerBase lockPlayer = PlayerBase.Cast(lockGame.GetPlayer());
+            if (lockPlayer && lockPlayer.IsAlive() && !IsPlayerRespawning())
+                wantLock = true;
+        }
+
+        if (wantLock)
+        {
+            // R2: MissionGameplay.IsInputExcludeActive(string) in scripts/5_mission/mission/missiongameplay.c:1139.
+            if (!IsInputExcludeActive("menu"))
+            {
+                if (!m_NexoDM_EndLockApplied)
+                    NexoDM_Debug.Log("end-of-round control lock on");
+                // R2: MissionGameplay.AddActiveInputExcludes(array<string>) in missiongameplay.c:1005.
+                AddActiveInputExcludes({"menu"});
+            }
+            m_NexoDM_EndLockApplied = true;
+            return;
+        }
+
+        if (!m_NexoDM_EndLockApplied)
+            return;
+
+        // A menu of someone else on screen (pause, inventory, LBmaster) holds the same group and
+        // gives it back when it closes: wait for it instead of freeing the character under it.
+        if (lockGame)
+        {
+            UIManager lockUi = lockGame.GetUIManager();
+            if (lockUi)
+            {
+                UIScriptedMenu lockMenu = lockUi.GetMenu();
+                if (lockMenu && lockMenu.IsVisible())
+                {
+                    bool lockOwnMenu = false;
+                    if (NexoDM_MapVote.Cast(lockMenu))
+                        lockOwnMenu = true;
+                    if (NexoDM_Scoreboard.Cast(lockMenu))
+                        lockOwnMenu = true;
+                    if (!lockOwnMenu)
+                        return;
+                }
+            }
+        }
+
+        m_NexoDM_EndLockApplied = false;
+        NexoDM_Debug.Log("end-of-round control lock off");
+        NexoDM_RemoveEndLockExclude();
+    }
+
+    protected void NexoDM_RemoveEndLockExclude()
+    {
+        if (!IsInputExcludeActive("menu"))
+            return;
+        // R2: MissionGameplay.RemoveActiveInputExcludes(array<string>,bool) in missiongameplay.c:942.
+        RemoveActiveInputExcludes({"menu"}, true);
+    }
+
     protected void NexoDM_ToggleScoreboard()
     {
         DayZGame game = GetGame();
@@ -209,6 +353,13 @@ modded class MissionGameplay
         // Only participants open the scoreboard (the server also gates). Closing above is always allowed.
         PlayerBase localPlayer = PlayerBase.Cast(game.GetPlayer());
         if (!localPlayer || localPlayer.m_GG_Role != NexoDM_Role.PARTICIPANT)
+            return;
+
+        // Opening with no parent replaces whatever menu is up. Doing that to the gestures wheel
+        // skips its closing call (missiongameplay.c:485-488 only runs while MENU_GESTURES is
+        // open) and leaves the vanilla HUD hidden, so the board waits for a clear screen.
+        UIScriptedMenu boardTop = ui.GetMenu();
+        if (boardTop && boardTop.IsVisible())
             return;
 
         // R2: UIManager.EnterScriptedMenu(int,UIMenuPanel) in scripts/3_game/tools/uimanager.c:4.

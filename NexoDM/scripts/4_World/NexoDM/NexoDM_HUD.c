@@ -84,6 +84,10 @@ class NexoDM_HUD : Managed
     protected int m_KillFeedGenerationSeen;
     protected ref array<float> m_KillTimes;
     protected bool m_HudVisible;
+    // Killer camera: only the killfeed is drawn (the rest of the HUD stays hidden).
+    protected bool m_SpectateFeed;
+    protected TextWidget m_RespawnHint;
+    protected bool m_RespawnHintShown;
     protected string m_LastHiddenReason;
 
     protected const int KILL_ROWS = 4;
@@ -102,6 +106,8 @@ class NexoDM_HUD : Managed
     protected const float END_FRAME_X_VOTE = 0;
     // Killfeed pegado al borde derecho como en el mock: víctima al final, icono y asesino a su izquierda.
     protected const float KILL_GAP_PX = 10.0;
+    // KillRow height at 1080p: KillGroup is 106 units tall and a row takes 0.25 of it.
+    protected const float KILL_ROW_REF_PX = 26.5;
     protected const float KILL_ICON_SLOT = 0.10;
     protected const float KILL_KILLER_W = 0.38;
 
@@ -129,6 +135,8 @@ class NexoDM_HUD : Managed
         m_KillSeenCount = 0;
         m_KillFeedGenerationSeen = 0;
         m_HudVisible = false;
+        m_SpectateFeed = false;
+        m_RespawnHintShown = false;
         m_KillRows = new array<Widget>;
         m_KillKillers = new array<TextWidget>;
         m_KillPreviews = new array<ItemPreviewWidget>;
@@ -205,6 +213,9 @@ class NexoDM_HUD : Managed
         m_CountNumber = null;
         m_CountBar = null;
         m_RoundTag = null;
+        m_RespawnHint = null;
+        m_RespawnHintShown = false;
+        m_SpectateFeed = false;
         m_KdaGroup = null;
         m_KdaKills = null;
         m_KdaDeaths = null;
@@ -353,6 +364,11 @@ class NexoDM_HUD : Managed
         }
     }
 
+    bool IsCountdownActive()
+    {
+        return m_CountdownActive;
+    }
+
     void StartCountdown(int seconds)
     {
         if (seconds <= 0)
@@ -379,6 +395,7 @@ class NexoDM_HUD : Managed
         UpdateCountdown(timeslice);
         UpdateHud(timeslice);
         UpdateEndPanels();
+        UpdateRespawnHint();
     }
 
     protected void UpdateCountdown(float timeslice)
@@ -420,6 +437,12 @@ class NexoDM_HUD : Managed
             m_RoundTag.SetText(Widget.TranslateString("#STR_NEXODM_HUD_ROUND_TAG"));
         if (m_CountLabel)
             m_CountLabel.SetText(Widget.TranslateString("#STR_NEXODM_HUD_STARTING"));
+        m_RespawnHint = TextWidget.Cast(m_Root.FindAnyWidget("RespawnHint"));
+        if (m_RespawnHint)
+        {
+            m_RespawnHint.SetText(Widget.TranslateString("#STR_NEXODM_HUD_RESPAWN_HINT"));
+            m_RespawnHint.Show(false);
+        }
         if (m_CountBar)
             m_CountBar.GetSize(m_BarBaseW, m_BarBaseH);
         m_KdaGroup = m_Root.FindAnyWidget("KdaGroup");
@@ -573,6 +596,7 @@ class NexoDM_HUD : Managed
         ClearKillPreviews();
         m_Top5Held = false;
         m_HudVisible = false;
+        m_SpectateFeed = false;
     }
 
     protected bool CanShowHud()
@@ -645,10 +669,26 @@ class NexoDM_HUD : Managed
         }
         if (hiddenReason != "")
         {
+            // Killer camera: the killfeed keeps running, everything else stays hidden.
+            bool spectateFeed = CanShowSpectateFeed();
             if (m_HudVisible)
                 HideHudGroups();
+            if (m_SpectateFeed && !spectateFeed)
+                HideHudGroups();
+            if (!spectateFeed)
+                return;
+            m_RefreshAcc = m_RefreshAcc + timeslice;
+            if (m_RefreshAcc < 0.25)
+                return;
+            m_RefreshAcc = 0;
+            m_SpectateFeed = true;
+            if (m_Root && !m_Root.IsVisible())
+                m_Root.Show(true);
+            // UpdateKillfeed shows KillGroup and refills the rows HideHudGroups cleared.
+            UpdateKillfeed();
             return;
         }
+        m_SpectateFeed = false;
         m_RefreshAcc = m_RefreshAcc + timeslice;
         if (m_RefreshAcc < 0.25)
             return;
@@ -668,6 +708,54 @@ class NexoDM_HUD : Managed
         UpdateKdaAndClock();
         UpdateKillfeed();
         UpdateTop5();
+    }
+
+    // Killfeed-only mode: round running and the killer camera filming. Not during the
+    // plain respawn wait (EnableDeathcam 0: the death screen covers it), a menu or the countdown.
+    protected bool CanShowSpectateFeed()
+    {
+        DayZGame feedGame = GetGame();
+        if (!feedGame)
+            return false;
+        if (feedGame.IsDedicatedServer())
+            return false;
+        NexoDM_HudData feedData = NexoDM_HudData.Get();
+        if (!feedData)
+            return false;
+        if (!feedData.IsRoundActive())
+            return false;
+        if (m_CountdownActive)
+            return false;
+        NexoDM_KillerCam feedCam = NexoDM_KillerCam.Get();
+        if (!feedCam)
+            return false;
+        if (!feedCam.IsActive())
+            return false;
+        if (IsVisibleMenuOpen(feedGame.GetUIManager()))
+            return false;
+        return true;
+    }
+
+    // "Space: respawn now" while NexoDM_KillerCam accepts the skip (camera or plain wait).
+    protected void UpdateRespawnHint()
+    {
+        if (!m_RespawnHint)
+            return;
+        bool showHint = false;
+        NexoDM_KillerCam hintCam = NexoDM_KillerCam.Get();
+        if (hintCam && hintCam.CanSkip())
+        {
+            showHint = true;
+            DayZGame hintGame = GetGame();
+            if (hintGame && IsVisibleMenuOpen(hintGame.GetUIManager()))
+                showHint = false;
+        }
+        if (showHint == m_RespawnHintShown)
+            return;
+        m_RespawnHintShown = showHint;
+        m_RespawnHint.Show(showHint);
+        if (showHint && m_Root && !m_Root.IsVisible())
+            m_Root.Show(true);
     }
 
     protected void UpdateKdaAndClock()
@@ -813,8 +901,9 @@ class NexoDM_HUD : Managed
         }
     }
 
-    // Local preview entity per weapon classname (F8-weapon-icon.md). Only Weapon_Base
-    // classes spawn; anything else returns null and the caller uses the fallback.
+    // Local preview entity per weapon classname (F8-weapon-icon.md). Firearms and hand items
+    // (knife, grenade: any Inventory_Base) spawn; anything else returns null and the caller
+    // uses the fallback, so a vehicle or an infected named as the killer is never created here.
     protected EntityAI GetKillIcon(string weaponClass)
     {
         if (weaponClass == string.Empty)
@@ -846,9 +935,20 @@ class NexoDM_HUD : Managed
         DayZGame game = GetGame();
         if (!game)
             return null;
-        if (!game.IsKindOf(weaponClass, "Weapon_Base"))
-            return null;
-        if (!game.ConfigIsExisting("CfgWeapons " + weaponClass))
+        // R2: CGame.IsKindOf(string,string) in scripts/3_game/global/game.c:1437 (walks CfgVehicles,
+        // CfgAmmo, CfgMagazines, cfgWeapons).
+        bool iconKnown = false;
+        if (game.IsKindOf(weaponClass, "Weapon_Base"))
+        {
+            if (game.ConfigIsExisting("CfgWeapons " + weaponClass))
+                iconKnown = true;
+        }
+        else if (game.ConfigIsExisting("CfgVehicles " + weaponClass))
+        {
+            if (game.IsKindOf(weaponClass, "Inventory_Base"))
+                iconKnown = true;
+        }
+        if (!iconKnown)
         {
             m_KillIconFailed.Insert(weaponClass);
             return null;
@@ -1039,9 +1139,11 @@ class NexoDM_HUD : Managed
         int textH = 0;
         victim.GetTextSize(victimW, textH);
         // Sin medidas (primer frame) se queda la colocación del layout.
-        if (rowW <= 0 || victimW <= 0)
+        if (rowW <= 0 || rowH <= 0 || victimW <= 0)
             return;
-        float gap = KILL_GAP_PX / rowW;
+        // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
+        // with the screen height, so the gap follows it.
+        float gap = KILL_GAP_PX * rowH / KILL_ROW_REF_PX / rowW;
         // GetTextSize da int; en Enforce el tipo lo marca el operando izquierdo, así que se pasa a float antes de dividir.
         float victimWf = victimW;
         float victimX = 1 - victimWf / rowW;
@@ -1053,7 +1155,10 @@ class NexoDM_HUD : Managed
             fallback.SetPos(iconX, 0.2);
         if (weaponText)
             weaponText.SetPos(iconX, 0);
-        killer.SetPos(iconX - gap - KILL_KILLER_W, 0);
+        float killerX = iconX - gap - KILL_KILLER_W;
+        if (killerX < 0)
+            killerX = 0;
+        killer.SetPos(killerX, 0);
     }
 
     protected void UpdateTop5()
