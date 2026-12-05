@@ -74,7 +74,7 @@ Fuentes, por punto:
 - **Script:** `dev/tools/cp_spawns.py`.
 - Sin opciones, el informe mantiene la clave legacy `World` y puede contener menos de cuatro zonas; es un informe de exploración, no un reemplazo de la rotación completa.
 - Para preparar una rotación completa, usa `python dev/tools/cp_spawns.py roads.json maps.json --full-maps`. Si falta alguna de las cuatro zonas, el comando las enumera y deja el destino intacto. Si están las cuatro, genera un array con `WorldName` para el valor de `Maps`, no un `config.json` completo. No reemplaces otros mapas que quieras conservar. El servidor compara `WorldName` con el mundo cargado sin distinguir mayúsculas.
-- Si el XML está en otra biblioteca de Steam o en un directorio de pruebas, añade `--mapgrouppos "ruta al/mapgrouppos.xml"` tras los dos argumentos de archivo. Puedes combinarlo con `--full-maps` en cualquier orden. Si el XML indicado falta o no es válido, no se usa el XML predeterminado ni se reemplaza el destino.
+- Si el XML está en otra biblioteca de Steam o en un directorio de pruebas, añade `--mapgrouppos "ruta al/mapgrouppos.xml"` tras los dos argumentos de archivo. Puedes combinarlo con `--full-maps` en cualquier orden. Si el XML indicado falta o no es válido, no se usa el XML predeterminado ni se reemplaza el destino. Usa una ruta de salida distinta de ambos ficheros de entrada: el generador rechaza que coincidan.
 
 | Mapa | Centro (clase de config.cpp) | Por qué |
 |---|---|---|
