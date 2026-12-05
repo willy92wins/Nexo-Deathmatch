@@ -42,9 +42,12 @@ class SpawnToolTests(unittest.TestCase):
         self.dest = self.tmpdir / "report.json"
         self.dest.write_bytes(b"previous output")
 
-    def run_tool(self, objects, map_xml=None):
+    def run_tool(self, objects, map_xml=None, full_maps=False):
         self.roads.write_text(json.dumps({"objects": objects}), encoding="utf-8")
         data_xml = normal_map_xml() if map_xml is None else map_xml
+        argv = [str(SCRIPT), str(self.roads), str(self.dest)]
+        if full_maps:
+            argv.append("--full-maps")
         real_open = open
         allowed = {str(self.roads), str(self.dest)}
 
@@ -59,7 +62,7 @@ class SpawnToolTests(unittest.TestCase):
         stdout = io.StringIO()
         with (
             patch("builtins.open", sandbox_open),
-            patch.object(sys, "argv", [str(SCRIPT), str(self.roads), str(self.dest)]),
+            patch.object(sys, "argv", argv),
             redirect_stdout(stdout),
         ):
             try:
@@ -357,3 +360,54 @@ class SpawnToolTests(unittest.TestCase):
         status, _ = self.run_tool({"1": {}})
         self.assertIn("roads.json: 'objects' must be a list", str(status))
         self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_full_maps_preserves_destination_on_partial_coverage(self):
+        road = {"pos": [12190, 5, 3458], "is_bridge": False, "p3d": "road"}
+        with patch("tempfile.NamedTemporaryFile", side_effect=AssertionError("partial report writes temp")):
+            code, _ = self.run_tool([road], full_maps=True)
+        self.assertIn("missing zones: Vybor, Pavlovo_Militar, Grishino;", str(code))
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
+
+    def test_full_maps_reports_all_zones_on_empty_coverage(self):
+        code, _ = self.run_tool([], full_maps=True)
+        self.assertIn("missing zones: Kamyshovo, Vybor, Pavlovo_Militar, Grishino;", str(code))
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_full_maps_writes_canonical_keys_and_exact_points(self):
+        inputs = [(12195, 0, 3458), (3934.8311, 0, 9019.6143), (2041, 0, 3408), (6005, 0, 10257)]
+        roads = [{"pos": p, "is_bridge": False, "p3d": "road"} for p in inputs]
+        code, _ = self.run_tool(roads, full_maps=True)
+        self.assertEqual(code, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        zones = ["Kamyshovo", "Vybor", "Pavlovo_Militar", "Grishino"]
+        points = ["12195.0,0.0,3458.0", "3934.8,0.0,9019.6",
+                  "2041.0,0.0,3408.0", "6005.0,0.0,10257.0"]
+        self.assertEqual(data, [
+            {"Name": name, "WorldName": "ChernarusPlus", "SpawnRadius": 3,
+             "SpawnGroups": [{"Name": name + "_1", "Points": [point]}]}
+            for name, point in zip(zones, points)
+        ])
+
+    def test_typo_does_not_fall_back_to_a_partial_export(self):
+        argv = [str(SCRIPT), str(self.roads), str(self.dest), "--full-map"]
+        with patch.object(sys, "argv", argv), self.assertRaises(SystemExit) as stopped:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        self.assertIn("[--full-maps]", str(stopped.exception.code))
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertFalse(self.roads.exists())
+
+    def test_legacy_partial_output_exact_bytes(self):
+        code, stdout = self.run_tool([{"pos": [12190, 5, 3458], "is_bridge": False, "p3d": "road"}])
+        self.assertEqual(code, 0)
+        self.assertIn("== Vybor: no candidates", stdout)
+        self.assertIn("== Pavlovo_Militar: no candidates", stdout)
+        self.assertIn("== Grishino: no candidates", stdout)
+        expected = (
+            '[\n  {\n    "Name": "Kamyshovo",\n    "World": "ChernarusPlus",\n'
+            '    "SpawnRadius": 3,\n    "SpawnGroups": [\n      {\n        "Name": "Kamyshovo_1",\n'
+            '        "Points": [\n          "12190.0,5.0,3458.0"\n        ]\n      }\n    ]\n  }\n]'
+        )
+        self.assertEqual(self.dest.read_bytes(), expected.replace("\n", os.linesep).encode("utf-8"))

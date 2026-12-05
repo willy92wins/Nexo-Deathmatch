@@ -72,7 +72,8 @@ Fuentes, por punto:
   - se agrupan en grupos separados elegidos por el punto más lejano;
   - en la muestra de esta nota se descartaron los grupos con menos de cuatro puntos. El script conserva los grupos no vacíos.
 - **Script:** `dev/tools/cp_spawns.py`.
-- El informe JSON de `cp_spawns.py` usa `World`. Si quieres usarlo en `config.json`, cambia esa clave a `WorldName` en cada objeto e incorpora el array resultante como valor de `Maps`, no como configuración completa. El servidor compara `WorldName` con el mundo cargado sin distinguir mayúsculas.
+- Sin opciones, el informe mantiene la clave legacy `World` y puede contener menos de cuatro zonas; es un informe de exploración, no un reemplazo de la rotación completa.
+- Para preparar una rotación completa, usa `python dev/tools/cp_spawns.py roads.json maps.json --full-maps`. Si falta alguna de las cuatro zonas, el comando las enumera y deja el destino intacto. Si están las cuatro, genera un array con `WorldName` para el valor de `Maps`, no un `config.json` completo. No reemplaces otros mapas que quieras conservar. El servidor compara `WorldName` con el mundo cargado sin distinguir mayúsculas.
 
 | Mapa | Centro (clase de config.cpp) | Por qué |
 |---|---|---|

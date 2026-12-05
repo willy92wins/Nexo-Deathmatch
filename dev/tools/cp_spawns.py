@@ -9,7 +9,10 @@ Sources:
 import json, math, os, sys, tempfile
 import xml.etree.ElementTree as ET
 
+if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--full-maps"):
+    sys.exit("usage: cp_spawns.py roads.json output.json [--full-maps]")
 ROADS = sys.argv[1]
+FULL_MAPS = len(sys.argv) == 4
 MGP = r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
 ZONES = [
     ("Kamyshovo", 12170.0, 3458.0, "Settlement_Kamyshovo"),
@@ -124,6 +127,8 @@ for idx, road in enumerate(objects):
 bld = load_buildings(MGP)
 
 out = []
+missing_zones = []
+world_key = "WorldName" if FULL_MAPS else "World"
 for name, cx, cz, cls in ZONES:
     near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
     cand = []
@@ -149,7 +154,10 @@ for name, cx, cz, cls in ZONES:
         cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:
-        print(f"== {name}: no candidates")
+        if FULL_MAPS:
+            missing_zones.append(name)
+        else:
+            print(f"== {name}: no candidates")
         continue
     # farthest-first seeds, then assign each candidate to its nearest seed
     seeds = [max(cand, key=lambda c: c[4])]
@@ -179,10 +187,12 @@ for name, cx, cz, cls in ZONES:
     for gi, gp in groups:
         print(f"  group {gi+1} ({len(gp)}):", [p[8] for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
-    out.append({"Name": name, "World": "ChernarusPlus", "SpawnRadius": 3,
+    out.append({"Name": name, world_key: "ChernarusPlus", "SpawnRadius": 3,
                 "SpawnGroups": [{"Name": f"{name}_{gi+1}",
                                  "Points": [p[8] for p in gp]}
                                 for gi, gp in groups]})
+if FULL_MAPS and missing_zones:
+    sys.exit("missing zones: %s; %s left untouched" % (", ".join(missing_zones), sys.argv[2]))
 if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
 
