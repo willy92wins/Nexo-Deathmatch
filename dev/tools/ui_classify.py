@@ -1,8 +1,14 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
-import re, subprocess, sys, pathlib
+import argparse, re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
+DEFAULT_VANILLA = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout")
+parser = argparse.ArgumentParser(description="Classify ui_reconcile findings.")
+parser.add_argument("--vanilla-layout", metavar="FILE", type=pathlib.Path,
+                    default=DEFAULT_VANILLA,
+                    help="path to vanilla day_z_hud.layout (default: %(default)s)")
+args = parser.parse_args()
 p = subprocess.run([sys.executable, UI, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
 addon = ROOT
 footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
@@ -59,18 +65,58 @@ def get_mod_layouts():
 def get_vanilla():
     global van
     if van is None:
-        van = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout").read_text(encoding="utf-8", errors="replace")
+        try:
+            van = args.vanilla_layout.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"ui_classify: cannot read vanilla layout {args.vanilla_layout}: "
+                  f"{exc.strerror or type(exc).__name__}; pass --vanilla-layout FILE "
+                  "with a readable vanilla day_z_hud.layout", file=sys.stderr)
+            sys.exit(1)
     return van
 
-for line in report.splitlines():
-    m = re.search(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)", line)
-    if not m:
-        continue
-    sev, rule, f, ln = m.groups()
-    src = (REPO / "NexoDM" / f).read_text(encoding="utf-8", errors="replace").splitlines()[int(ln) - 1]
+LOC_RE = re.compile(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)")
+
+
+def _preflight_locations(report):
+    """Parse every [FAIL]/[WARN] location and validate it before any output.
+
+    Checks that the source file exists and is readable, the line number is
+    one-based and within range. Dies via the classifier's existing die(msg)
+    on the first bad location with a message naming the specific location.
+    Returns a list of (sev, rule, f, ln, src_line) in report order.
+    """
+    locations = []
+    cache = {}
+    for line in report.splitlines():
+        m = LOC_RE.search(line)
+        if not m:
+            continue
+        sev, rule, f, ln = m.groups()
+        try:
+            n = int(ln)
+        except ValueError:
+            die(f"bad location {f}:{ln}: invalid line number")
+        src_path = REPO / "NexoDM" / f
+        if n <= 0:
+            die(f"bad location {f}:{ln}: line number must be one-based")
+        if src_path not in cache:
+            try:
+                cache[src_path] = src_path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError as e:
+                die(f"bad location {f}:{ln}: source not readable ({type(e).__name__})")
+        lines = cache[src_path]
+        if n > len(lines):
+            die(f"bad location {f}:{ln}: beyond end of {f} ({len(lines)} lines)")
+        locations.append((sev, rule, f, ln, lines[n - 1]))
+    return locations
+
+
+buffered = []
+for sev, rule, f, ln, src in _preflight_locations(report):
     nm = re.search(r'FindAnyWidget\(\s*"([^"]+)"\s*(\+)?', src)
     if not nm:
-        print(sev, rule, f"{f}:{ln}", "?", src.strip()[:100]); continue
+        buffered.append(" ".join((sev, rule, f"{f}:{ln}", "?", src.strip()[:100])))
+        continue
     name, concat = nm.group(1), bool(nm.group(2))
     if concat:
         idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), get_mod_layouts())), key=int)
@@ -81,4 +127,5 @@ for line in report.splitlines():
         verdict = "IN-MOD-LAYOUT"
     else:
         verdict = "MISSING"
-    print(sev, rule, f"{f}:{ln}", name, verdict)
+    buffered.append(" ".join((sev, rule, f"{f}:{ln}", name, verdict)))
+sys.stdout.write("".join(line + "\n" for line in buffered))

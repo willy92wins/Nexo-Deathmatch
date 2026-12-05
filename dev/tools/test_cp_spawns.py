@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,9 +43,12 @@ class SpawnToolTests(unittest.TestCase):
         self.dest = self.tmpdir / "report.json"
         self.dest.write_bytes(b"previous output")
 
-    def run_tool(self, objects, map_xml=None):
+    def run_tool(self, objects, map_xml=None, full_maps=False):
         self.roads.write_text(json.dumps({"objects": objects}), encoding="utf-8")
         data_xml = normal_map_xml() if map_xml is None else map_xml
+        argv = [str(SCRIPT), str(self.roads), str(self.dest)]
+        if full_maps:
+            argv.append("--full-maps")
         real_open = open
         allowed = {str(self.roads), str(self.dest)}
 
@@ -59,7 +63,7 @@ class SpawnToolTests(unittest.TestCase):
         stdout = io.StringIO()
         with (
             patch("builtins.open", sandbox_open),
-            patch.object(sys, "argv", [str(SCRIPT), str(self.roads), str(self.dest)]),
+            patch.object(sys, "argv", argv),
             redirect_stdout(stdout),
         ):
             try:
@@ -357,3 +361,146 @@ class SpawnToolTests(unittest.TestCase):
         status, _ = self.run_tool({"1": {}})
         self.assertIn("roads.json: 'objects' must be a list", str(status))
         self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_full_maps_preserves_destination_on_partial_coverage(self):
+        road = {"pos": [12190, 5, 3458], "is_bridge": False, "p3d": "road"}
+        with patch("tempfile.NamedTemporaryFile", side_effect=AssertionError("partial report writes temp")):
+            code, _ = self.run_tool([road], full_maps=True)
+        self.assertIn("missing zones: Vybor, Pavlovo_Militar, Grishino;", str(code))
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
+
+    def test_full_maps_reports_all_zones_on_empty_coverage(self):
+        code, _ = self.run_tool([], full_maps=True)
+        self.assertIn("missing zones: Kamyshovo, Vybor, Pavlovo_Militar, Grishino;", str(code))
+        self.assertNotEqual(code, 0)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_full_maps_writes_canonical_keys_and_exact_points(self):
+        inputs = [(12195, 0, 3458), (3934.8311, 0, 9019.6143), (2041, 0, 3408), (6005, 0, 10257)]
+        roads = [{"pos": p, "is_bridge": False, "p3d": "road"} for p in inputs]
+        code, _ = self.run_tool(roads, full_maps=True)
+        self.assertEqual(code, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        zones = ["Kamyshovo", "Vybor", "Pavlovo_Militar", "Grishino"]
+        points = ["12195.0,0.0,3458.0", "3934.8,0.0,9019.6",
+                  "2041.0,0.0,3408.0", "6005.0,0.0,10257.0"]
+        self.assertEqual(data, [
+            {"Name": name, "WorldName": "ChernarusPlus", "SpawnRadius": 3,
+             "SpawnGroups": [{"Name": name + "_1", "Points": [point]}]}
+            for name, point in zip(zones, points)
+        ])
+
+    def test_typo_does_not_fall_back_to_a_partial_export(self):
+        argv = [str(SCRIPT), str(self.roads), str(self.dest), "--full-map"]
+        with patch.object(sys, "argv", argv), self.assertRaises(SystemExit) as stopped:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        self.assertIn("[--full-maps]", str(stopped.exception.code))
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertFalse(self.roads.exists())
+
+    def test_legacy_partial_output_exact_bytes(self):
+        code, stdout = self.run_tool([{"pos": [12190, 5, 3458], "is_bridge": False, "p3d": "road"}])
+        self.assertEqual(code, 0)
+        self.assertIn("== Vybor: no candidates", stdout)
+        self.assertIn("== Pavlovo_Militar: no candidates", stdout)
+        self.assertIn("== Grishino: no candidates", stdout)
+        expected = (
+            '[\n  {\n    "Name": "Kamyshovo",\n    "World": "ChernarusPlus",\n'
+            '    "SpawnRadius": 3,\n    "SpawnGroups": [\n      {\n        "Name": "Kamyshovo_1",\n'
+            '        "Points": [\n          "12190.0,5.0,3458.0"\n        ]\n      }\n    ]\n  }\n]'
+        )
+        self.assertEqual(self.dest.read_bytes(), expected.replace("\n", os.linesep).encode("utf-8"))
+
+
+class ExplicitMapSubprocessTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="nexo map source ")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.roads = root / "road export.json"
+        self.map = root / "vanilla mapgrouppos.xml"
+        self.dest = root / "rotation maps.json"
+        self.dest.write_bytes(b"previous output")
+        self.roads.write_text(json.dumps({"objects": [
+            {"pos": [x + 35, 0, z], "is_bridge": False, "p3d": "road"}
+            for x, z in [(12170, 3458), (3909.8311, 9019.6143),
+                         (2016, 3408), (5980, 10257)]
+        ]}), encoding="utf-8")
+        self.map.write_text(normal_map_xml(), encoding="utf-8")
+
+    def invoke(self, *args, output=None):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest if output is None else output), *args],
+            cwd=self.roads.parent, capture_output=True, text=True, timeout=30,
+        )
+
+    def assert_rejected(self, result, detail):
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(detail, result.stderr)
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+        self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest})
+
+    def test_cli_will_not_overwrite_either_input(self):
+        before = {p: p.read_bytes() for p in (self.roads, self.map, self.dest)}
+        for output, label in [(self.roads.name, "roads.json"), (self.map, "mapgrouppos.xml")]:
+            with self.subTest(output=output):
+                result = self.invoke("--full-maps", "--mapgrouppos", str(self.map), output=output)
+                try:
+                    self.assert_rejected(result, label)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual({p: p.read_bytes() for p in before}, before)
+                finally:
+                    # Restore only these test-owned fixture bytes between subtests
+                    # so that both fail independently on the original revision.
+                    for path, data in before.items():
+                        path.write_bytes(data)
+
+    def test_cli_will_not_replace_an_existing_hard_link_to_input(self):
+        before = self.roads.read_bytes()
+        alias = self.roads.with_name("export hard link.json")
+        os.link(self.roads, alias)
+        result = self.invoke("--mapgrouppos", str(self.map), output=alias)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("roads.json", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertTrue(os.path.samefile(self.roads, alias))
+        self.assertEqual(self.roads.read_bytes(), before)
+        self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest, alias})
+
+    def test_explicit_map_with_spaces_both_flag_orders(self):
+        option = ("--mapgrouppos", str(self.map))
+        self.assertEqual(self.invoke(*option).returncode, 0)
+        legacy = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(len(legacy), 4)
+        self.assertTrue(all(entry["World"] == "ChernarusPlus" for entry in legacy))
+        expected_full = []
+        for entry in legacy:
+            entry = dict(entry)
+            entry["WorldName"] = entry.pop("World")
+            expected_full.append(entry)
+        first = self.invoke("--full-maps", *option)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        output = self.dest.read_bytes()
+        self.assertEqual(json.loads(output), expected_full)
+        second = self.invoke(*option, "--full-maps")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.dest.read_bytes(), output)
+        self.assertEqual(second.stdout, first.stdout)
+
+    def test_missing_or_malformed_override_does_not_replace_destination(self):
+        absent = str(self.map.with_name("absent.xml"))
+        self.assert_rejected(self.invoke("--mapgrouppos", absent), absent)
+        self.map.write_text("<map><group", encoding="utf-8")
+        self.assert_rejected(self.invoke("--mapgrouppos", str(self.map)), "malformed/truncated")
+
+    def test_rejects_bad_options_before_opening_inputs(self):
+        self.roads.write_text("invalid json", encoding="utf-8")
+        option = ("--mapgrouppos", str(self.map))
+        for args in [("--mapgrouppos",), ("--mapgrouppos", "--full-maps"),
+                     ("--mapgrouppos", "--full-map"), ("--mapgrouppos", ""),
+                     ("--full-maps", "--full-maps"), (*option, *option),
+                     (*option, "--full-map"), (*option, "trailing")]:
+            with self.subTest(args=args):
+                self.assert_rejected(self.invoke(*args), "usage:")

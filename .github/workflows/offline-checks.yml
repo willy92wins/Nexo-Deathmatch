@@ -62,3 +62,74 @@ jobs:
           result = unittest.TextTestRunner(stream=sys.stderr, verbosity=2).run(suite)
           sys.exit(0 if result.wasSuccessful() else 1)
           PY
+
+  offline-checks-windows:
+    name: unittest discovery (offline, windows)
+    runs-on: windows-2025
+    timeout-minutes: 7
+    steps:
+      - name: Checkout PR merge ref
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Record checked-out commit
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+
+      - name: Guard that expected test modules exist
+        shell: pwsh
+        run: |
+          $missing = 0
+          $required = @(
+            'dev/tools/test_build.py',
+            'dev/tools/test_stringtable.py',
+            'dev/tools/test_launcher_check_only.py'
+          )
+          foreach ($f in $required) {
+            if (Test-Path -LiteralPath $f -PathType Leaf) {
+              Write-Host "ok: $f"
+            } else {
+              Write-Host "::error file=$f::missing required test module"
+              $missing = 1
+            }
+          }
+          exit $missing
+
+      - name: Verify PowerShell launcher is available
+        shell: pwsh
+        run: |
+          if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
+            Write-Host "::error::pwsh not found on runner; launcher test would skip"
+            exit 1
+          }
+          pwsh -NoLogo -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+
+      - name: Run dev/tools unit tests
+        shell: pwsh
+        run: |
+          $tests = @'
+          import sys
+          import unittest
+
+          launcher_id = "test_launcher_check_only.LauncherCheckOnlyTests.test_check_only_with_synthetic_paths"
+
+          def iter_tests(suite):
+              for member in suite:
+                  if isinstance(member, unittest.TestSuite):
+                      yield from iter_tests(member)
+                  else:
+                      yield member
+
+          suite = unittest.defaultTestLoader.discover("dev/tools", pattern="test_*.py")
+          if sum(test.id() == launcher_id for test in iter_tests(suite)) != 1:
+              sys.exit(f"error: expected exactly one Windows launcher test: {launcher_id}")
+
+          result = unittest.TextTestRunner(stream=sys.stderr, verbosity=2).run(suite)
+          if any(test.id() == launcher_id for test, _ in result.skipped):
+              sys.exit("error: the Windows launcher test was skipped")
+          sys.exit(0 if result.wasSuccessful() else 1)
+          '@
+          $tests | python -
+          exit $LASTEXITCODE

@@ -34,6 +34,7 @@ class LayerCheckTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, str(self.script), str(vanilla or self.vanilla)],
             capture_output=True, encoding="utf-8", timeout=10,
+            env=dict(os.environ, PYTHONIOENCODING="utf-8"),
         )
 
     def assert_input_error(self, result, layer):
@@ -85,6 +86,27 @@ class LayerCheckTests(unittest.TestCase):
         result = self.run_check()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("Local.c:1", result.stdout)
+
+    def test_token_hits_keep_name_order_lines_and_duplicates(self):
+        (self.vanilla / "5_mission" / "Names.c").write_text(
+            "class AName {}\nclass ZName {}\nclass \u00c9tat {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Local.C").write_bytes(
+            ("ZName z; AName x; AName y;\r\n"
+             "/* ZName\r\nAName */\r\n"
+             'string q = "AName"; \u00c9tat e; \u00e9ZName x; ZName2 y; AName_ z;\r\n'
+             "AName[0]; ZName:z; \u00c9tat.\u00c9tat;\u2028ZName z;\r\n").encode("utf-8")
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.C")
+        self.assertEqual(
+            [line for line in result.stdout.splitlines() if line.startswith("LAYER ")],
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("AName", 1), ("AName", 1), ("AName", 5),
+                                ("ZName", 1), ("ZName", 5), ("ZName", 5),
+                                ("\u00c9tat", 4), ("\u00c9tat", 5), ("\u00c9tat", 5)]],
+        )
 
     def test_missing_vanilla_root(self):
         missing = self.vanilla.with_name("absent-vanilla")

@@ -5,6 +5,7 @@ from pathlib import Path
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -24,21 +25,25 @@ class UIClassifyTests(unittest.TestCase):
         src.parent.mkdir(parents=True)
         src.write_text('widget = root.FindAnyWidget("VanillaWidget");\n', encoding="utf-8")
 
-    def run_classifier(self, code, stdout, stderr="", allow_layout=False):
+    def run_classifier(self, code, stdout, stderr="", allow_layout=False, argv=()):
         addon = self.root / "NexoDM"
         stdout = stdout.replace("== NexoDM\n", f"== {addon}\n")
         result = subprocess.CompletedProcess([], code, stdout, stderr)
         real_read_text = Path.read_text
+        self.source_reads = []
 
         def read_text(path, *args, **kwargs):
-            if str(path).replace("\\", "/").endswith("/day_z_hud.layout"):
+            if path == Path(r"P:\gui\layouts\day_z_hud.layout"):
                 if not allow_layout:
                     self.fail("Classifier accessed the vanilla layout unexpectedly")
                 return "VanillaWidget"
+            if path.suffix == ".c":
+                self.source_reads.append(path)
             return real_read_text(path, *args, **kwargs)
 
         with (
             patch("subprocess.run", return_value=result),
+            patch.object(sys, "argv", [str(self.script), *argv]),
             patch.object(Path, "read_text", read_text),
             redirect_stdout(out := io.StringIO()),
             redirect_stderr(err := io.StringIO()),
@@ -99,3 +104,82 @@ class UIClassifyTests(unittest.TestCase):
         self.assertNotEqual(status, 0)
         self.assertEqual(out, "")
         self.assertTrue(err.strip())
+
+    def test_zero_location_cannot_select_last_source_line(self):
+        report = "== NexoDM\n   [FAIL] UI_TEST  scripts/Example.c:0\n   -> 1 FAIL, 0 WARN\n"
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Example.c:0", err)
+        self.assertIn("one-based", err)
+
+    def test_out_of_range_location_prevents_partial_report(self):
+        report = (
+            "== NexoDM\n"
+            "   [FAIL] UI_TEST  scripts/Example.c:1\n"
+            "   [FAIL] UI_TEST  scripts/Example.c:999\n"
+            "   -> 2 FAIL, 0 WARN\n"
+        )
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Example.c:999", err)
+        self.assertIn("beyond end", err)
+
+    def test_missing_source_has_location_diagnostic(self):
+        report = "== NexoDM\n   [FAIL] UI_TEST  scripts/Absent.c:1\n   -> 1 FAIL, 0 WARN\n"
+        status, out, err = self.run_classifier(1, report, allow_layout=False)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("scripts/Absent.c:1", err)
+        self.assertIn("source not readable", err)
+
+    def test_explicit_vanilla_layout_with_spaces_and_ordered_findings(self):
+        layout = self.root / "Vanilla with spaces" / "day_z_hud.layout"
+        layout.parent.mkdir()
+        layout.write_text("VanillaWidget OtherWidget", encoding="utf-8")
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text(
+            'root.FindAnyWidget("VanillaWidget");\nroot.FindAnyWidget("OtherWidget");\n',
+            encoding="utf-8",
+        )
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:2\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(out.splitlines(), [
+            "WARN UI_TEST scripts/Example.c:2 OtherWidget VANILLA day_z_hud.layout",
+            "WARN UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout",
+        ])
+        self.assertEqual(self.source_reads, [src])
+
+    def test_missing_explicit_vanilla_layout_prints_no_partial_classification(self):
+        layout = self.root / "missing" / "day_z_hud.layout"
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text(
+            'root.FindAnyWidget("Dyn" + i.ToString());\nroot.FindAnyWidget("VanillaWidget");\n',
+            encoding="utf-8",
+        )
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [WARN] UI_TEST  scripts/Example.c:2\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn(str(layout), err)
+        self.assertIn("--vanilla-layout", err)
+
+    def test_concat_only_does_not_read_missing_vanilla_layout(self):
+        layout = self.root / "missing" / "day_z_hud.layout"
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text('root.FindAnyWidget("Dyn" + i.ToString());\n', encoding="utf-8")
+        report = "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n   -> 0 FAIL, 1 WARN\n"
+        status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
+        self.assertEqual((status, out, err), (0, "WARN UI_TEST scripts/Example.c:1 Dyn CONCAT indices=\n", ""))

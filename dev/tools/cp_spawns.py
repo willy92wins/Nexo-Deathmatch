@@ -9,8 +9,39 @@ Sources:
 import json, math, os, sys, tempfile
 import xml.etree.ElementTree as ET
 
-ROADS = sys.argv[1]
-MGP = r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
+USAGE = "usage: cp_spawns.py roads.json output.json [--full-maps] [--mapgrouppos FILE]"
+
+
+def parse_args(argv):
+    if len(argv) < 3:
+        sys.exit(USAGE)
+    roads, out = argv[1], argv[2]
+    full_maps = False
+    mapgrouppos = None
+    i = 3
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--full-maps":
+            if full_maps:
+                sys.exit("error: duplicate option --full-maps\n" + USAGE)
+            full_maps = True
+            i += 1
+        elif arg == "--mapgrouppos":
+            if mapgrouppos is not None:
+                sys.exit("error: duplicate option --mapgrouppos\n" + USAGE)
+            if i + 1 >= len(argv) or not argv[i + 1] or argv[i + 1].startswith("-"):
+                sys.exit("error: --mapgrouppos requires a FILE value\n" + USAGE)
+            mapgrouppos = argv[i + 1]
+            i += 2
+        elif arg.startswith("-"):
+            sys.exit("error: unknown option %s\n%s" % (arg, USAGE))
+        else:
+            sys.exit("error: unexpected argument %s\n%s" % (arg, USAGE))
+    return roads, out, full_maps, mapgrouppos
+
+
+ROADS, OUT, FULL_MAPS, MGP_OVERRIDE = parse_args(sys.argv)
+MGP = MGP_OVERRIDE if MGP_OVERRIDE is not None else r"C:\Program Files (x86)\Steam\steamapps\common\DayZServer\mpmissions\dayzOffline.chernarusplus\mapgrouppos.xml"
 ZONES = [
     ("Kamyshovo", 12170.0, 3458.0, "Settlement_Kamyshovo"),
     ("Vybor", 3909.8311, 9019.6143, "Settlement_Vybor"),
@@ -26,6 +57,28 @@ GROUPS, PER = 3, 5
 def die(msg):
     # Fail closed: nonzero exit, no destination change (we exit before any write).
     sys.exit(msg)
+
+
+def validate_distinct_output(roads, map_xml, destination):
+    """Reject an output that names either source, including path aliases."""
+    def _norm(path):
+        return os.path.normcase(os.path.realpath(path))
+
+    dest_norm = _norm(destination)
+    for label, src in (("roads.json", roads), ("mapgrouppos.xml", map_xml)):
+        same = _norm(src) == dest_norm
+        if not same:
+            try:
+                same = os.path.samefile(src, destination)
+            except OSError:
+                # A nonexistent output is normal. Leave I/O diagnostics to the readers/writer.
+                pass
+        if same:
+            sys.exit("destination aliases input %s: %s; choose a different output path"
+                     % (label, destination))
+
+
+validate_distinct_output(ROADS, MGP, OUT)
 
 
 def load_buildings(path):
@@ -124,6 +177,8 @@ for idx, road in enumerate(objects):
 bld = load_buildings(MGP)
 
 out = []
+missing_zones = []
+world_key = "WorldName" if FULL_MAPS else "World"
 for name, cx, cz, cls in ZONES:
     near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
     cand = []
@@ -149,7 +204,10 @@ for name, cx, cz, cls in ZONES:
         cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:
-        print(f"== {name}: no candidates")
+        if FULL_MAPS:
+            missing_zones.append(name)
+        else:
+            print(f"== {name}: no candidates")
         continue
     # farthest-first seeds, then assign each candidate to its nearest seed
     seeds = [max(cand, key=lambda c: c[4])]
@@ -179,14 +237,16 @@ for name, cx, cz, cls in ZONES:
     for gi, gp in groups:
         print(f"  group {gi+1} ({len(gp)}):", [p[8] for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
-    out.append({"Name": name, "World": "ChernarusPlus", "SpawnRadius": 3,
+    out.append({"Name": name, world_key: "ChernarusPlus", "SpawnRadius": 3,
                 "SpawnGroups": [{"Name": f"{name}_{gi+1}",
                                  "Points": [p[8] for p in gp]}
                                 for gi, gp in groups]})
+if FULL_MAPS and missing_zones:
+    sys.exit("missing zones: %s; %s left untouched" % (", ".join(missing_zones), OUT))
 if not out:
-    sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
+    sys.exit("no spawn candidates in any zone; %s left untouched" % OUT)
 
-dest = sys.argv[2]
+dest = OUT
 tmp_f = tempfile.NamedTemporaryFile(
     "w", encoding="utf-8", delete=False,
     dir=os.path.dirname(os.path.abspath(dest)),
