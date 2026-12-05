@@ -281,3 +281,49 @@ class SpawnToolTests(unittest.TestCase):
         expected_bytes = json.dumps(expected, indent=2).replace("\n", os.linesep).encode("utf-8")
         self.assertEqual(self.dest.read_bytes(), expected_bytes)
         self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
+
+    def test_radius_uses_reported_coordinates(self):
+        roads = [
+            {"pos": [12184.136, 0, 3472.149], "is_bridge": False, "p3d": "road_min"},
+            {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road_control"},
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
+                         ["12170.0,0.0,3520.0"])
+
+    def test_building_clearance_uses_reported_coordinates(self):
+        map_xml = xml_map([FAR_GROUP, 'name="Land_Test" pos="12181.03 0 3458"'])
+        roads = [
+            {"pos": [12190.04, 0, 3458], "is_bridge": False, "p3d": "road_rounding"},
+            {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road_control"},
+        ]
+        status, _ = self.run_tool(roads, map_xml)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
+                         ["12170.0,0.0,3520.0"])
+
+    def test_group_spacing_uses_reported_coordinates(self):
+        points = [(12220.051, 3458.051), (12228.015, 3464.099),
+                  (12080, 3458), (12170, 3368)]
+        roads = [{"pos": [x, 0, z], "is_bridge": False, "p3d": "road"} for x, z in points]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([g["Points"] for g in data[0]["SpawnGroups"]], [
+            ["12220.1,0.0,3458.1"], ["12080.0,0.0,3458.0"], ["12170.0,0.0,3368.0"],
+        ])
+
+    def test_outer_radius_rejects_both_reported_and_raw_violation(self):
+        roads = [
+            {"pos": [12279.990815, 0, 3459.382257], "is_bridge": False, "p3d": "rounded_outside"},
+            {"pos": [12280.03, 0, 3458], "is_bridge": False, "p3d": "raw_outside"},
+            {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road_control"},
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
+                         ["12170.0,0.0,3520.0"])

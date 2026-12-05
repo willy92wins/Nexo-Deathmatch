@@ -107,8 +107,18 @@ for name, cx, cz, cls in ZONES:
         dmin = min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
         if dmin < CLEAR_BLD:
             continue
+        # The report consumer uses these one-decimal positions, not the input floats.
+        ftxt = "%.1f,%.1f,%.1f" % (x, y, z)
+        fx, _, fz = map(float, ftxt.split(","))
+        if (fx, fz) != (x, z):
+            rf = math.hypot(fx - cx, fz - cz)
+            if not (R_MIN <= rf <= R_MAX):
+                continue
+            dminf = min((math.hypot(b[1] - fx, b[2] - fz) for b in near_b), default=99)
+            if dminf < CLEAR_BLD:
+                continue
         ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360
-        cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1]))
+        cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:
         print(f"== {name}: no candidates")
@@ -125,7 +135,11 @@ for name, cx, cz, cls in ZONES:
         sec = sorted(buckets[g], key=lambda c: -c[4])
         pick = []
         for c in sec:
-            if all(math.hypot(c[0] - p[0], c[2] - p[2]) >= SPREAD for p in pick):
+            if all(
+                math.hypot(c[0] - p[0], c[2] - p[2]) >= SPREAD
+                and math.hypot(c[6] - p[6], c[7] - p[7]) >= SPREAD
+                for p in pick
+            ):
                 pick.append(c)
             if len(pick) == PER:
                 break
@@ -135,11 +149,11 @@ for name, cx, cz, cls in ZONES:
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
           f"Y {min(ys):.1f}-{max(ys):.1f}")
     for gi, gp in groups:
-        print(f"  group {gi+1} ({len(gp)}):", ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp],
+        print(f"  group {gi+1} ({len(gp)}):", [p[8] for p in gp],
               "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
     out.append({"Name": name, "World": "ChernarusPlus", "SpawnRadius": 3,
                 "SpawnGroups": [{"Name": f"{name}_{gi+1}",
-                                 "Points": ["%.1f,%.1f,%.1f" % (p[0], p[1], p[2]) for p in gp]}
+                                 "Points": [p[8] for p in gp]}
                                 for gi, gp in groups]})
 if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % sys.argv[2])
