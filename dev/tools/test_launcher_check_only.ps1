@@ -28,7 +28,7 @@ if (@($routeCommandNames | Where-Object { $_ -notin @('Die','Resolve-Mission','I
 $functionCommandNames = @($fn.FindAll({
     param($n) $n -is [System.Management.Automation.Language.CommandAst]
 }, $true) | ForEach-Object { $_.GetCommandName() })
-if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective') }).Count) {
+if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective','Get-ModString','Get-ModPathForCheck') }).Count) {
     throw "Unexpected command in read-only function: $functionCommandNames"
 }
 
@@ -37,12 +37,17 @@ $ModsDir = 'fake-mods'; $Workshop = [IO.Path]::Combine([IO.Path]::GetTempPath(),
 $ServerWs = 'fake-server'; $ServerProfiles = 'fake-server-profiles'
 $ServerCfg = 'fake-config'; $ClientProfiles = 'fake-client-profiles'
 $script:MissionPath = 'fake-mission'
+$GamePath = [IO.Path]::Combine([IO.Path]::GetTempPath(), 'nexo-fake-game')
+$Mod = 'synthetic'; $NoBaseMods = $true
+function Join-Path { param([string]$Path,[string]$ChildPath) [IO.Path]::Combine($Path,$ChildPath) }
 $paths = @{}
+$paths[[IO.Path]::Combine($Workshop,'@synthetic')] = $true
+$filesOnly = @{}
 foreach ($p in @($Exe,$WorkDrive,$ModsDir,$Workshop,$ServerWs,$ServerProfiles,$ServerCfg,$ClientProfiles,$script:MissionPath)) {
     $paths[$p] = $true
 }
 $fakeLink = 'Junction'; $fakeTarget=$Workshop; $fakeTargets=$null; $fakeTargetOnly=$false; $fakeCfg = 'allowFilePatching = 1;'
-function Test-Path { param([string]$LiteralPath,[string]$PathType) if ($denyPrereqs) { throw 'PREMATURE PREREQUISITE READ' }; if (-not $LiteralPath) { throw 'non-literal path' }; return [bool]$paths[$LiteralPath] }
+function Test-Path { param([string]$LiteralPath,[string]$PathType) if ($denyPrereqs) { throw 'PREMATURE PREREQUISITE READ' }; if (-not $LiteralPath) { throw 'non-literal path' }; if ($PathType -eq 'Container' -and $filesOnly[$LiteralPath]) { return $false }; return [bool]$paths[$LiteralPath] }
 function Get-Item { param([string]$LiteralPath,[switch]$Force) if ($LiteralPath -eq $ModsDir) { $targets=if($fakeTargets){$fakeTargets}else{$fakeTarget}; return [pscustomobject]@{ LinkType=$fakeLink; PSIsContainer=$true; LinkTarget=$(if(-not $fakeTargetOnly){$targets}); Target=$targets } }; if ($LiteralPath -in @($ServerWs,$ServerProfiles,$ClientProfiles)) { return [pscustomobject]@{ PSIsContainer=$true } }; throw 'unexpected Get-Item' }
 function Get-Content { param([string]$LiteralPath,[switch]$Raw,[string]$ErrorAction) if ($LiteralPath -ne $ServerCfg) { throw 'unexpected Get-Content' }; $fakeCfg }
 function Info($message) {}
@@ -50,7 +55,7 @@ function Ok($message) {}
 function Warn($message) {}
 function Die($message) { throw "CHECK_ERROR: $message" }
 function Resolve-Mission { param($M) 'fake-mission' }
-foreach ($helperName in @('Convert-CheckPath','Test-CheckFilePatchingDirective')) {
+foreach ($helperName in @('Convert-CheckPath','Test-CheckFilePatchingDirective','Resolve-ModToken','Get-ModString','Get-ModPathForCheck')) {
     $helper = $ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $helperName},$true)
     if(-not $helper){throw "Missing helper $helperName"}
     . ([scriptblock]::Create($helper.Extent.Text))
@@ -89,6 +94,7 @@ $denyPrereqs = $true
 function Join-Path { throw 'PREMATURE PATH RESOLUTION' }
 function New-Item { throw 'UNEXPECTED MUTATION' }
 function Set-Content { throw 'UNEXPECTED MUTATION' }
+function Add-Content { throw 'UNEXPECTED MUTATION' }
 function Copy-Item { throw 'UNEXPECTED MUTATION' }
 function Remove-Item { throw 'UNEXPECTED MUTATION' }
 function Start-Process { throw 'UNEXPECTED PROCESS' }
@@ -122,8 +128,48 @@ $denyPrereqs = $false
 function Join-Path { param([string]$Path,[string]$ChildPath) [IO.Path]::Combine($Path,$ChildPath) }
 function Resolve-Path { param([string]$Path) if ($Path -ne $fullMission) { throw "unexpected Resolve-Path" }; [pscustomobject]@{Path=$Path} }
 $LASTEXITCODE = 255
+foreach($name in @('@CF','@Dabs Framework','@VPPAdminTools','@synthetic')) {
+    $paths[[IO.Path]::Combine($fullWorkshop,$name)] = $true
+}
 $success = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -Mission $fullMission 6>&1) -join "`n"
 if ($LASTEXITCODE -ne 0 -or $success -notlike '*Check passed.*') {
     throw "Read-only launcher success failed: $success"
+}
+$missingExtra = [IO.Path]::Combine($fakeRoot,'missing extra mod')
+$missingResult = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -ExtraMods $missingExtra -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 1 -or $missingResult -notlike "*$missingExtra*") {
+    throw "CHECK_ONLY_FALSE_SUCCESS: expected missing extra failure, exit=$LASTEXITCODE output=$missingResult"
+}
+$absoluteGood = [IO.Path]::Combine($fakeRoot,'absolute extra with spaces')
+$relativeGood = [IO.Path]::Combine($env:DAYZ_GAME_PATH,'relative extra')
+$paths[$absoluteGood] = $true
+$paths[$relativeGood] = $true
+$success = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -ExtraMods " ; $absoluteGood ; relative extra ; " -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $success -notlike '*Check passed.*') {
+    throw "Absolute and game-relative mods should pass: $success"
+}
+$relativeWorkshop = [IO.Path]::Combine($fullWorkshop,'relative extra')
+$paths[$relativeWorkshop] = $true
+$filesOnly[$relativeWorkshop] = $true
+$fail = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -ExtraMods 'relative extra' -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 1 -or $fail -notlike '*relative extra*') {
+    throw "Workshop file should win resolution and fail as non-directory: $fail"
+}
+$paths[[IO.Path]::Combine($fullWorkshop,'@CF')] = $false
+$baseFail = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 1 -or $baseFail -notlike '*@CF*') {
+    throw "Missing base mod should fail: $baseFail"
+}
+$noBaseOK = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $noBaseOK -notlike '*Check passed.*') {
+    throw "Missing base mod must be ignored when disabled: $noBaseOK"
+}
+if ([IO.Path]::DirectorySeparatorChar -eq [char]92) {
+    foreach ($incomplete in @('C:relative-mod','\relative-mod')) {
+        $fail = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -ExtraMods $incomplete -Mission $fullMission 6>&1) -join "`n"
+        if ($LASTEXITCODE -ne 1 -or $fail -notlike "*$incomplete*" -or $fail -notlike '*fully qualified*') {
+            throw "Ambiguous Windows path must fail with guidance: $fail"
+        }
+    }
 }
 'CHECK_ONLY_OK'
