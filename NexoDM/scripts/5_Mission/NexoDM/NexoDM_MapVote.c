@@ -438,14 +438,13 @@ class NexoDM_MapVote extends UIScriptedMenu
 
     protected string FormatVotes(int n)
     {
-        string result = string.Empty;
+        string key = "#STR_NEXODM_VOTE_VOTES";
         if (n == 1)
-        {
-            // R2: Widget.TranslateString(string) in scripts/1_core/proto/enwidgets.c:112.
-            result = "1 " + Widget.TranslateString("#STR_NEXODM_VOTE_VOTE");
-            return result;
-        }
-        result = n.ToString() + " " + Widget.TranslateString("#STR_NEXODM_VOTE_VOTES");
+            key = "#STR_NEXODM_VOTE_VOTE";
+
+        // R2: Widget.TranslateString(string) in scripts/1_core/proto/enwidgets.c:112.
+        string localizedTemplate = Widget.TranslateString(key);
+        string result = string.Format(localizedTemplate, n.ToString());
         return result;
     }
 }
