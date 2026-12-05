@@ -9,7 +9,7 @@ Fase de solo lectura: no cambia código del mod. Las citas `ruta:línea` las he 
 
 | API | Firma | Dónde | Nota |
 |---|---|---|---|
-| `CGame.GetWorldName` | `proto void GetWorldName(out string world_name);` y `string GetWorldName()` | `P:\scripts\3_Game\global\game.c:932-937` | Devuelve el nombre del mundo (`ChernarusPlus`, `enoch`, `deerisle`…). Con esto el servidor filtra `Maps[]` por `World` y descarta los que no casan con el mapa cargado. |
+| `CGame.GetWorldName` | `proto void GetWorldName(out string world_name);` y `string GetWorldName()` | `P:\scripts\3_Game\global\game.c:932-937` | Devuelve el nombre del mundo (`ChernarusPlus`, `enoch`, `deerisle`…). Con esto el servidor filtra `Maps[]` por `WorldName` y descarta los que no casan con el mapa cargado. |
 
 ### 1.2 LBmaster (no se reverifica: ya usado y probado en LFGungame)
 
@@ -70,8 +70,9 @@ Fuentes, por punto:
 - **Reparto de cada zona:**
   - todos los puntos están entre 20 y 110 m del centro y a ≥ 10 m entre ellos;
   - se agrupan en grupos separados elegidos por el punto más lejano;
-  - un grupo con menos de 4 puntos se descarta.
+  - en la muestra de esta nota se descartaron los grupos con menos de cuatro puntos. El script conserva los grupos no vacíos.
 - **Script:** `dev/tools/cp_spawns.py`.
+- El informe JSON de `cp_spawns.py` usa `World`. Si quieres usarlo en `config.json`, cambia esa clave a `WorldName` en cada objeto e incorpora el array resultante como valor de `Maps`, no como configuración completa. El servidor compara `WorldName` con el mundo cargado sin distinguir mayúsculas.
 
 | Mapa | Centro (clase de config.cpp) | Por qué |
 |---|---|---|

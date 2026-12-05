@@ -43,5 +43,8 @@ Los PBO y las firmas no se versionan (`.gitignore`).
 - Tests: `python -m unittest discover -s dev/tools` (suite de CI; no requiere DayZ).
 - `dev/tools/build.py` es de Windows y usa DayZ Tools con AddonBuilder en `-packonly`: genera un PBO en una carpeta temporal, verifica su contenido y solo entonces reemplaza `build/@NexoDM/addons/NexoDM.pbo`. Si AddonBuilder no está en la ruta por defecto de Steam, apunta la variable de entorno `DAYZ_TOOLS_BIN` al directorio `Bin` que contiene `AddonBuilder\AddonBuilder.exe`.
 - El empaquetado escribe salida local en `build/`; conviene hacerlo en una copia desechable del repositorio si solo se quiere comprobar que el PBO se genera.
+- Para diagnosticar un entorno de pruebas ya preparado en Windows, ejecuta desde la raíz: `.\dev\tools\dayz-test.ps1 -Mod NexoDM -Mode offline -Mission chernarus -CheckOnly`.
+  Comprueba que existen los requisitos del modo elegido, incluidos los directorios de los mods que usaría el lanzador y la unión de `Mods` hacia `!Workshop`. No crea ni repara nada, no empaqueta, y no arranca ni detiene DayZ. No comprueba el contenido de los PBO ni la compatibilidad entre mods.
+  `-Preflight` no es equivalente: puede preparar directorios, configuración y la unión local antes de salir.
 - Los lanzadores `dev/tools/client.bat`, `dev/tools/server.bat` y `dev/tools/offline.bat` son heredados y apuntan a `LFGungame`, no a NexoDM. No los uses para probar este mod.
 - Estas comprobaciones no cubren firma, compilación nativa, arranque del juego ni despliegue.
