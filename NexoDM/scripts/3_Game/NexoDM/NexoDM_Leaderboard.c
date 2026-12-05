@@ -49,8 +49,13 @@ class NexoDM_Leaderboard
         if (steamId == string.Empty)
             return;
 
-        NexoDM_LeaderboardEntry row = FindEntry(steamId);
-        if (!row)
+        int index = FindEntryIndex(steamId);
+        NexoDM_LeaderboardEntry row = null;
+        if (index >= 0)
+            row = m_Entries.Get(index);
+
+        bool added = !row;
+        if (added)
         {
             row = new NexoDM_LeaderboardEntry();
             row.steamId = steamId;
@@ -59,14 +64,31 @@ class NexoDM_Leaderboard
             row.kills = 0;
             row.rounds = 0;
             m_Entries.Insert(row);
+            index = m_Entries.Count() - 1;
         }
+
+        int oldPoints = row.points;
+        int oldKills = row.kills;
 
         row.points = row.points + gainedPoints;
         row.kills = row.kills + gainedKills;
         row.rounds = row.rounds + 1;
         if (playerName != string.Empty)
             row.name = playerName;
-        SortEntries();
+
+        bool scoreUnchanged = (row.points == oldPoints) && (row.kills == oldKills);
+        if (!added && scoreUnchanged)
+            return;
+
+        bool decreased = (row.points < oldPoints)
+            || (row.points == oldPoints && row.kills < oldKills);
+        if (!added && decreased)
+        {
+            SortEntries();
+            return;
+        }
+
+        RestoreRankAfterIncrease(index);
     }
 
     int GetCount()
@@ -314,16 +336,40 @@ class NexoDM_Leaderboard
         m_Entries = new array<ref NexoDM_LeaderboardEntry>();
     }
 
-    protected NexoDM_LeaderboardEntry FindEntry(string steamId)
+    protected int FindEntryIndex(string steamId)
     {
         int index = 0;
         for (index = 0; index < m_Entries.Count(); index = index + 1)
         {
             NexoDM_LeaderboardEntry row = m_Entries.Get(index);
             if (row && row.steamId == steamId)
-                return row;
+                return index;
         }
-        return null;
+        return -1;
+    }
+
+    protected NexoDM_LeaderboardEntry FindEntry(string steamId)
+    {
+        int index = FindEntryIndex(steamId);
+        if (index < 0)
+            return null;
+        return m_Entries.Get(index);
+    }
+
+    // The original slot stays fixed: each strict win swaps the displaced row back into it.
+    // This reproduces selection sort's tie order, unlike moving the changed row by insertion.
+    protected void RestoreRankAfterIncrease(int index)
+    {
+        int i = 0;
+        for (i = 0; i < index; i = i + 1)
+        {
+            if (IsBetterGlobal(m_Entries.Get(index), m_Entries.Get(i)))
+            {
+                NexoDM_LeaderboardEntry swap = m_Entries.Get(i);
+                m_Entries.Set(i, m_Entries.Get(index));
+                m_Entries.Set(index, swap);
+            }
+        }
     }
 
     protected void SortEntries()
