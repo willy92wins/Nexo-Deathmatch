@@ -430,9 +430,9 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         ]}), encoding="utf-8")
         self.map.write_text(normal_map_xml(), encoding="utf-8")
 
-    def invoke(self, *args):
+    def invoke(self, *args, output=None):
         return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest), *args],
+            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest if output is None else output), *args],
             cwd=self.roads.parent, capture_output=True, text=True, timeout=30,
         )
 
@@ -441,6 +441,33 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertIn(detail, result.stderr)
         self.assertEqual(self.dest.read_bytes(), b"previous output")
         self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest})
+
+    def test_cli_will_not_overwrite_either_input(self):
+        before = {p: p.read_bytes() for p in (self.roads, self.map, self.dest)}
+        for output, label in [(self.roads.name, "roads.json"), (self.map, "mapgrouppos.xml")]:
+            with self.subTest(output=output):
+                result = self.invoke("--full-maps", "--mapgrouppos", str(self.map), output=output)
+                try:
+                    self.assert_rejected(result, label)
+                    self.assertEqual(result.stdout, "")
+                    self.assertEqual({p: p.read_bytes() for p in before}, before)
+                finally:
+                    # Restore only these test-owned fixture bytes between subtests
+                    # so that both fail independently on the original revision.
+                    for path, data in before.items():
+                        path.write_bytes(data)
+
+    def test_cli_will_not_replace_an_existing_hard_link_to_input(self):
+        before = self.roads.read_bytes()
+        alias = self.roads.with_name("export hard link.json")
+        os.link(self.roads, alias)
+        result = self.invoke("--mapgrouppos", str(self.map), output=alias)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("roads.json", result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertTrue(os.path.samefile(self.roads, alias))
+        self.assertEqual(self.roads.read_bytes(), before)
+        self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest, alias})
 
     def test_explicit_map_with_spaces_both_flag_orders(self):
         option = ("--mapgrouppos", str(self.map))

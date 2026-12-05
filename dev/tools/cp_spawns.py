@@ -59,6 +59,28 @@ def die(msg):
     sys.exit(msg)
 
 
+def validate_distinct_output(roads, map_xml, destination):
+    """Reject an output that names either source, including path aliases."""
+    def _norm(path):
+        return os.path.normcase(os.path.realpath(path))
+
+    dest_norm = _norm(destination)
+    for label, src in (("roads.json", roads), ("mapgrouppos.xml", map_xml)):
+        same = _norm(src) == dest_norm
+        if not same:
+            try:
+                same = os.path.samefile(src, destination)
+            except OSError:
+                # A nonexistent output is normal. Leave I/O diagnostics to the readers/writer.
+                pass
+        if same:
+            sys.exit("destination aliases input %s: %s; choose a different output path"
+                     % (label, destination))
+
+
+validate_distinct_output(ROADS, MGP, OUT)
+
+
 def load_buildings(path):
     """Return [(name, x, z)] for every direct <group> child of the map root.
 
