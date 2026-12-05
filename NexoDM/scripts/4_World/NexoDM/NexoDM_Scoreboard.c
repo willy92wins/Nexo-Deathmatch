@@ -20,6 +20,7 @@ class NexoDM_Scoreboard extends UIScriptedMenu
     protected Widget m_RowsContainer;
     protected ref array<Widget> m_Rows;
     protected ref Timer m_RefreshTimer;
+    protected ref array<ref NexoDM_ScoreRow> m_LastSnapshot;
 
     void NexoDM_Scoreboard()
     {
@@ -61,6 +62,7 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
     override Widget Init()
     {
+        InvalidateCache();
         DayZGame game = GetGame();
         if (!game)
             return null;
@@ -111,6 +113,12 @@ class NexoDM_Scoreboard extends UIScriptedMenu
     void SetData(array<ref NexoDM_ScoreRow> rows)
     {
         if (!m_RowsContainer)
+        {
+            InvalidateCache();
+            return;
+        }
+
+        if (SnapshotEquals(rows))
             return;
 
         ClearRows();
@@ -129,6 +137,7 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         int ownBgColor = ARGB(230, 0, 0, 0);
         int ownTextColor = ARGB(255, 255, 0, 0);
 
+        bool bIncomplete = false;
         // Rows arrive ranked best-first (points, then fewer deaths, then earlier score).
         int index = 0;
         for (index = 0; index < rows.Count(); index = index + 1)
@@ -139,7 +148,10 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
             Widget row = GetGame().GetWorkspace().CreateWidgets(rowLayout, m_RowsContainer);
             if (!row)
+            {
+                bIncomplete = true;
                 continue;
+            }
 
             int rank = index + 1;
             string rankStr = rank.ToString();
@@ -168,10 +180,14 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
             m_Rows.Insert(row);
         }
+
+        if (!bIncomplete)
+            CommitSnapshot(rows);
     }
 
     protected void ClearRows()
     {
+        InvalidateCache();
         if (!m_Rows)
         {
             m_Rows = new array<Widget>;
@@ -190,6 +206,69 @@ class NexoDM_Scoreboard extends UIScriptedMenu
         }
         m_Rows.Clear();
     }
+
+    protected void InvalidateCache()
+    {
+        m_LastSnapshot = null;
+    }
+
+    // Identity by every visible field in order, holes (null rows) included as holes.
+    // A null candidate never matches (a null input must always go through the clear path).
+    protected bool SnapshotEquals(array<ref NexoDM_ScoreRow> rows)
+    {
+        if (!rows)
+            return false;
+        if (!m_LastSnapshot)
+            return false;
+
+        int count = rows.Count();
+        if (m_LastSnapshot.Count() != count)
+            return false;
+
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            NexoDM_ScoreRow a = m_LastSnapshot.Get(index);
+            NexoDM_ScoreRow b = rows.Get(index);
+            if (!a && !b)
+                continue;
+            if (!a || !b)
+                return false;
+            if (a.name != b.name) return false;
+            if (a.kills != b.kills) return false;
+            if (a.assists != b.assists) return false;
+            if (a.deaths != b.deaths) return false;
+            if (a.points != b.points) return false;
+            if (a.isMe != b.isMe) return false;
+        }
+
+        return true;
+    }
+
+    protected void CommitSnapshot(array<ref NexoDM_ScoreRow> rows)
+    {
+        array<ref NexoDM_ScoreRow> copy = new array<ref NexoDM_ScoreRow>;
+        int index = 0;
+        for (index = 0; index < rows.Count(); index = index + 1)
+        {
+            NexoDM_ScoreRow src = rows.Get(index);
+            if (!src)
+            {
+                copy.Insert(null);
+                continue;
+            }
+            NexoDM_ScoreRow dst = new NexoDM_ScoreRow();
+            dst.name = src.name;
+            dst.kills = src.kills;
+            dst.assists = src.assists;
+            dst.deaths = src.deaths;
+            dst.points = src.points;
+            dst.isMe = src.isMe;
+            copy.Insert(dst);
+        }
+        m_LastSnapshot = copy;
+    }
+
 
     protected void SetRowText(Widget root, string widgetName, string value)
     {
