@@ -3279,7 +3279,12 @@ class NexoDM_RoundManager : Managed
             NexoDM_PlayerEntry entry = m_PlayerEntries.GetElement(index);
             if (!entry || entry.role != NexoDM_Role.PARTICIPANT)
                 continue;
-            SendHudTop5To(FindPlayerBySteamId(entry.steamId));
+            PlayerBase player = FindPlayerBySteamId(entry.steamId);
+            if (!player)
+                continue;
+            PlayerIdentity identity = player.GetIdentity();
+            if (identity)
+                SendRankedHudTop5To(player, identity, ranked, rowCount);
         }
 #endif
     }
@@ -3298,6 +3303,13 @@ class NexoDM_RoundManager : Managed
         if (rowCount > 5)
             rowCount = 5;
 
+        SendRankedHudTop5To(player, identity, ranked, rowCount);
+#endif
+    }
+
+    protected void SendRankedHudTop5To(PlayerBase player, PlayerIdentity identity, array<NexoDM_PlayerEntry> ranked, int rowCount)
+    {
+#ifdef SERVER
         ScriptRPC rpc = new ScriptRPC();
         rpc.Write(rowCount);
         int index = 0;
