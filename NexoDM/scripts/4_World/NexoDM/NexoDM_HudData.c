@@ -59,6 +59,7 @@ class NexoDM_HudData
     protected ref array<ref NexoDM_HudTopRow> m_Top;
     protected ref array<ref NexoDM_HudGlobalRow> m_Global;
     protected int m_GlobalSerial;
+    protected int m_KillFeedGeneration;
     protected ref array<ref NexoDM_HudKillLine> m_KillsFeed;
 
     protected string m_RoundResultWinner;
@@ -97,6 +98,7 @@ class NexoDM_HudData
         m_Top = new array<ref NexoDM_HudTopRow>;
         m_Global = new array<ref NexoDM_HudGlobalRow>;
         m_GlobalSerial = 0;
+        m_KillFeedGeneration = 0;
         m_KillsFeed = new array<ref NexoDM_HudKillLine>;
         m_RoundResultWinner = string.Empty;
         m_RoundResultMap = string.Empty;
@@ -180,8 +182,7 @@ class NexoDM_HudData
         if (m_Global)
             m_Global.Clear();
         m_GlobalSerial = 0;
-        if (m_KillsFeed)
-            m_KillsFeed.Clear();
+        ClearKillFeed();
         m_RoundResultWinner = string.Empty;
         m_RoundResultMap = string.Empty;
         m_RoundResultKillsToWin = 0;
@@ -245,8 +246,7 @@ class NexoDM_HudData
         m_Rank = 0;
         if (m_Top)
             m_Top.Clear();
-        if (m_KillsFeed)
-            m_KillsFeed.Clear();
+        ClearKillFeed();
     }
 
     void SetRound(int secondsLeft, int killsToWin, bool active)
@@ -567,6 +567,18 @@ class NexoDM_HudData
         line.victimName = victimName;
         line.weaponClass = weaponClass;
         m_KillsFeed.Insert(line);
+    }
+
+    protected void ClearKillFeed()
+    {
+        if (m_KillsFeed)
+            m_KillsFeed.Clear();
+        m_KillFeedGeneration = m_KillFeedGeneration + 1;
+    }
+
+    int GetKillFeedGeneration()
+    {
+        return m_KillFeedGeneration;
     }
 
     int GetKillFeedCount()
