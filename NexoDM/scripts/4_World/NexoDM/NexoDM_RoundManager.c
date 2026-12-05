@@ -3010,7 +3010,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    protected void SendHudSelf(PlayerBase player, NexoDM_PlayerEntry entry)
+    protected void SendHudSelf(PlayerBase player, NexoDM_PlayerEntry entry, int rank = -1)
     {
 #ifdef SERVER
         if (!player || !entry)
@@ -3019,16 +3019,19 @@ class NexoDM_RoundManager : Managed
         if (!identity)
             return;
 
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
-        int rank = 0;
-        int index = 0;
-        for (index = 0; index < ranked.Count(); index = index + 1)
+        if (rank < 0)
         {
-            NexoDM_PlayerEntry row = ranked.Get(index);
-            if (row && row.steamId == entry.steamId)
+            array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+            rank = 0;
+            int index = 0;
+            for (index = 0; index < ranked.Count(); index = index + 1)
             {
-                rank = index + 1;
-                break;
+                NexoDM_PlayerEntry row = ranked.Get(index);
+                if (row && row.steamId == entry.steamId)
+                {
+                    rank = index + 1;
+                    break;
+                }
             }
         }
 
@@ -3079,6 +3082,7 @@ class NexoDM_RoundManager : Managed
     {
 #ifdef SERVER
         EnsureCollections();
+        map<string, int> rankBySteamId = null;
         int index = 0;
         for (index = 0; index < m_PlayerEntries.Count(); index = index + 1)
         {
@@ -3087,7 +3091,27 @@ class NexoDM_RoundManager : Managed
                 continue;
             if (!IsEntryOnline(entry))
                 continue;
-            SendHudSelf(FindPlayerBySteamId(entry.steamId), entry);
+            PlayerBase player = FindPlayerBySteamId(entry.steamId);
+            if (!player || !player.GetIdentity())
+                continue;
+            // Keep the ranking and membership snapshot local to this broadcast.
+            if (!rankBySteamId)
+            {
+                rankBySteamId = new map<string, int>;
+                array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+                int rankIndex = 0;
+                for (rankIndex = 0; rankIndex < ranked.Count(); rankIndex = rankIndex + 1)
+                {
+                    NexoDM_PlayerEntry rankedEntry = ranked.Get(rankIndex);
+                    if (rankedEntry && !rankBySteamId.Contains(rankedEntry.steamId))
+                        rankBySteamId.Set(rankedEntry.steamId, rankIndex + 1);
+                }
+            }
+
+            int rank = 0;
+            if (rankBySteamId.Contains(entry.steamId))
+                rank = rankBySteamId.Get(entry.steamId);
+            SendHudSelf(player, entry, rank);
         }
 #endif
     }
