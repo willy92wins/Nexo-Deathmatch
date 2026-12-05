@@ -52,6 +52,40 @@ class LayerCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("LAYER 3_Game uses Van5Mission:", result.stdout)
 
+    def test_multiline_comments_preserve_line_and_uppercase_extension(self):
+        target = self.mod / "3_Game" / "Local.C"
+        target.write_bytes(b"/* first\r\n second\r\n third */\r\nVan5Mission entry;\r\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        diagnostic = next(line for line in result.stdout.splitlines() if line.startswith("LAYER "))
+        self.assertTrue(diagnostic.endswith("Local.C:4"), diagnostic)
+
+    def test_ignores_class_like_sample_text(self):
+        (self.mod / "5_Mission" / "Sample.c").write_text(
+            '/*\nclass SampleComment {}\n*/\n'
+            'string sample = "\nclass SampleString {}\n";\n'
+            'class RealLocal {}\n',
+            encoding="utf-8",
+        )
+        (self.mod / "3_Game" / "Local.c").write_text(
+            "SampleComment a;\nSampleString b;\nRealLocal c;\n", encoding="utf-8",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("uses SampleComment", result.stdout)
+        self.assertNotIn("uses SampleString", result.stdout)
+        self.assertIn("uses RealLocal", result.stdout)
+
+    def test_comment_delimiters_inside_strings_do_not_hide_following_code(self):
+        (self.mod / "3_Game" / "Local.c").write_text(
+            'string sample = "example /*"; Van5Mission entry;\n'
+            'string label = "example */";\n',
+            encoding="utf-8",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Local.c:1", result.stdout)
+
     def test_missing_vanilla_root(self):
         missing = self.vanilla.with_name("absent-vanilla")
         result = self.run_check(missing)

@@ -34,14 +34,14 @@ def classes_in(folder):
     for base, _, files in os.walk(folder, onerror=_walk_error):
         for f in files:
             if f.lower().endswith(".c"):
-                names |= set(CLASS.findall(_read(os.path.join(base, f))))
+                names |= set(CLASS.findall(strip(_read(os.path.join(base, f)))))
     return names
 
 
 def strip(txt):
-    txt = re.sub(r"/\*.*?\*/", "", txt, flags=re.S)
-    txt = re.sub(r"//[^\n]*", "", txt)
-    return re.sub(r'"(?:\\.|[^"\\])*"', '""', txt)
+    """Mask comments and strings without moving the physical source lines."""
+    non_code = r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/'
+    return re.sub(non_code, lambda match: re.sub(r"[^\r\n]", " ", match.group()), txt, flags=re.S)
 
 
 def check_layer(root, layer, label):
@@ -69,7 +69,7 @@ def main():
     for layer, forbidden in higher.items():
         for base, _, files in os.walk(os.path.join(MOD, layer), onerror=_walk_error):
             for f in files:
-                if not f.endswith(".c"):
+                if not f.lower().endswith(".c"):
                     continue
                 path = os.path.join(base, f)
                 code = strip(_read(path))
