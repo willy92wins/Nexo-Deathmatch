@@ -1,5 +1,6 @@
 """Packaging gate tests; the fake builder cannot touch the real destination."""
 from pathlib import Path
+import hashlib
 import struct
 import subprocess
 import tempfile
@@ -18,7 +19,8 @@ def archive(prefix="NexoDM", entries=(("Config.cpp", b"alpha", 0),)):
     props += string("product") + string("dayz ugc") + string("prefix") + string(prefix) + string("")
     headers = b"".join(string(name) + struct.pack("<5I", mime, 0, 0, 0, len(body))
                        for name, body, mime in entries)
-    return props + headers + bytes(21) + b"".join(body for _, body, _ in entries) + bytes(21)
+    content = props + headers + bytes(21) + b"".join(body for _, body, _ in entries)
+    return content + b"\0" + hashlib.sha1(content, usedforsecurity=False).digest()
 
 
 class BuildGate(unittest.TestCase):
@@ -92,6 +94,24 @@ class BuildGate(unittest.TestCase):
 
     def test_invalid_footer(self):
         self.reject(archive()[:-1], "invalid PBO footer")
+
+    def test_bad_footer_checksum_preserves_previous_pbo(self):
+        candidate = bytearray(archive())
+        candidate[-1] ^= 1
+        self.reject(candidate, "PBO footer checksum mismatch")
+
+    def test_checksum_excludes_leading_footer_nul(self):
+        candidate = archive()
+        wrong = hashlib.sha1(candidate[:-20], usedforsecurity=False).digest()
+        self.reject(candidate[:-20] + wrong, "PBO footer checksum mismatch")
+
+    def test_checksum_covers_generated_bytes(self):
+        candidate = bytearray(archive(entries=(("Config.cpp", b"alpha", 0), ("texHeaders.bin", b"generated", 0))))
+        candidate[-22] ^= 1
+        self.reject(candidate, "PBO footer checksum mismatch")
+
+    def test_extra_footer_byte_still_rejected(self):
+        self.reject(archive() + b"x", "invalid PBO footer")
 
     def test_duplicate_entries(self):
         self.reject(archive(entries=(("CONFIG.cpp", b"alpha", 0), ("config.cpp", b"alpha", 0))), "duplicate PBO path")

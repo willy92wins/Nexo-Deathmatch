@@ -1,4 +1,5 @@
 """Pack NexoDM with AddonBuilder -packonly and verify before replacing the output."""
+import hashlib
 import os
 from pathlib import Path
 import struct
@@ -125,6 +126,17 @@ def validate_pbo(pbo, src, prefix):
         footer = stream.read(22)
         if len(footer) != 21 or footer[0] != 0:
             raise BuildError("invalid PBO footer")
+
+        # Hash the bytes before the NUL and SHA-1 trailer on the same handle.
+        remaining = stream.tell() - len(footer)
+        stream.seek(0)
+        digest = hashlib.sha1(usedforsecurity=False)
+        while remaining:
+            length = min(remaining, 1024 * 1024)
+            digest.update(read_exact(stream, length, "PBO checksum data"))
+            remaining -= length
+        if digest.digest() != footer[1:]:
+            raise BuildError("PBO footer checksum mismatch")
     return len(entries)
 
 
