@@ -814,8 +814,9 @@ class NexoDM_HUD : Managed
             string goalText = "";
             if (killsToWin > 0)
             {
-                string label = Widget.TranslateString("#STR_NEXODM_HUD_KILLS_LABEL");
-                goalText = data.GetKills().ToString() + " / " + killsToWin.ToString() + " " + label;
+                string localizedTemplate = Widget.TranslateString("#STR_NEXODM_HUD_KILLS_VALUE");
+                string value = data.GetKills().ToString() + " / " + killsToWin.ToString();
+                goalText = string.Format(localizedTemplate, value);
             }
             m_ClockGoal.SetText(goalText);
         }
@@ -1487,13 +1488,16 @@ class NexoDM_HUD : Managed
         {
             string mapName = data.GetRoundResultMap();
             int killsToWin = data.GetRoundResultKillsToWin();
-            string subText = "";
-            if (mapName != string.Empty && killsToWin > 0)
-                subText = mapName + " · " + killsToWin.ToString() + " " + Widget.TranslateString("#STR_NEXODM_HUD_KILLS_LABEL");
-            else if (mapName != string.Empty)
-                subText = mapName;
-            else if (killsToWin > 0)
-                subText = killsToWin.ToString() + " " + Widget.TranslateString("#STR_NEXODM_HUD_KILLS_LABEL");
+            string subText = mapName;
+            if (killsToWin > 0)
+            {
+                string localizedTemplate = Widget.TranslateString("#STR_NEXODM_HUD_KILLS_VALUE");
+                string localizedText = string.Format(localizedTemplate, killsToWin.ToString());
+                if (mapName != string.Empty)
+                    subText = mapName + " · " + localizedText;
+                else
+                    subText = localizedText;
+            }
             m_RoundSub.SetText(subText);
         }
         int total = data.GetRoundResultCount();
