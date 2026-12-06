@@ -19,6 +19,9 @@ class NexoDM_Constants
     static const string LEADERBOARD_TMP_PATH = "$profile:NexoDM\\leaderboard.json.tmp";
     static const string LEADERBOARD_BAK_PATH = "$profile:NexoDM\\leaderboard.json.bak";
     static const string LEADERBOARD_BROKEN_PATH = "$profile:NexoDM\\leaderboard.json.broken";
+    // Map won by the last vote before a scheduled restart. Read once by the first round after the
+    // restart and deleted; when it is missing the server starts on the first map, as before.
+    static const string NEXT_MAP_PATH = "$profile:NexoDM\\next_map.json";
 
     static const int DEFAULT_VERSION = 1;
     static const string DEFAULT_ADMIN = "CAMBIAR_STEAMID64";
@@ -36,6 +39,14 @@ class NexoDM_Constants
     static const int GLOBAL_TOP_SHOW_SEC = 10;
     static const int PLACE_BONUS_FIRST = 10;
     static const int DEFAULT_AUTOSTART_DELAY_VALUE = 20;
+    // Scheduled restart: written into a newly created config.json only. A config without the key
+    // keeps 0 (off), so updating the mod never starts shutting a server down on its own.
+    static const float DEFAULT_RESTART_AFTER_HOURS = 6.0;
+    // Time between the "restarting" chat message and RequestExit, so clients receive the message.
+    static const float RESTART_EXIT_DELAY_SEC = 5.0;
+    // Server performance line in the script log (average server FPS, uptime, players), used to
+    // choose RestartAfterHours from data. Seconds between lines.
+    static const float PERF_LOG_INTERVAL_SEC = 600.0;
     static const float DEFAULT_SPAWN_RADIUS = 3.0;
     // Spawn choice: every point is scored by its distance to the nearest living player or spawn
     // handed out in the last SPAWN_RECENT_MS, and the new spawn is drawn among the points that reach
@@ -158,6 +169,9 @@ class NexoDM_Constants
     static const string MSG_ROUND_STOPPED = "Juego de Armas detenido. / Match stopped.";
     static const string MSG_ROUND_START_REJECTED = "Ronda no iniciada: el config no es válido. Revisa el log del servidor. / Round not started: invalid config. Check the server log.";
     static const string MSG_ROUND_NEXT = "Siguiente mapa. / Next map.";
+    static const string MSG_RESTART_LAST_ROUND = "Última ronda: el servidor se reinicia al terminar. / Last round: the server restarts when it ends.";
+    static const string MSG_RESTART_AFTER_VOTE = "El servidor se reinicia al terminar la votación de mapa. / The server restarts when the map vote ends.";
+    static const string MSG_RESTART_NOW = "Reiniciando el servidor. Vuelve a entrar en un par de minutos. / Restarting the server. Reconnect in a couple of minutes.";
 
     // F3 p1: chat commands (renamed from gungame/gungamestop).
     static const string CHAT_CMD_START = "nexodm";

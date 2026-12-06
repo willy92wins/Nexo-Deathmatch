@@ -795,7 +795,8 @@ modded class PlayerBase
     protected void NexoDM_HandleHudRoundRPC(ParamsReadContext ctx)
     {
 #ifndef SERVER
-        Param3<int, int, int> payload = new Param3<int, int, int>(0, 0, 0);
+        // seconds left, KillsToWin, active 0/1, restart after this round 0/1.
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
         if (!ctx.Read(payload))
             return;
         if (payload.param1 < 0)
@@ -804,6 +805,8 @@ modded class PlayerBase
             return;
         if (payload.param3 != 0 && payload.param3 != 1)
             return;
+        if (payload.param4 != 0 && payload.param4 != 1)
+            return;
 
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
@@ -811,7 +814,10 @@ modded class PlayerBase
         bool active = false;
         if (payload.param3 == 1)
             active = true;
-        data.SetRound(payload.param1, payload.param2, active);
+        bool restartAfterRound = false;
+        if (payload.param4 == 1)
+            restartAfterRound = true;
+        data.SetRound(payload.param1, payload.param2, active, restartAfterRound);
 #endif
     }
 

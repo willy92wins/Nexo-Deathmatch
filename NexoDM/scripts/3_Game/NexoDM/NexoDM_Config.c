@@ -155,6 +155,10 @@ class NexoDM_Config
     bool KnifeOneHit;
     bool Autostart;
     int AutostartDelaySeconds;
+    // Scheduled server shutdown, in hours since the server started. Checked when the next round would
+    // start (after the results and the map vote), so a round is never cut. 0 = off, also when the key
+    // is missing. Needs Autostart; the host tool starts the server again after it exits.
+    float RestartAfterHours;
     // Testing only. 1 = kills of AI survivors/dummies (no player behind them) count for the participant
     // who kills them. 0 (default, also when the key is missing) = only participant deaths count.
     int TestMode;
@@ -231,6 +235,7 @@ class NexoDM_Config
         config.KnifeOneHit = true;
         config.Autostart = true;
         config.AutostartDelaySeconds = NexoDM_Constants.DEFAULT_AUTOSTART_DELAY_VALUE;
+        config.RestartAfterHours = NexoDM_Constants.DEFAULT_RESTART_AFTER_HOURS;
         config.TestMode = 0;
         config.EnableDeathcam = 1;
         config.ClothingPreset = NexoDM_Constants.DEFAULT_CLOTHING_PRESET;
@@ -449,6 +454,14 @@ class NexoDM_Config
 
         LogRule(NexoDM_Constants.RULE_AUTOSTART_DELAY_INVALID, AutostartDelaySeconds.ToString());
         return NexoDM_Constants.DEFAULT_AUTOSTART_DELAY_VALUE;
+    }
+
+    // Negative values count as 0 (off).
+    float GetRestartAfterHours()
+    {
+        if (RestartAfterHours > 0)
+            return RestartAfterHours;
+        return 0;
     }
 
     // Maps of the loaded world, filled by Validate(). Groups carry array<vector>, not the raw strings.

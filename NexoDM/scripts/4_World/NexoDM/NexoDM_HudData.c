@@ -48,6 +48,8 @@ class NexoDM_HudData
     protected int m_RoundSecondsAtRecv;
     protected int m_RoundRecvMs;
     protected int m_KillsToWin;
+    // The server restarts when this round ends: the HUD shows the notice under the clock.
+    protected bool m_RestartAfterRound;
 
     protected bool m_HasSelf;
     protected int m_Points;
@@ -91,6 +93,7 @@ class NexoDM_HudData
         m_RoundSecondsAtRecv = 0;
         m_RoundRecvMs = 0;
         m_KillsToWin = 0;
+        m_RestartAfterRound = false;
         m_HasSelf = false;
         m_Points = 0;
         m_Kills = 0;
@@ -174,6 +177,7 @@ class NexoDM_HudData
         m_RoundSecondsAtRecv = 0;
         m_RoundRecvMs = 0;
         m_KillsToWin = 0;
+        m_RestartAfterRound = false;
         m_HasSelf = false;
         m_Points = 0;
         m_Kills = 0;
@@ -252,8 +256,9 @@ class NexoDM_HudData
         ClearKillFeed();
     }
 
-    void SetRound(int secondsLeft, int killsToWin, bool active)
+    void SetRound(int secondsLeft, int killsToWin, bool active, bool restartAfterRound)
     {
+        m_RestartAfterRound = restartAfterRound;
         bool wasActive = m_RoundActive;
         int localLeft = GetRoundSecondsLeft();
         bool newRound = false;
@@ -299,6 +304,11 @@ class NexoDM_HudData
     int GetKillsToWin()
     {
         return m_KillsToWin;
+    }
+
+    bool IsRestartAfterRound()
+    {
+        return m_RestartAfterRound;
     }
 
     // Local countdown from the last HUD_ROUND. The server is not asked again each second.
