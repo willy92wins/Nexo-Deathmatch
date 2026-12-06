@@ -1807,12 +1807,17 @@ class NexoDM_RoundManager : Managed
             return;
 
         // R2: PlayerIdentity.GetPlayer() in scripts/3_game/gameplay.c:374-375.
+        map<string, PlayerBase> rosterByIdentity = null;
         PlayerBase target = PlayerBase.Cast(sender.GetPlayer());
         if (!target)
         {
             // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
             string steamId = sender.GetPlainId();
-            target = FindPlayerBySteamId(steamId);
+            if (steamId != string.Empty)
+            {
+                rosterByIdentity = BuildParticipantRosterByIdentity(GetGame());
+                rosterByIdentity.Find(steamId, target);
+            }
         }
 
         if (!target)
@@ -1837,8 +1842,18 @@ class NexoDM_RoundManager : Managed
         {
             NexoDM_PlayerEntry counted = m_PlayerEntries.GetElement(index);
             // F-01: only rank participants whose player is connected (no ghost rows).
-            if (counted && counted.role == NexoDM_Role.PARTICIPANT && IsEntryOnline(counted))
-                ranked.Insert(counted);
+            if (!counted || counted.role != NexoDM_Role.PARTICIPANT)
+                continue;
+            if (counted.steamId == string.Empty)
+                continue;
+            if (!rosterByIdentity)
+                rosterByIdentity = BuildParticipantRosterByIdentity(GetGame());
+            PlayerBase matched = null;
+            if (!rosterByIdentity.Find(counted.steamId, matched))
+                continue;
+            if (!matched || matched.IsPlayerDisconnected())
+                continue;
+            ranked.Insert(counted);
         }
 
         int a = 0;
@@ -1869,7 +1884,15 @@ class NexoDM_RoundManager : Managed
         for (a = 0; a < count; a = a + 1)
         {
             NexoDM_PlayerEntry entry = ranked.Get(a);
-            string name = GetPlayerName(entry.steamId);
+            string name = string.Empty;
+            PlayerBase namedPlayer = null;
+            rosterByIdentity.Find(entry.steamId, namedPlayer);
+            if (namedPlayer)
+            {
+                PlayerIdentity namedIdentity = namedPlayer.GetIdentity();
+                if (namedIdentity)
+                    name = namedIdentity.GetName();
+            }
             int rKills = entry.kills;
             int rAssists = entry.assists;
             int rDeaths = entry.deaths;
