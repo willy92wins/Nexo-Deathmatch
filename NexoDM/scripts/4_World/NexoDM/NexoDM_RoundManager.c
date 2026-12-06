@@ -36,6 +36,13 @@ class NexoDM_PlayerEntry : Managed
     }
 }
 
+// next_map.json (NexoDM_Constants.NEXT_MAP_PATH): the map the last vote before a scheduled restart
+// picked. Written right before RequestExit, read and deleted by the first round after the restart.
+class NexoDM_NextMapFile
+{
+    string MapName;
+}
+
 /*
 Round flow:
 IDLE | admin start or autostart with valid config | ACTIVE | every connected player becomes a participant, BeginRound.
@@ -69,6 +76,8 @@ class NexoDM_RoundManager : Managed
     // Spawns handed out in the last SPAWN_RECENT_MS (position + GetTime), see PickRandomSpawn.
     protected ref array<vector> m_RecentSpawnPos;
     protected ref array<int> m_RecentSpawnMs;
+    // Corpses of this round that still hold their weapons (see ScheduleCorpseAntiLoot); EndRound strips them.
+    protected ref array<PlayerBase> m_LootableCorpses;
     protected int m_ActiveMapIndex;
     protected int m_PreviousMapIndex;
     protected bool m_FreezeActive;
@@ -86,6 +95,25 @@ class NexoDM_RoundManager : Managed
     protected ref array<int> m_HudTop5Kills;
     protected ref array<int> m_HudTop5Deaths;
     protected ref array<int> m_HudTop5Assists;
+    // Scheduled restart (config RestartAfterHours): mission time when the server booted (this
+    // manager is created at MissionServer.OnInit), the shutdown latch and the exit timer.
+    protected int m_BootMs;
+    protected bool m_RestartRequested;
+    // Set when a round starts that may end past RestartAfterHours: the server restarts after it,
+    // whenever it ends, and its players see the notice on the HUD from the start.
+    protected bool m_RestartAfterThisRound;
+    protected ref Timer m_RestartTimer;
+    // next_map.json is read by the first round of this process only.
+    protected bool m_NextMapChecked;
+    // Server performance line (PERF_LOG_INTERVAL_SEC): frames and seconds since the last line, and
+    // the slowest frame in that window.
+    protected int m_PerfFrames;
+    protected float m_PerfSeconds;
+    protected float m_PerfWorstFrameSec;
+    // One GetPlayers snapshot shared by FindPlayerBySteamId inside a broadcast (BeginRosterScope /
+    // EndRosterScope). Null outside a scope, so every other caller reads the live list as before.
+    protected ref map<string, PlayerBase> m_RosterCache;
+    protected int m_RosterDepth;
 
     void NexoDM_RoundManager()
     {
@@ -118,6 +146,19 @@ class NexoDM_RoundManager : Managed
         m_HudTop5Kills = new array<int>;
         m_HudTop5Deaths = new array<int>;
         m_HudTop5Assists = new array<int>;
+        m_BootMs = 0;
+        // R2: GetGame() in scripts/3_game/gameplay.c:636; CGame.GetTime() in scripts/3_game/global/game.c:1535.
+        if (GetGame())
+            m_BootMs = GetGame().GetTime();
+        m_RestartRequested = false;
+        m_RestartAfterThisRound = false;
+        m_RestartTimer = new Timer();
+        m_NextMapChecked = false;
+        m_PerfFrames = 0;
+        m_PerfSeconds = 0;
+        m_PerfWorstFrameSec = 0;
+        m_RosterCache = null;
+        m_RosterDepth = 0;
 #endif
     }
 
@@ -239,6 +280,14 @@ class NexoDM_RoundManager : Managed
             return;
         }
 
+        // A scheduled restart is shutting the server down: no round starts in the last seconds.
+        if (m_RestartRequested)
+        {
+            string restartingMessage = "start ignored: server restart in progress";
+            LogRound(restartingMessage);
+            return;
+        }
+
         StopTimer(m_EndStateTimer);
         // A start (manual or automatic) consumes any armed autostart attempt; ReturnToIdle
         // re-arms the unsupervised loop when the round is over.
@@ -288,7 +337,12 @@ class NexoDM_RoundManager : Managed
         m_SpawnRoundRobinIdx = -1;
         EnrollConnectedParticipants();
         m_State = NexoDM_State.ACTIVE;
+        // First round after a scheduled restart: the map the last vote picked. Before the vote
+        // result, which is empty on a fresh server anyway.
+        ConsumeNextMapFile();
         ApplyMapVoteResult();
+        // Before BeginRound, so the round packets it sends already carry the restart notice.
+        MarkLastRoundIfRestartDue();
         BeginRound();
         string startedMessage = "round entered active";
         LogRound(startedMessage);
@@ -350,6 +404,8 @@ class NexoDM_RoundManager : Managed
             }
         }
 
+        // One player list for the end-of-round broadcasts and the two per-participant loops below.
+        BeginRosterScope();
         if (wasActive)
         {
             // Winner announce must run while entries still exist; ReturnToIdle
@@ -365,6 +421,7 @@ class NexoDM_RoundManager : Managed
             BroadcastRoundResult(finishedMapName, winnerSteamId, reason);
             BroadcastGlobalTop10();
             OpenMapVote();
+            AnnounceRestartAfterVoteIfDue();
         }
 
         // #6: strip weapons/mags/ammo from every connected participant now, so
@@ -381,6 +438,8 @@ class NexoDM_RoundManager : Managed
             if (wipePlayer)
                 WipeWeaponsOnly(wipePlayer);
         }
+        // Same for the corpses of this round that can still be looted.
+        StripLootableCorpses();
 
         // Drop the synced participant role so the scoreboard gate closes with the round.
         EnsureCollections();
@@ -394,6 +453,7 @@ class NexoDM_RoundManager : Managed
                 ApplyRoleToOnlinePlayer(roleSteamId, NexoDM_Role.NONE);
             }
         }
+        EndRosterScope();
 
         string safeReason = reason;
         if (safeReason == string.Empty)
@@ -806,7 +866,8 @@ class NexoDM_RoundManager : Managed
         // cam; only the corpse anti-loot runs.
         if (ConsumeRoundResetDeath(victim, victimId))
         {
-            ScheduleCorpseAntiLoot(victim);
+            bool resetCorpseLootable = false;
+            ScheduleCorpseAntiLoot(victim, resetCorpseLootable);
             return;
         }
 
@@ -952,12 +1013,13 @@ class NexoDM_RoundManager : Managed
             victimEntry.damagedBy.Clear();
         }
 
-        // Anti-loot: strip firearms/mags/ammo from the corpse now and
-        // sweep any dropped on the ground shortly after, so the round weapon can't be looted.
-        // Participants only. The knife (everyone has one), clothing and
-        // the body are kept - WipeWeaponsOnly preserves the knife via ShouldDeleteWeaponLoadoutItem.
-        // Also runs when identity is already gone (logout death).
-        ScheduleCorpseAntiLoot(victim);
+        // Corpse: a death in an ACTIVE round leaves a lootable body until it is deleted; any other
+        // death is stripped of firearms/mags/ammo 1 s after death (the knife is kept, see
+        // ShouldDeleteWeaponLoadoutItem). Also runs when identity is already gone (logout death).
+        bool corpseLootable = false;
+        if (m_State == NexoDM_State.ACTIVE)
+            corpseLootable = true;
+        ScheduleCorpseAntiLoot(victim, corpseLootable);
 
         // F3 p4: deferred to the end so death cleanup above is already scheduled.
         if (roundEndsByKills)
@@ -1006,20 +1068,34 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    // Strip the corpse now, sweep the ground at 2 s, and delete the body only after the killer
-    // camera can finish: max(10 s, RespawnDelay + 5 s).
-    protected void ScheduleCorpseAntiLoot(PlayerBase victim)
+    // lootable: the corpse keeps its weapons, mags and ammo (and so does the ground around it) until
+    // the body is deleted at max(CORPSE_LOOT_SECONDS, RespawnDelay + 5 s); EndRound strips it earlier
+    // if the round ends first. Otherwise strip the corpse at 1 s, sweep the ground at 2 s, and delete
+    // the body only after the killer camera can finish: max(10 s, RespawnDelay + 5 s).
+    // A strip waits 1 s: deleting the weapons in the death tick races hand/weapon events the
+    // victim's client (and remote clients) still have in flight for those items. Client crash
+    // 2026-12-05 00:47 (HandEventTake.CanPerformEventEx, scripts/3_game/systems/inventory/hand_events.c:240,
+    // null item 25 ms after death) and the remote "OnEventForRemoteWeapon - no entity in hands" errors.
+    protected void ScheduleCorpseAntiLoot(PlayerBase victim, bool lootable)
     {
 #ifdef SERVER
         if (!victim)
             return;
 
         vector deathPos = victim.GetPosition();
-        WipeWeaponsOnly(victim);
-        // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
-        GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, deathPos);
-
         int holdSeconds = 10;
+        if (lootable)
+        {
+            holdSeconds = NexoDM_Constants.CORPSE_LOOT_SECONDS;
+            TrackLootableCorpse(victim);
+        }
+        else
+        {
+            // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
+            GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(WipeCorpseWeapons, 1000, false, victim);
+            GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, deathPos);
+        }
+
         if (m_Config)
         {
             // R2: NexoDM_Config.GetRespawnDelay() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:298.
@@ -1029,6 +1105,74 @@ class NexoDM_RoundManager : Managed
         }
         int delayMs = holdSeconds * 1000;
         GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathFinal, delayMs, false, victim, deathPos);
+#endif
+    }
+
+    protected void TrackLootableCorpse(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+        if (!m_LootableCorpses)
+            m_LootableCorpses = new array<PlayerBase>();
+
+        // Bodies deleted meanwhile leave null entries behind.
+        int pruneIndex = m_LootableCorpses.Count() - 1;
+        while (pruneIndex >= 0)
+        {
+            if (!m_LootableCorpses.Get(pruneIndex))
+            {
+                // R2: array.Remove(int) in scripts/1_core/proto/enscript.c:463.
+                m_LootableCorpses.Remove(pruneIndex);
+            }
+            pruneIndex = pruneIndex - 1;
+        }
+
+        // R2: array.Find(T) / array.Insert(T) in scripts/1_core/proto/enscript.c:394 / :407.
+        if (m_LootableCorpses.Find(corpse) < 0)
+            m_LootableCorpses.Insert(corpse);
+#endif
+    }
+
+    protected void ForgetLootableCorpse(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+        if (!m_LootableCorpses)
+            return;
+        int corpseSlot = m_LootableCorpses.Find(corpse);
+        if (corpseSlot >= 0)
+            m_LootableCorpses.Remove(corpseSlot);
+#endif
+    }
+
+    // EndRound: the corpses of the round that can still be looted lose their firearms/mags/ammo at
+    // 1 s and the ground around them is swept at 2 s, so nothing of this round is looted in the next
+    // one. The delay is the one ScheduleCorpseAntiLoot uses: the round-ending kill calls this in its
+    // own death tick. Each body is still deleted by its scheduled CleanupDeathFinal.
+    protected void StripLootableCorpses()
+    {
+#ifdef SERVER
+        if (!m_LootableCorpses)
+            return;
+
+        int corpseIndex = 0;
+        for (corpseIndex = 0; corpseIndex < m_LootableCorpses.Count(); corpseIndex = corpseIndex + 1)
+        {
+            PlayerBase corpse = m_LootableCorpses.Get(corpseIndex);
+            if (!corpse)
+                continue;
+            // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+            if (corpse.IsAlive())
+                continue;
+            vector corpsePos = corpse.GetPosition();
+            // R2: ScriptCallQueue.CallLater(func,int,bool,...) pattern in scripts/2_gamelib/tools.c:46.
+            GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(WipeCorpseWeapons, 1000, false, corpse);
+            GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(CleanupDeathSite, 2000, false, corpsePos);
+        }
+        // R2: array.Clear() in scripts/1_core/proto/enscript.c:385.
+        m_LootableCorpses.Clear();
 #endif
     }
 
@@ -1161,6 +1305,23 @@ class NexoDM_RoundManager : Managed
     // stray firearms/mags/ammo once more around the body's settled position - a ragdolled body
     // and its flung weapon can end up far from where the kill registered. Intentionally has no
     // round-state guard: a corpse from a round that just ended still gets removed.
+    // Delayed anti-loot strip of a corpse (ScheduleCorpseAntiLoot). The corpse may be gone already.
+    void WipeCorpseWeapons(PlayerBase corpse)
+    {
+#ifdef SERVER
+        if (!corpse)
+            return;
+
+        // Never strip a living character (paranoia guard; the ref is captured at kill time).
+        // R2: Object.IsAlive() in scripts/3_game/entities/object.c:523.
+        if (corpse.IsAlive())
+            return;
+
+        WipeWeaponsOnly(corpse);
+        NexoDM_Debug.Log("corpse weapons wiped 1s after death");
+#endif
+    }
+
     void CleanupDeathFinal(PlayerBase corpse, vector deathPos)
     {
 #ifdef SERVER
@@ -1177,6 +1338,7 @@ class NexoDM_RoundManager : Managed
                 return;
 
             sweepPos = corpse.GetPosition();
+            ForgetLootableCorpse(corpse);
             // Recursive delete (attachments/cargo first, then the body) - same helper the
             // weapon wipe uses, valid for any entity tree.
             DeleteWeaponLoadoutEntityTree(corpse, game);
@@ -1645,12 +1807,17 @@ class NexoDM_RoundManager : Managed
             return;
 
         // R2: PlayerIdentity.GetPlayer() in scripts/3_game/gameplay.c:374-375.
+        map<string, PlayerBase> rosterByIdentity = null;
         PlayerBase target = PlayerBase.Cast(sender.GetPlayer());
         if (!target)
         {
             // R2: PlayerIdentity.GetPlainId() in scripts/3_game/gameplay.c:370.
             string steamId = sender.GetPlainId();
-            target = FindPlayerBySteamId(steamId);
+            if (steamId != string.Empty)
+            {
+                rosterByIdentity = BuildParticipantRosterByIdentity(GetGame());
+                rosterByIdentity.Find(steamId, target);
+            }
         }
 
         if (!target)
@@ -1675,8 +1842,18 @@ class NexoDM_RoundManager : Managed
         {
             NexoDM_PlayerEntry counted = m_PlayerEntries.GetElement(index);
             // F-01: only rank participants whose player is connected (no ghost rows).
-            if (counted && counted.role == NexoDM_Role.PARTICIPANT && IsEntryOnline(counted))
-                ranked.Insert(counted);
+            if (!counted || counted.role != NexoDM_Role.PARTICIPANT)
+                continue;
+            if (counted.steamId == string.Empty)
+                continue;
+            if (!rosterByIdentity)
+                rosterByIdentity = BuildParticipantRosterByIdentity(GetGame());
+            PlayerBase matched = null;
+            if (!rosterByIdentity.Find(counted.steamId, matched))
+                continue;
+            if (!matched || matched.IsPlayerDisconnected())
+                continue;
+            ranked.Insert(counted);
         }
 
         int a = 0;
@@ -1707,7 +1884,15 @@ class NexoDM_RoundManager : Managed
         for (a = 0; a < count; a = a + 1)
         {
             NexoDM_PlayerEntry entry = ranked.Get(a);
-            string name = GetPlayerName(entry.steamId);
+            string name = string.Empty;
+            PlayerBase namedPlayer = null;
+            rosterByIdentity.Find(entry.steamId, namedPlayer);
+            if (namedPlayer)
+            {
+                PlayerIdentity namedIdentity = namedPlayer.GetIdentity();
+                if (namedIdentity)
+                    name = namedIdentity.GetName();
+            }
             int rKills = entry.kills;
             int rAssists = entry.assists;
             int rDeaths = entry.deaths;
@@ -1898,8 +2083,9 @@ class NexoDM_RoundManager : Managed
     // Spawn choice (see SPAWN_FAR_FRACTION). Distances are measured to every living
     // player and from every spawn handed out in the last SPAWN_RECENT_MS (a character being created
     // is not in GetPlayers yet, and at round start everybody is placed within the same second).
-    // Picks at random among the far points, leaving out the one used last; if that leaves none,
-    // the one farthest from everybody. ignorePlayer: the living character being moved, if any.
+    // Picks at random among the far points (never closer than SPAWN_SAFE_DISTANCE_M), leaving out the
+    // one used last; if that leaves none, the one farthest from everybody. ignorePlayer: the living
+    // character being moved, if any.
     protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)
     {
         DayZGame game = GetGame();
@@ -1966,6 +2152,11 @@ class NexoDM_RoundManager : Managed
         // distance away from everybody, never the point used last. With nobody alive every point
         // ties, so the draw is over the whole map.
         float farSq = bestDistSq * NexoDM_Constants.SPAWN_FAR_FRACTION * NexoDM_Constants.SPAWN_FAR_FRACTION;
+        // Never closer than SPAWN_SAFE_DISTANCE_M while some point is that far. When none is, no point
+        // passes the draw and the farthest one is used below.
+        float safeSq = NexoDM_Constants.SPAWN_SAFE_DISTANCE_M * NexoDM_Constants.SPAWN_SAFE_DISTANCE_M;
+        if (farSq < safeSq)
+            farSq = safeSq;
         int flatIndex = 0;
         for (flatIndex = 0; flatIndex < totalPoints; flatIndex = flatIndex + 1)
         {
@@ -2900,6 +3091,17 @@ class NexoDM_RoundManager : Managed
             return;
         }
 
+        // Scheduled restart: decided here, between rounds (results and map vote are over), so a
+        // round is never cut. The host tool starts the server again after it exits.
+        bool restartNow = m_RestartAfterThisRound;
+        if (!restartNow)
+            restartNow = IsRestartDue(0);
+        if (restartNow)
+        {
+            BeginScheduledRestart();
+            return;
+        }
+
         string firingMessage = "autostart firing";
         LogRound(firingMessage);
         StartGame();
@@ -2908,6 +3110,268 @@ class NexoDM_RoundManager : Managed
         // live config fix resumes the unsupervised loop without waiting for the next restart.
         if (m_State == NexoDM_State.IDLE)
             ScheduleAutostartIfEnabled("retry after rejected start");
+#endif
+    }
+
+    // Hours since the server booted (mission time).
+    protected float GetUptimeHours()
+    {
+        DayZGame game = GetGame();
+        if (!game)
+            return 0;
+
+        // R2: CGame.GetTime() in scripts/3_game/global/game.c:1535.
+        int elapsedMs = game.GetTime() - m_BootMs;
+        float hours = elapsedMs;
+        hours = hours / 3600000.0;
+        return hours;
+    }
+
+    // True when RestartAfterHours is on and the uptime reaches it within extraSeconds.
+    protected bool IsRestartDue(float extraSeconds)
+    {
+        if (!m_Config)
+            return false;
+
+        float limitHours = m_Config.GetRestartAfterHours();
+        if (limitHours <= 0)
+            return false;
+
+        float extraHours = extraSeconds / 3600.0;
+        float uptimeHours = GetUptimeHours() + extraHours;
+        if (uptimeHours < limitHours)
+            return false;
+
+        return true;
+    }
+
+    // EndRound of a finished round: tell the players the server goes down when this vote ends.
+    // Same moment OnAutostartTimer will check (Autostart delay after the round returns to idle).
+    protected void AnnounceRestartAfterVoteIfDue()
+    {
+#ifdef SERVER
+        if (!m_Config)
+            return;
+
+        if (!m_Config.GetAutostart())
+            return;
+
+        bool restartAfterVote = m_RestartAfterThisRound;
+        if (!restartAfterVote)
+        {
+            float delaySeconds = m_Config.GetAutostartDelaySeconds();
+            restartAfterVote = IsRestartDue(delaySeconds);
+        }
+        if (!restartAfterVote)
+            return;
+
+        NexoDM_AnnounceBus.Raise(null, NexoDM_Constants.MSG_RESTART_AFTER_VOTE, true);
+        string warnMessage = "scheduled restart after this map vote";
+        LogRound(warnMessage);
+#endif
+    }
+
+    // StartGame: the round starting now is the last one when it may end (full RoundDuration plus
+    // the Autostart delay) at or past RestartAfterHours. Then the server restarts after it whatever
+    // way it ends (time or kills), so the notice is never wrong; the restart can come up to one
+    // round before RestartAfterHours.
+    protected void MarkLastRoundIfRestartDue()
+    {
+#ifdef SERVER
+        if (m_RestartAfterThisRound)
+            return;
+        if (!m_Config)
+            return;
+        if (!m_Config.GetAutostart())
+            return;
+
+        float roundSeconds = m_Config.GetRoundDuration();
+        float delaySeconds = m_Config.GetAutostartDelaySeconds();
+        if (!IsRestartDue(roundSeconds + delaySeconds))
+            return;
+
+        m_RestartAfterThisRound = true;
+        NexoDM_AnnounceBus.Raise(null, NexoDM_Constants.MSG_RESTART_LAST_ROUND, true);
+        string lastRoundMessage = "scheduled restart after this round";
+        LogRound(lastRoundMessage);
+#endif
+    }
+
+    // Between rounds only (OnAutostartTimer). Keeps the voted map for the next boot, tells the
+    // players and exits after RESTART_EXIT_DELAY_SEC so the chat message reaches them.
+    protected void BeginScheduledRestart()
+    {
+#ifdef SERVER
+        if (m_RestartRequested)
+            return;
+
+        m_RestartRequested = true;
+        // The vote that just closed picks the map the server starts on after the restart.
+        ApplyMapVoteResult();
+        SaveNextMapFile();
+
+        float uptimeHours = GetUptimeHours();
+        float exitDelay = NexoDM_Constants.RESTART_EXIT_DELAY_SEC;
+        string restartMessage = "scheduled restart: uptime ";
+        restartMessage = restartMessage + uptimeHours.ToString();
+        restartMessage = restartMessage + " h, exit in ";
+        restartMessage = restartMessage + exitDelay.ToString();
+        restartMessage = restartMessage + " s";
+        LogRound(restartMessage);
+
+        NexoDM_AnnounceBus.Raise(null, NexoDM_Constants.MSG_RESTART_NOW, true);
+
+        EnsureTimers();
+        StopTimer(m_RestartTimer);
+        string exitCallback = "OnRestartExitTimer";
+        // R2: Timer.Run(float,Managed,string,Param,bool) in scripts/3_game/tools/tools.c:595.
+        m_RestartTimer.Run(exitDelay, this, exitCallback, NULL, false);
+#endif
+    }
+
+    void OnRestartExitTimer()
+    {
+#ifdef SERVER
+        if (!CanMutateState())
+            return;
+
+        string exitMessage = "scheduled restart: RequestExit";
+        LogRound(exitMessage);
+        // R2: CGame.RequestExit(int) in scripts/3_game/global/game.c:218.
+        GetGame().RequestExit(0);
+#endif
+    }
+
+    protected void SaveNextMapFile()
+    {
+#ifdef SERVER
+        NexoDM_ParsedMap nextMap = GetActiveMap();
+        if (!nextMap)
+            return;
+
+        NexoDM_NextMapFile document = new NexoDM_NextMapFile();
+        document.MapName = nextMap.Name;
+        string errorMessage;
+        // R2: JsonFileLoader<T>.SaveFile(string,T,out string) in scripts/3_game/tools/jsonfileloader.c:42.
+        if (!JsonFileLoader<NexoDM_NextMapFile>.SaveFile(NexoDM_Constants.NEXT_MAP_PATH, document, errorMessage))
+        {
+            LogRule("W_NEXT_MAP_SAVE", errorMessage);
+            return;
+        }
+
+        string savedMessage = "next map saved for the restart: ";
+        savedMessage = savedMessage + nextMap.Name;
+        LogRound(savedMessage);
+#endif
+    }
+
+    // First round of this process: start on the map saved by a scheduled restart. The file is
+    // deleted once read, so a later crash restart starts on the first map, as before.
+    protected void ConsumeNextMapFile()
+    {
+#ifdef SERVER
+        if (m_NextMapChecked)
+            return;
+
+        m_NextMapChecked = true;
+        // R2: FileExist(string) in scripts/1_core/proto/ensystem.c:397.
+        if (!FileExist(NexoDM_Constants.NEXT_MAP_PATH))
+            return;
+
+        NexoDM_NextMapFile document = new NexoDM_NextMapFile();
+        string errorMessage;
+        // R2: JsonFileLoader<T>.LoadFile(string,out T,out string) in scripts/3_game/tools/jsonfileloader.c:7.
+        bool loaded = JsonFileLoader<NexoDM_NextMapFile>.LoadFile(NexoDM_Constants.NEXT_MAP_PATH, document, errorMessage);
+        // R2: DeleteFile(string) in scripts/1_core/proto/ensystem.c:528.
+        DeleteFile(NexoDM_Constants.NEXT_MAP_PATH);
+        if (!loaded)
+        {
+            LogRule("W_NEXT_MAP_UNREADABLE", errorMessage);
+            return;
+        }
+        if (!document)
+            return;
+        if (!m_Config)
+            return;
+
+        // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
+        array<ref NexoDM_ParsedMap> maps = m_Config.GetValidMaps();
+        if (!maps)
+            return;
+
+        int index = 0;
+        for (index = 0; index < maps.Count(); index = index + 1)
+        {
+            NexoDM_ParsedMap candidate = maps.Get(index);
+            if (!candidate)
+                continue;
+            if (candidate.Name != document.MapName)
+                continue;
+
+            m_ActiveMapIndex = index;
+            string restoredMessage = "next map after restart: ";
+            restoredMessage = restoredMessage + candidate.Name;
+            LogRound(restoredMessage);
+            return;
+        }
+
+        string missingMessage = "saved map is not in the config: ";
+        missingMessage = missingMessage + document.MapName;
+        LogRule("W_NEXT_MAP_MISSING", missingMessage);
+#endif
+    }
+
+    // Every server frame (MissionServer.OnUpdate). Counts frames and writes one performance line
+    // every PERF_LOG_INTERVAL_SEC, the data for choosing RestartAfterHours.
+    void OnServerUpdate(float timeslice)
+    {
+#ifdef SERVER
+        m_PerfFrames = m_PerfFrames + 1;
+        m_PerfSeconds = m_PerfSeconds + timeslice;
+        if (timeslice > m_PerfWorstFrameSec)
+            m_PerfWorstFrameSec = timeslice;
+
+        if (m_PerfSeconds < NexoDM_Constants.PERF_LOG_INTERVAL_SEC)
+            return;
+
+        LogServerPerf();
+        m_PerfFrames = 0;
+        m_PerfSeconds = 0;
+        m_PerfWorstFrameSec = 0;
+#endif
+    }
+
+    protected void LogServerPerf()
+    {
+#ifdef SERVER
+        float averageFps = 0;
+        if (m_PerfSeconds > 0)
+        {
+            averageFps = m_PerfFrames;
+            averageFps = averageFps / m_PerfSeconds;
+        }
+        float worstFrameMs = m_PerfWorstFrameSec * 1000.0;
+        float uptimeHours = GetUptimeHours();
+
+        int playerCount = 0;
+        DayZGame game = GetGame();
+        if (game)
+        {
+            array<Man> players = new array<Man>();
+            // R2: DayZGame.GetPlayers(out array<Man>) in scripts/3_game/global/game.c:947.
+            game.GetPlayers(players);
+            playerCount = players.Count();
+        }
+
+        string line = "perf: avg server fps ";
+        line = line + averageFps.ToString();
+        line = line + ", worst frame ms ";
+        line = line + worstFrameMs.ToString();
+        line = line + ", uptime h ";
+        line = line + uptimeHours.ToString();
+        line = line + ", players ";
+        line = line + playerCount.ToString();
+        LogRound(line);
 #endif
     }
 
@@ -3127,7 +3591,11 @@ class NexoDM_RoundManager : Managed
         int activeFlag = 0;
         if (m_State == NexoDM_State.ACTIVE)
             activeFlag = 1;
-        Param3<int, int, int> payload = new Param3<int, int, int>(HudRoundSecondsLeft(), HudKillsToWin(), activeFlag);
+        // 1 = the server restarts after this round: the HUD shows the notice under the clock.
+        int restartFlag = 0;
+        if (m_RestartAfterThisRound)
+            restartFlag = 1;
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(HudRoundSecondsLeft(), HudKillsToWin(), activeFlag, restartFlag);
         ScriptRPC rpc = new ScriptRPC();
         // R2: Serializer.Write(void) in scripts/1_core/proto/serializer.c:57.
         rpc.Write(payload);
@@ -3223,8 +3691,10 @@ class NexoDM_RoundManager : Managed
             return;
 
         // IsEntryOnline now skips IsPlayerDisconnected, so top 5 and ranks drop this player.
+        BeginRosterScope();
         RequestHudTop5();
         BroadcastHudSelf();
+        EndRosterScope();
 #endif
     }
 
@@ -3314,10 +3784,13 @@ class NexoDM_RoundManager : Managed
             victimName = victimEntry.playerName;
 
         string weaponClass = HudWeaponClass(killerObject, creditedKiller, victimEntry, killerId);
+        // One player list for the three broadcasts of this kill.
+        BeginRosterScope();
         BroadcastHudKill(killerName, victimName, weaponClass);
         // Points changed: every participant's rank may have moved.
         BroadcastHudSelf();
         RequestHudTop5();
+        EndRosterScope();
 #endif
     }
 
@@ -3420,7 +3893,9 @@ class NexoDM_RoundManager : Managed
         m_HudTop5Pending = false;
         if (m_State != NexoDM_State.ACTIVE && m_State != NexoDM_State.ENDED)
             return;
+        BeginRosterScope();
         BroadcastHudTop5();
+        EndRosterScope();
 #endif
     }
 
@@ -4237,11 +4712,43 @@ class NexoDM_RoundManager : Managed
         return false;
     }
 
+    // Broadcast scope: every FindPlayerBySteamId until the matching EndRosterScope reads one
+    // GetPlayers snapshot. Only around synchronous code that sends data and creates or deletes no
+    // player. Nested scopes reuse the outer snapshot.
+    protected void BeginRosterScope()
+    {
+#ifdef SERVER
+        if (m_RosterDepth == 0)
+            m_RosterCache = BuildParticipantRosterByIdentity(GetGame());
+        m_RosterDepth = m_RosterDepth + 1;
+#endif
+    }
+
+    protected void EndRosterScope()
+    {
+#ifdef SERVER
+        if (m_RosterDepth > 0)
+            m_RosterDepth = m_RosterDepth - 1;
+        if (m_RosterDepth == 0)
+            m_RosterCache = null;
+#endif
+    }
+
     protected PlayerBase FindPlayerBySteamId(string steamId)
     {
 #ifdef SERVER
         if (steamId == string.Empty)
             return null;
+
+        // Inside a broadcast: same answer from the snapshot (first player with this id in
+        // GetPlayers order, see BuildParticipantRosterByIdentity) without a new GetPlayers.
+        if (m_RosterCache)
+        {
+            PlayerBase cached = null;
+            if (m_RosterCache.Find(steamId, cached))
+                return cached;
+            return null;
+        }
 
         DayZGame game = GetGame();
         if (!game)
@@ -4396,6 +4903,8 @@ class NexoDM_RoundManager : Managed
             m_AutostartTimer = new Timer();
         if (!m_ZoneTimer)
             m_ZoneTimer = new Timer();
+        if (!m_RestartTimer)
+            m_RestartTimer = new Timer();
     }
 
     protected void StopTimer(Timer timer)

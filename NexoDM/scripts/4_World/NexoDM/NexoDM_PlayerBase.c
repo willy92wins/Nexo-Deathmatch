@@ -9,6 +9,8 @@ modded class PlayerBase
     int m_NexoDM_SentWater;
     int m_NexoDM_SentFood;
     int m_NexoDM_KoStartMs;
+    // True only while vanilla OnUnconsciousStart runs: CanDropEntity then keeps the item in hands.
+    protected bool m_NexoDM_KoKeepHands;
 
     void PlayerBase()
     {
@@ -25,6 +27,7 @@ modded class PlayerBase
         m_NexoDM_SentWater = -1;
         m_NexoDM_SentFood = -1;
         m_NexoDM_KoStartMs = 0;
+        m_NexoDM_KoKeepHands = false;
     }
 
     // R2: PlayerBase.OnScheduledTick(float) in scripts/4_world/entities/manbase/playerbase.c:3007.
@@ -171,6 +174,19 @@ modded class PlayerBase
         super.EEDelete(parent);
     }
 
+    // R2: PlayerBase.CanDropEntity(notnull EntityAI) in scripts/4_world/entities/manbase/playerbase.c:1010.
+    override bool CanDropEntity(notnull EntityAI item)
+    {
+        if (m_NexoDM_KoKeepHands)
+        {
+            // R2: Man.GetEntityInHands() in scripts/3_game/entities/man.c:84.
+            EntityAI koHandsItem = GetEntityInHands();
+            if (koHandsItem == item)
+                return false;
+        }
+        return super.CanDropEntity(item);
+    }
+
     // F7 short KO (server only, round or not): 5 s after unconsciousness starts, raise shock to
     // max, then re-raise every 500 ms while still unconscious (a later hit can drop shock again
     // before vanilla wakes the player), capped at 10 s from the start; vanilla then wakes the
@@ -178,7 +194,13 @@ modded class PlayerBase
     // R2: PlayerBase.OnUnconsciousStart() in scripts/4_world/entities/manbase/playerbase.c:3756.
     override void OnUnconsciousStart()
     {
+        // Vanilla drops the item in hands on the client when unconsciousness starts
+        // (scripts/4_world/entities/manbase/playerbase.c:3776-3780, gated by CanDropEntity). A
+        // loose firearm is then deleted by the death-site anti-loot sweep if anyone dies within
+        // 5 m, so the knocked-out player keeps the weapon in hands, as vanilla does when restrained.
+        m_NexoDM_KoKeepHands = true;
         super.OnUnconsciousStart();
+        m_NexoDM_KoKeepHands = false;
 
 #ifdef SERVER
         // R2: GetGame() in scripts/3_game/gameplay.c:636.
@@ -773,7 +795,8 @@ modded class PlayerBase
     protected void NexoDM_HandleHudRoundRPC(ParamsReadContext ctx)
     {
 #ifndef SERVER
-        Param3<int, int, int> payload = new Param3<int, int, int>(0, 0, 0);
+        // seconds left, KillsToWin, active 0/1, restart after this round 0/1.
+        Param4<int, int, int, int> payload = new Param4<int, int, int, int>(0, 0, 0, 0);
         if (!ctx.Read(payload))
             return;
         if (payload.param1 < 0)
@@ -782,6 +805,8 @@ modded class PlayerBase
             return;
         if (payload.param3 != 0 && payload.param3 != 1)
             return;
+        if (payload.param4 != 0 && payload.param4 != 1)
+            return;
 
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
@@ -789,7 +814,10 @@ modded class PlayerBase
         bool active = false;
         if (payload.param3 == 1)
             active = true;
-        data.SetRound(payload.param1, payload.param2, active);
+        bool restartAfterRound = false;
+        if (payload.param4 == 1)
+            restartAfterRound = true;
+        data.SetRound(payload.param1, payload.param2, active, restartAfterRound);
 #endif
     }
 

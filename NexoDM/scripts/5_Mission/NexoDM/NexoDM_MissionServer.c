@@ -39,6 +39,20 @@ modded class MissionServer
 #endif
     }
 
+    // Server performance line every PERF_LOG_INTERVAL_SEC (average fps, worst frame, uptime,
+    // players), used to choose RestartAfterHours from data.
+    // R2: MissionServer.OnUpdate(float) in scripts/5_mission/mission/missionserver.c:108.
+    override void OnUpdate(float timeslice)
+    {
+        super.OnUpdate(timeslice);
+
+#ifdef SERVER
+        NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+        if (manager)
+            manager.OnServerUpdate(timeslice);
+#endif
+    }
+
     // GG-01 on characters loaded from the database: a participant who connects with a saved character
     // during an ACTIVE round never reaches OnClientNewEvent, so OnPlayerReady teleports and re-equips
     // that character after creation and observers see it naked. Forcing a fresh character routes the
