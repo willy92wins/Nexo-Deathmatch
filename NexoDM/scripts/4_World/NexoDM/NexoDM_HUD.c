@@ -21,6 +21,8 @@ class NexoDM_HUD : Managed
     protected TextWidget m_KdaDeaths;
     protected TextWidget m_KdaAssists;
     protected Widget m_ClockGroup;
+    // "Server restart after this round", under the clock, while the last round before a restart runs.
+    protected Widget m_RestartGroup;
     protected TextWidget m_ClockTime;
     protected TextWidget m_ClockGoal;
     protected ImageWidget m_ClockFillMe;
@@ -473,6 +475,12 @@ class NexoDM_HUD : Managed
             m_ClockMarkLead.GetPos(markX, markY);
             m_ClockMarkY = markY;
         }
+        m_RestartGroup = m_Root.FindAnyWidget("RestartGroup");
+        TextWidget restartNotice = TextWidget.Cast(m_Root.FindAnyWidget("RestartNotice"));
+        if (restartNotice)
+            restartNotice.SetText(Widget.TranslateString("#STR_NEXODM_HUD_RESTART_NOTICE"));
+        if (m_RestartGroup)
+            m_RestartGroup.Show(false);
         m_KillGroup = m_Root.FindAnyWidget("KillGroup");
         int killIndex = 0;
         for (killIndex = 0; killIndex < KILL_ROWS; killIndex = killIndex + 1)
@@ -589,6 +597,8 @@ class NexoDM_HUD : Managed
             m_KdaGroup.Show(false);
         if (m_ClockGroup)
             m_ClockGroup.Show(false);
+        if (m_RestartGroup)
+            m_RestartGroup.Show(false);
         if (m_KillGroup)
             m_KillGroup.Show(false);
         if (m_TopGroup)
@@ -705,9 +715,24 @@ class NexoDM_HUD : Managed
             m_KdaGroup.Show(true);
         if (m_ClockGroup)
             m_ClockGroup.Show(true);
+        UpdateRestartNotice();
         UpdateKdaAndClock();
         UpdateKillfeed();
         UpdateTop5();
+    }
+
+    // The server marks the last round before a scheduled restart in HUD_ROUND; the notice stays
+    // under the clock for the whole round.
+    protected void UpdateRestartNotice()
+    {
+        if (!m_RestartGroup)
+            return;
+        bool showNotice = false;
+        NexoDM_HudData noticeData = NexoDM_HudData.Get();
+        if (noticeData)
+            showNotice = noticeData.IsRestartAfterRound();
+        if (m_RestartGroup.IsVisible() != showNotice)
+            m_RestartGroup.Show(showNotice);
     }
 
     // Killfeed-only mode: round running and the killer camera filming. Not during the
