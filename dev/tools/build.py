@@ -161,8 +161,9 @@ def pack(src, dest, builder):
                 raise BuildError("AddonBuilder did not produce a new PBO")
             count = validate_pbo(candidate, src, prefix)
             byte_count = candidate.stat().st_size
-            output = dest / PBO_NAME
-            os.replace(candidate, output)
+        # Finish scratch cleanup before replacing the previous PBO.
+        output = dest / PBO_NAME
+        os.replace(candidate, output)
     return count, byte_count, prefix, output
 
 
