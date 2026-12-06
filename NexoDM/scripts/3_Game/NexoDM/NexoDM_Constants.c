@@ -43,6 +43,13 @@ class NexoDM_Constants
     // being the same point. It never blocks a spawn. Code-only: no config key.
     static const float SPAWN_FAR_FRACTION = 0.75;
     static const int SPAWN_RECENT_MS = 5000;
+    // Floor for that draw: no point closer than this to a living player or recent spawn, as long as
+    // some point of the map is that far; when none is, the farthest point. Metres. Code-only.
+    static const float SPAWN_SAFE_DISTANCE_M = 40.0;
+    // A corpse from a death in an ACTIVE round keeps its weapons, mags and ammo and can be looted until
+    // it is deleted this many seconds after the death (never before RespawnDelay + 5 s, the killer
+    // camera). Code-only: no config key.
+    static const int CORPSE_LOOT_SECONDS = 30;
     // Fresh-character routing (connect/respawn) runs one tick after creation, off the creation tick,
     // with no perceptible wait. GG-01v5: a participant respawn character is born at the gungame spawn
     // (pos override in OnClientNewEvent) and equipped during creation (StartingEquipSetup), so this
