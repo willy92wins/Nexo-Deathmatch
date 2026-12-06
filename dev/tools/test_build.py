@@ -1,4 +1,5 @@
 """Packaging gate tests; the fake builder cannot touch the real destination."""
+from contextlib import contextmanager
 from pathlib import Path
 import hashlib
 import struct
@@ -68,6 +69,28 @@ class BuildGate(unittest.TestCase):
         count, size, prefix, final = self.build(candidate)
         self.assertEqual((count, size, prefix, final), (1, len(candidate), "NexoDM", self.final))
         self.assertEqual(final.read_bytes(), candidate)
+
+    def test_scratch_cleanup_failure_preserves_previous_pbo(self):
+        real_temp = tempfile.TemporaryDirectory
+
+        @contextmanager
+        def temporary_directory(*, prefix, **kwargs):
+            with real_temp(prefix=prefix, **kwargs) as path:
+                yield path
+            if prefix == "nexodm-scratch-":
+                raise PermissionError("fixture scratch cleanup failed")
+
+        with patch.object(build.tempfile, "TemporaryDirectory", temporary_directory):
+            with self.assertRaisesRegex(PermissionError, "fixture scratch cleanup failed"):
+                self.build(archive())
+        self.assertEqual(self.final.read_bytes(), self.old)
+
+    def test_replace_failure_preserves_previous_pbo(self):
+        with patch.object(build.os, "replace", side_effect=PermissionError("fixture destination locked")) as replace:
+            with self.assertRaisesRegex(PermissionError, "fixture destination locked"):
+                self.build(archive())
+        replace.assert_called_once_with(self.scratch_paths[0] / build.PBO_NAME, self.final)
+        self.assertEqual(self.final.read_bytes(), self.old)
 
     def test_no_new_output_does_not_consider_old_destination(self):
         self.reject(None, "did not produce a new PBO")
