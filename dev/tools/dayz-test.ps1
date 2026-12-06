@@ -463,8 +463,8 @@ function Invoke-Preflight {
             Ok "generated serverDZ.cfg (allowFilePatching=1): $ServerCfg"
         }
         else {
-            $cfg = Get-Content $ServerCfg -Raw
-            if ($cfg -match 'allowFilePatching\s*=\s*1') { Ok 'serverDZ.cfg: allowFilePatching = 1' }
+            $cfg = Get-Content -LiteralPath $ServerCfg -Raw
+            if (Test-CheckFilePatchingDirective -Text $cfg) { Ok 'serverDZ.cfg: allowFilePatching = 1' }
             else { Die "serverDZ.cfg has allowFilePatching != 1 -> BattlEye kick 0x00020005. Fix: $ServerCfg" }
         }
         Initialize-VppSuperadmin

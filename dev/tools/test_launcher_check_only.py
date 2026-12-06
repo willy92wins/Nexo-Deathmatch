@@ -21,3 +21,15 @@ class LauncherCheckOnlyTests(unittest.TestCase):
         )
         self.assertEqual(completed.returncode, 0, completed.stdout)
         self.assertIn("CHECK_ONLY_OK", completed.stdout)
+
+    @unittest.skipUnless(POWERSHELL, "PowerShell is required for launcher checks")
+    def test_existing_config_validation_agrees_with_check_only(self):
+        completed = subprocess.run(
+            [POWERSHELL, "-NoProfile", "-NonInteractive", "-File",
+             str(TOOLS / "test_launcher_preflight_config.ps1"),
+             "-Launcher", str(TOOLS / "dayz-test.ps1")],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stdout)
+        self.assertIn("PREFLIGHT_CONFIG_OK 24 cases", completed.stdout)
