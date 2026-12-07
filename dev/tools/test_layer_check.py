@@ -30,6 +30,12 @@ class LayerCheckTests(unittest.TestCase):
             name = "Van" + layer.replace("_", "")
             (folder / "Vanilla.c").write_text(f"class {name} {{}}\n", encoding="utf-8")
 
+    def test_strip_preserves_exact_line_endings_and_masks_unicode(self):
+        module = runpy.run_path(str(self.script))
+        source = 'a/*x\r\ny\u2028z*/b"q\\"r\rs"//c\u00e9\r\nd\n/*'
+        expected = 'a   \r\n     b     \r      \r\nd\n/*'
+        self.assertEqual(module["strip"](source), expected)
+
     def run_check(self, vanilla=None):
         return subprocess.run(
             [sys.executable, str(self.script), str(vanilla or self.vanilla)],

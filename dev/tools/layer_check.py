@@ -12,6 +12,7 @@ MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
 CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
 TOKEN_OR_NEWLINE = re.compile(r"\w+|\n")
+_NONNL_RUN = re.compile(r"[^\r\n]+")
 
 
 class InputError(Exception):
@@ -42,7 +43,12 @@ def classes_in(folder):
 def strip(txt):
     """Mask comments and strings without moving the physical source lines."""
     non_code = r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/'
-    return re.sub(non_code, lambda match: re.sub(r"[^\r\n]", " ", match.group()), txt, flags=re.S)
+    return re.sub(
+        non_code,
+        lambda m: _NONNL_RUN.sub(lambda r: " " * len(r.group()), m.group()),
+        txt,
+        flags=re.S,
+    )
 
 
 def check_layer(root, layer, label):
