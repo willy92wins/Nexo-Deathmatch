@@ -205,7 +205,10 @@ for name, cx, cz, cls in ZONES:
     cand = []
     for o in roads:
         x, y, z = o["pos"]
-        r = math.hypot(x - cx, z - cz)
+        dx = x - cx
+        if dx < -R_MAX or dx > R_MAX:
+            continue
+        r = math.hypot(dx, z - cz)
         if not (R_MIN <= r <= R_MAX):
             continue
         dmin = min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
