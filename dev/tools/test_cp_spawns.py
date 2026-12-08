@@ -72,6 +72,35 @@ class SpawnToolTests(unittest.TestCase):
                 return exc.code, stdout.getvalue()
         return 0, stdout.getvalue()
 
+    def test_seed_and_bucket_ties_keep_first_order(self):
+        points = {
+            "A": [12205, 0, 3458],
+            "B": [12135, 0, 3458],
+            "C": [12170, 0, 3493],
+            "D": [12170, 0, 3423],
+        }
+        formatted = {
+            "A": "12205.0,0.0,3458.0",
+            "B": "12135.0,0.0,3458.0",
+            "C": "12170.0,0.0,3493.0",
+            "D": "12170.0,0.0,3423.0",
+        }
+        for first, last in (("C", "D"), ("D", "C")):
+            with self.subTest(first=first):
+                objects = [
+                    {"pos": points[k], "is_bridge": False, "p3d": "road"}
+                    for k in ("A", "A", "B", first, last)
+                ]
+                status, _ = self.run_tool(objects)
+                self.assertEqual(status, 0)
+                data = json.loads(self.dest.read_text(encoding="utf-8"))
+                self.assertEqual(data[0]["SpawnGroups"], [
+                    {"Name": "Kamyshovo_1", "Points": [formatted["A"], formatted[last]]},
+                    {"Name": "Kamyshovo_2", "Points": [formatted["B"]]},
+                    {"Name": "Kamyshovo_3", "Points": [formatted[first]]},
+                ])
+
+
     def fixture_objects(self):
         points = [(35, 0), (0, 40), (-45, 0), (0, -50), (64, 0), (0, 65)]
         return [
