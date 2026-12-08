@@ -85,6 +85,38 @@ def json_fixture_names(fixture_dir: Path) -> set[str]:
     return {p.name for p in fixture_dir.glob("*.json") if p.is_file()}
 
 
+def _catalogue_reject_constant(name):
+    raise ValueError(f"non-standard JSON constant {name!r}")
+
+
+def _catalogue_object_pairs(pairs):
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate object key {key!r}")
+        seen[key] = value
+    return seen
+
+
+def _catalogue_load_object(path: Path) -> dict:
+    """Load a fixture without silently discarding repeated keys."""
+    try:
+        data = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_catalogue_object_pairs,
+            parse_constant=_catalogue_reject_constant,
+        )
+    except json.JSONDecodeError as exc:
+        raise CatalogueError(f"{path.name}: invalid JSON: {exc}") from exc
+    except ValueError as exc:
+        raise CatalogueError(f"{path.name}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise CatalogueError(
+            f"{path.name} root must be a JSON object, got {type(data).__name__}"
+        )
+    return data
+
+
 def check_catalogue(fixture_dir: Path) -> None:
     """Validate the whole catalogue under fixture_dir. Raises CatalogueError.
 
@@ -108,11 +140,8 @@ def check_catalogue(fixture_dir: Path) -> None:
         raise CatalogueError(f"json fixtures absent from the index: {stray}")
 
     for name in sorted(present):
-        data = json.loads((fixture_dir / name).read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            raise CatalogueError(
-                f"{name} root must be a JSON object, got {type(data).__name__}"
-            )
+        _catalogue_load_object(fixture_dir / name)
+
 
 
 def make_tree(dest: Path, index_text: str | None, files: dict[str, str]) -> None:
@@ -189,6 +218,33 @@ class TemporaryCatalogueTest(unittest.TestCase):
         self.assert_tree_passes(
             TABLE + "| `a.json` | — |\n| `new_one.json` | — |\n",
             {"a.json": "{}", "new_one.json": '{"version": 1}'},
+        )
+
+
+    def test_strict_json_rejects_ambiguous_fixtures(self):
+        cases = (
+            ('{"version":2,"version":1}', "duplicate object key 'version'"),
+            ('{"Maps":[{"name":"a","name":"b"}]}', "duplicate object key 'name'"),
+            (r'{"K\u0065y":1,"Key":2}', "duplicate object key 'Key'"),
+            ('{"limit":NaN}', "non-standard JSON constant 'NaN'"),
+            ('{"limit":Infinity}', "non-standard JSON constant 'Infinity'"),
+            ('{"limit":-Infinity}', "non-standard JSON constant '-Infinity'"),
+            ('{\n  "version":\n}', "line 3 column 1"),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for body, reason in cases:
+                with self.subTest(body=body):
+                    make_tree(root, TABLE + "| `case.json` | — |\n", {"case.json": body})
+                    with self.assertRaises(CatalogueError) as raised:
+                        check_catalogue(root)
+                    self.assertTrue(str(raised.exception).startswith("case.json: "))
+                    self.assertIn(reason, str(raised.exception))
+
+    def test_strict_json_keeps_normal_keys_strings_and_numbers(self):
+        self.assert_tree_passes(
+            TABLE + "| `case.json` | — |\n",
+            {"case.json": r'{"items":[{"x":1e9},{"x":-0.0}],"x":"NaN","K\u0065y":1,"key":2}'},
         )
 
 
