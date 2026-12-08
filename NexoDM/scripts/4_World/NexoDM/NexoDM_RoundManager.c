@@ -76,6 +76,11 @@ class NexoDM_RoundManager : Managed
     // Spawns handed out in the last SPAWN_RECENT_MS (position + GetTime), see PickRandomSpawn.
     protected ref array<vector> m_RecentSpawnPos;
     protected ref array<int> m_RecentSpawnMs;
+    // Grenade explosions of the last GRENADE_BLAST_WINDOW_MS: position, GetTime and the steam id of
+    // whoever pulled the pin (OnGrenadeExplosion, read by RecentGrenadeUnpinnerNear).
+    protected ref array<vector> m_GrenadeBlastPos;
+    protected ref array<int> m_GrenadeBlastMs;
+    protected ref array<string> m_GrenadeBlastIds;
     // Corpses of this round that still hold their weapons (see ScheduleCorpseAntiLoot); EndRound strips them.
     protected ref array<PlayerBase> m_LootableCorpses;
     protected int m_ActiveMapIndex;
@@ -130,6 +135,9 @@ class NexoDM_RoundManager : Managed
         m_RoundResetSteamIds = new set<string>();
         m_SpawnRoundRobinIdx = -1;
         m_ActiveMapIndex = 0;
+        m_GrenadeBlastPos = new array<vector>();
+        m_GrenadeBlastMs = new array<int>();
+        m_GrenadeBlastIds = new array<string>();
         m_PreviousMapIndex = -1;
         m_FreezeActive = false;
         m_VoteOpen = false;
@@ -737,7 +745,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    void OnPlayerDamaged(PlayerBase victim, EntityAI source)
+    void OnPlayerDamaged(PlayerBase victim, EntityAI source, int damageType)
     {
 #ifdef SERVER
         if (!CanMutateState())
@@ -771,6 +779,14 @@ class NexoDM_RoundManager : Managed
         string knifeAttackerId = string.Empty;
         bool attackerIsParticipant = false;
         PlayerBase attacker = ResolveSourcePlayer(source);
+        // Explosion damage whose source names nobody: whoever pulled the pin of a grenade that just
+        // blew up next to the victim. R2: DamageType.EXPLOSION in scripts/3_game/damagesystem.c:14.
+        if (!attacker && damageType == DamageType.EXPLOSION)
+        {
+            string blastAttackerId = RecentGrenadeUnpinnerNear(victim.GetPosition());
+            if (blastAttackerId != string.Empty)
+                attacker = FindPlayerBySteamId(blastAttackerId);
+        }
         if (attacker)
         {
             PlayerIdentity attackerIdentity = attacker.GetIdentity();
@@ -943,6 +959,22 @@ class NexoDM_RoundManager : Managed
             killerPlayer = FindPlayerBySteamId(killerId);
         }
 
+        // Grenade blast: the killer is nobody or the victim, and a grenade blew up next to the
+        // victim just now. Its unpinner gets the kill before the last-attacker credit below can
+        // hand it to whoever hit the victim earlier (EEKilled may arrive before the lethal
+        // EEHitBy, so lastAttackerId does not name the grenade yet). The victim's own grenade
+        // leaves the death without a clear killer, as before.
+        string blastKillerId = string.Empty;
+        if ((killerId == string.Empty || killerId == victimId) && !victimEntry.lastDamageWasKnife)
+        {
+            blastKillerId = RecentGrenadeUnpinnerNear(victim.GetPosition());
+            if (blastKillerId != string.Empty)
+            {
+                killerId = blastKillerId;
+                killerPlayer = FindPlayerBySteamId(killerId);
+            }
+        }
+
         // Last-attacker credit: a death with no clear killer - the killer is nobody, the victim
         // itself or somebody who is not playing the round - goes to the last participant who damaged
         // the victim in this life, however long ago. Covers an unconscious player choosing Respawn
@@ -967,6 +999,7 @@ class NexoDM_RoundManager : Managed
         string killDiag = "[NexoDM][KILL] victim=" + victimId + " killer_obj=" + Object.GetDebugName(killer);
         killDiag = killDiag + " credited=" + killerId + " last_attacker=" + victimEntry.lastAttackerId;
         killDiag = killDiag + " last_weapon=" + victimEntry.lastAttackerWeapon;
+        killDiag = killDiag + " grenade_blast=" + blastKillerId;
         // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
         Print(killDiag);
 
@@ -4796,6 +4829,59 @@ class NexoDM_RoundManager : Managed
         if (!rootPlayer)
             rootPlayer = GrenadeUnpinnerPlayer(entity);
         return rootPlayer;
+    }
+
+    // Server: a grenade with a known unpinner blew up at pos (NexoDM_GrenadeBase.c InitiateExplosion,
+    // called before its damage is dealt).
+    void OnGrenadeExplosion(vector pos, string unpinnerId)
+    {
+#ifdef SERVER
+        if (unpinnerId == string.Empty)
+            return;
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        PruneGrenadeBlasts(game.GetTime());
+        m_GrenadeBlastPos.Insert(pos);
+        m_GrenadeBlastMs.Insert(game.GetTime());
+        m_GrenadeBlastIds.Insert(unpinnerId);
+#endif
+    }
+
+    protected void PruneGrenadeBlasts(int nowMs)
+    {
+        int blastIndex = m_GrenadeBlastMs.Count() - 1;
+        while (blastIndex >= 0)
+        {
+            if (nowMs - m_GrenadeBlastMs.Get(blastIndex) > NexoDM_Constants.GRENADE_BLAST_WINDOW_MS)
+            {
+                // R2: array.RemoveOrdered(int) in scripts/1_core/proto/enscript.c:470.
+                m_GrenadeBlastPos.RemoveOrdered(blastIndex);
+                m_GrenadeBlastMs.RemoveOrdered(blastIndex);
+                m_GrenadeBlastIds.RemoveOrdered(blastIndex);
+            }
+            blastIndex = blastIndex - 1;
+        }
+    }
+
+    // Unpinner of the most recent grenade that blew up within GRENADE_BLAST_RADIUS_M of pos in the
+    // last GRENADE_BLAST_WINDOW_MS; "" when none did.
+    protected string RecentGrenadeUnpinnerNear(vector pos)
+    {
+        DayZGame game = GetGame();
+        if (!game || !m_GrenadeBlastPos)
+            return string.Empty;
+        PruneGrenadeBlasts(game.GetTime());
+        float radiusSq = NexoDM_Constants.GRENADE_BLAST_RADIUS_M * NexoDM_Constants.GRENADE_BLAST_RADIUS_M;
+        int blastIndex = m_GrenadeBlastPos.Count() - 1;
+        while (blastIndex >= 0)
+        {
+            // R2: vector.DistanceSq(vector,vector) in scripts/1_core/proto/enconvert.c:210.
+            if (vector.DistanceSq(pos, m_GrenadeBlastPos.Get(blastIndex)) <= radiusSq)
+                return m_GrenadeBlastIds.Get(blastIndex);
+            blastIndex = blastIndex - 1;
+        }
+        return string.Empty;
     }
 
     // Steam id of whoever pulled the pin of obj, if obj is a grenade (NexoDM_GrenadeBase.c).

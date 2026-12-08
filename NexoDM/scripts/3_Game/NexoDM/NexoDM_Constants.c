@@ -57,6 +57,10 @@ class NexoDM_Constants
     // Floor for that draw: no point closer than this to a living player or recent spawn, as long as
     // some point of the map is that far; when none is, the farthest point. Metres. Code-only.
     static const float SPAWN_SAFE_DISTANCE_M = 40.0;
+    // Grenade kill credit: an explosion damage or a death with no clear killer goes to whoever
+    // pulled the pin of a grenade that blew up this close (metres) this recently (ms). Code-only.
+    static const float GRENADE_BLAST_RADIUS_M = 20.0;
+    static const int GRENADE_BLAST_WINDOW_MS = 1500;
     // A corpse from a death in an ACTIVE round keeps its weapons, mags and ammo and can be looted until
     // it is deleted this many seconds after the death (never before RespawnDelay + 5 s, the killer
     // camera). Code-only: no config key.

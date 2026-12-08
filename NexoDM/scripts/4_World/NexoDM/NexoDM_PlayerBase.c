@@ -362,7 +362,7 @@ modded class PlayerBase
 
         NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
         if (manager)
-            manager.OnPlayerDamaged(this, source);
+            manager.OnPlayerDamaged(this, source, damageType);
 #endif
     }
 
