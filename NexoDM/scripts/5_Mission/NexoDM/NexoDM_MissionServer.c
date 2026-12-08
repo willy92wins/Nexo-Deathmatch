@@ -76,7 +76,9 @@ modded class MissionServer
 
         string steamId = identity.GetPlainId();
         vector spawn = vector.Zero;
-        if (!manager.ResolveParticipantBirthSpawn(steamId, spawn))
+        // reserve: the OnClientNewEvent that follows creates the character at this same spawn
+        // instead of drawing a second one.
+        if (!manager.ResolveParticipantBirthSpawn(steamId, spawn, true))
             return;
 
         useDB = false;

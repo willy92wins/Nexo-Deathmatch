@@ -688,6 +688,12 @@ class NexoDM_HudData
     // End of round: the character takes no input from the moment the vote opens until the next
     // round starts. The length comes from the server (vote window or Autostart delay), so a
     // round that never starts gives the character back instead of leaving it stuck.
+    // The server killed this character to start the next round: the end-of-round lock is over.
+    void EndLockForRoundReset()
+    {
+        m_EndLockMs = 0;
+    }
+
     bool IsEndLockActive()
     {
         if (m_RoundActive)

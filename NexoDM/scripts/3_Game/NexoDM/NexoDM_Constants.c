@@ -54,6 +54,11 @@ class NexoDM_Constants
     // being the same point. It never blocks a spawn. Code-only: no config key.
     static const float SPAWN_FAR_FRACTION = 0.75;
     static const int SPAWN_RECENT_MS = 5000;
+    // A birth spawn drawn in OnClientPrepareEvent is kept for the OnClientNewEvent of the same
+    // SteamID this long: the client loads the area in between (measured 0.4-1 s on the live server,
+    // 16.6 s on a local DayZDiag client). While it waits, the point counts as taken for everybody
+    // else's draw. ms. Code-only: no config key.
+    static const int BIRTH_SPAWN_RESERVE_MS = 60000;
     // Floor for that draw: no point closer than this to a living player or recent spawn, as long as
     // some point of the map is that far; when none is, the farthest point. Metres. Code-only.
     static const float SPAWN_SAFE_DISTANCE_M = 40.0;
@@ -74,6 +79,10 @@ class NexoDM_Constants
     // opening until the next round is due (Autostart delay, never less than the vote window)
     // plus this margin for the round packet to arrive. ms. Code-only: no config key.
     static const int END_LOCK_GRACE_MS = 3000;
+    // Last field of the KILLER_CAM payload: 0 no camera, 1 camera, ROUND_RESET the round-reset kill
+    // (no camera). The new round has started, so the client drops the end-of-round lock at once
+    // instead of keeping it on the new character until the round packet arrives.
+    static const int KILLER_CAM_ROUND_RESET = 2;
 
     // F12 (D12): each vote row shows the game map around the arena. The server frames the bounding
     // box of every spawn point: half-extents scaled by MAP_VOTE_VIEW_SCALE, plus the spawn radius and
