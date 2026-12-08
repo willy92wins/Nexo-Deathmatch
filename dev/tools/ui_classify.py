@@ -74,7 +74,7 @@ def get_vanilla():
             sys.exit(1)
     return van
 
-LOC_RE = re.compile(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)")
+LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+:\d+)$")
 
 
 def _preflight_locations(report):
@@ -88,10 +88,11 @@ def _preflight_locations(report):
     locations = []
     cache = {}
     for line in report.splitlines():
-        m = LOC_RE.search(line)
+        m = LOC_RE.fullmatch(line)
         if not m:
             continue
-        sev, rule, f, ln = m.groups()
+        sev, rule, location = m.groups()
+        f, ln = location.rsplit(":", 1)
         try:
             n = int(ln)
         except ValueError:
