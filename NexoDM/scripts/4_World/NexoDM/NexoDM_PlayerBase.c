@@ -646,6 +646,15 @@ modded class PlayerBase
         if (payload.param3 < 0)
             return;
 
+        // Round-reset kill: the next round has started, so the end-of-round lock must not reach
+        // the new character (it would hold it until HUD_ROUND arrived, up to END_LOCK_GRACE_MS).
+        if (payload.param4 == NexoDM_Constants.KILLER_CAM_ROUND_RESET)
+        {
+            NexoDM_HudData resetData = NexoDM_HudData.Get();
+            if (resetData)
+                resetData.EndLockForRoundReset();
+        }
+
         vector corpsePos = GetPosition();
         NexoDM_KillerCam cam = NexoDM_KillerCam.Get();
         if (!cam)
