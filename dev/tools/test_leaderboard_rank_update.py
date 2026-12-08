@@ -1,5 +1,8 @@
 """Offline equivalence model for the global leaderboard, not an engine test."""
+import json
 from pathlib import Path
+import re
+import tempfile
 import random
 import unittest
 
@@ -62,6 +65,64 @@ class LeaderboardUpdateTests(unittest.TestCase):
             apply_round(board, *change, fast=True)
             self.assertEqual(board, base)
         self.assertEqual(board[0], ("b", 9, 4, "New", 3))
+
+    def test_persisted_sorted_tie_retains_identity_across_two_reloads(self):
+        """Python JSON/selection-sort reference, not a DayZ engine test."""
+        board = [
+            ("c", 30, 5, "Center", 9),
+            ("b", 20, 4, "Zulu", 7),
+            ("a", 20, 4, "Alpha", 6),
+            ("d", 10, 1, "Delta", 3),
+        ]
+        names = ("steamId", "points", "kills", "name", "rounds")
+
+        def save_and_load(path, rows):
+            doc = {"entries": [dict(zip(names, row)) for row in rows]}
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            reread = json.loads(path.read_text(encoding="utf-8"))
+            loaded = [tuple(entry[key] for key in names) for entry in reread["entries"]]
+            selection_sort(loaded)
+            return loaded
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "leaderboard.json"
+            first = save_and_load(path, board)
+            second = save_and_load(path, first)
+            reversed_ties = save_and_load(path, [board[0], board[2], board[1], board[3]])
+        self.assertEqual(ids(first), ["c", "b", "a", "d"])
+        self.assertEqual(first, board)
+        self.assertEqual(second, board)
+        self.assertEqual(ids(reversed_ties), ["c", "a", "b", "d"])
+
+    def test_persistence_source_copies_in_order_and_compares_exact_ties_strictly(self):
+        """Static source contracts for the two copies and load-time sort."""
+        src = SOURCE.read_text(encoding="utf-8-sig")
+        save = src.split("bool SaveSafe()", 1)[1].split("protected void EnsureLoaded()", 1)[0]
+        self.assertRegex(
+            save, r"for\s*\(index\s*=\s*0;\s*index\s*<\s*m_Entries\.Count\(\);"
+            r"\s*index\s*=\s*index\s*\+\s*1\)\s*"
+            r"document\.entries\.Insert\(m_Entries\.Get\(index\)\);"
+        )
+        self.assertLess(save.index("document.entries.Insert("), save.index(".SaveFile("))
+        take = src.split("protected bool TryTakeFile(", 1)[1].split("protected void AcceptEntries(", 1)[0]
+        self.assertIn("AcceptEntries(document, logRejects);", take)
+        accept = src.split("protected void AcceptEntries(", 1)[1].split("protected void InstallRecovered(", 1)[0]
+        self.assertRegex(
+            accept, r"for\s*\(index\s*=\s*0;\s*index\s*<\s*document\.entries\.Count\(\);"
+            r"\s*index\s*=\s*index\s*\+\s*1\)\s*\{\s*"
+            r"NexoDM_LeaderboardEntry row\s*=\s*document\.entries\.Get\(index\);"
+        )
+        self.assertRegex(accept, r"m_Entries\.Insert\(row\);\s*\}\s*SortEntries\(\);")
+        sort = src.split("protected void SortEntries()", 1)[1].split("protected bool IsBetterGlobal(", 1)[0]
+        self.assertIn("if (IsBetterGlobal(m_Entries.Get(b), m_Entries.Get(best)))", sort)
+        compare = src.split("protected bool IsBetterGlobal(", 1)[1].split("protected void LogBoard(", 1)[0]
+        compare = re.sub(r"(?m)//[^\n]*", "", compare)
+        self.assertRegex(
+            compare, r"if\s*\(candidate\.points\s*!=\s*current\.points\)\s*"
+            r"return\s+candidate\.points\s*>\s*current\.points;\s*"
+            r"if\s*\(candidate\.kills\s*!=\s*current\.kills\)\s*"
+            r"return\s+candidate\.kills\s*>\s*current\.kills;\s*return\s+false;\s*\}\s*\Z"
+        )
 
     def test_seeded_sequences_match_every_row_after_every_update(self):
         rng = random.Random(396615)
