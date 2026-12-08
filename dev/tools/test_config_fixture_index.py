@@ -255,5 +255,83 @@ class RealCatalogueTest(unittest.TestCase):
         check_catalogue(FIXTURE_DIR)
 
 
+class ConfigFixtureIsolationTest(unittest.TestCase):
+    """Each shipped negative fixture must isolate its documented changes."""
+
+    _MISSING = object()
+
+    def _load(self, name):
+        return _catalogue_load_object(FIXTURE_DIR / name)
+
+    def _assert_isolated(self, fixture_name, expected):
+        import copy
+        base = self._load('ok_config.json')
+        mutated = copy.deepcopy(base)
+        for path, value in expected:
+            parent = mutated
+            for key in path[:-1]:
+                parent = parent[key]
+            leaf = path[-1]
+            current = parent.get(leaf, self._MISSING) if isinstance(parent, dict) else parent[leaf]
+            if current is not self._MISSING:
+                self.assertNotEqual(
+                    json.dumps(current, sort_keys=True),
+                    json.dumps(value, sort_keys=True),
+                    msg='%s: expected assignment at %r is vacuous' % (fixture_name, path),
+                )
+            parent[leaf] = value
+        actual = self._load(fixture_name)
+        self.assertEqual(
+            json.dumps(mutated, sort_keys=True),
+            json.dumps(actual, sort_keys=True),
+            msg='%s does not isolate its documented changes' % fixture_name,
+        )
+
+    def test_invalid_E_CFG_MAPS(self):
+        self._assert_isolated('invalid_E_CFG_MAPS.json', [
+            (('Maps', 0, 'WorldName'), 'sakhal'),
+            (('Maps', 1, 'WorldName'), 'sakhal'),
+        ])
+
+    def test_invalid_E_CFG_MIN_PLAYERS(self):
+        self._assert_isolated('invalid_E_CFG_MIN_PLAYERS.json', [
+            (('MinPlayersToScore',), 0),
+        ])
+
+    def test_invalid_E_CFG_PRESET(self):
+        self._assert_isolated('invalid_E_CFG_PRESET.json', [
+            (('ClothingPreset',), ''),
+        ])
+
+    def test_invalid_E_CFG_RESPAWN_DELAY(self):
+        self._assert_isolated('invalid_E_CFG_RESPAWN_DELAY.json', [
+            (('RespawnDelay',), 31),
+        ])
+
+    def test_invalid_E_CFG_ROUND(self):
+        self._assert_isolated('invalid_E_CFG_ROUND.json', [
+            (('RoundDuration',), 0),
+        ])
+
+    def test_invalid_E_CFG_SPAWN(self):
+        self._assert_isolated('invalid_E_CFG_SPAWN.json', [
+            (('Maps', 0, 'SpawnGroups', 0, 'Points', 0), 'no-es-xyz'),
+            (('Maps', 1, 'SpawnGroups', 0, 'Points', 0), 'no-es-xyz'),
+        ])
+
+    def test_invalid_E_CFG_VERSION(self):
+        self._assert_isolated('invalid_E_CFG_VERSION.json', [
+            (('version',), 2),
+        ])
+
+    def test_warn_W_CFG_ZONE(self):
+        self._assert_isolated('warn_W_CFG_ZONE.json', [
+            (('Maps', 0, 'ZoneCenter'), 'no-es-xyz'),
+            (('Maps', 0, 'ZoneRadius'), 10),
+            (('Maps', 1, 'ZoneCenter'), ''),
+            (('Maps', 1, 'ZoneRadius'), 0),
+        ])
+
+
 if __name__ == "__main__":
     unittest.main()
