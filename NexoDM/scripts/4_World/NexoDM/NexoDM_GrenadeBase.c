@@ -32,6 +32,25 @@ modded class Grenade_Base
             m_NexoDM_UnpinnerId = holderId;
     }
 
+    // The engine does not reliably name the grenade as the source of its explosion damage or as
+    // the killer, and EEKilled can come before the lethal EEHitBy, so the explosion itself is
+    // logged: NexoDM_RoundManager credits a nearby blast to whoever pulled its pin.
+    // R2: Grenade_Base.InitiateExplosion() in scripts/4_world/entities/itembase/grenade_base.c:151
+    // (reached from ExplosivesBase.EEKilled, scripts/4_world/entities/explosivesbase.c:72-77).
+    override protected void InitiateExplosion()
+    {
+        if (g_Game && g_Game.IsServer() && m_NexoDM_UnpinnerId != string.Empty)
+        {
+            NexoDM_RoundManager manager = NexoDM_RoundManager.GetInstance();
+            if (manager)
+            {
+                // R2: Object.GetPosition() in scripts/3_game/entities/object.c:287.
+                manager.OnGrenadeExplosion(GetPosition(), m_NexoDM_UnpinnerId);
+            }
+        }
+        super.InitiateExplosion();
+    }
+
     string NexoDM_GetUnpinnerId()
     {
         return m_NexoDM_UnpinnerId;

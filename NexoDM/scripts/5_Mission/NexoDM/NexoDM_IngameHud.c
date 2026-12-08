@@ -56,6 +56,13 @@ modded class IngameHud
     {
         super.Update(timeslice);
         NexoDM_ApplyRoundHudVisibility();
+        // The deathmatch overlay follows the vanilla hide key (hold the HUD key, º on a Spanish
+        // keyboard): HUD_HIDE hides both. R2: IngameHudVisibility.IsContextFlagActive in
+        // scripts/5_mission/gui/ingamehudvisibility.c:120; set by ShowHudPlayer (ingamehud.c:903-906)
+        // from missiongameplay.c:542-548.
+        IngameHudVisibility keyVis = GetHudVisibility();
+        if (keyVis)
+            NexoDM_HUD.SetPlayerHideKey(keyVis.IsContextFlagActive(EHudContextFlags.HUD_HIDE));
         NexoDM_ReleaseStuckHudFlags(timeslice);
     }
 
@@ -72,8 +79,9 @@ modded class IngameHud
     //     ingamehudvisibility.c:177-198, only touches a widget when a flag changes) is shown
     //     again by re-applying the vanilla rules, and so is HudPanel itself (Hud.Show(false) from
     //     an admin tool menu that was closed without its own restore).
-    //  3. HUD_HIDE / QUICKBAR_HIDE (the player's own hide key) and an options mismatch are only
-    //     logged here; the hide key is reset on every new character in OnPlayerLoaded.
+    //  3. HUD_HIDE / QUICKBAR_HIDE (the player's own hide key, in a round too: the deathmatch
+    //     overlay hides with it) and an options mismatch are only logged here; the hide key is
+    //     reset on every new character in OnPlayerLoaded.
     // Every action logs the full flag set, so a test log names the cause.
     protected void NexoDM_ReleaseStuckHudFlags(float timeslice)
     {
@@ -108,24 +116,16 @@ modded class IngameHud
             stuckQuickbar = stuckVis.IsContextFlagActive(EHudContextFlags.QUICKBAR_DISABLE);
 
         // The player's hide key (missiongameplay.c:542-558: hold toggles HUD_HIDE, tap toggles
-        // QUICKBAR_HIDE) sits next to the weapon keys and vanilla keeps its state across deaths.
-        // Nobody plays a round with the HUD hidden, so for a participant in a round both count as
-        // stuck. Outside a round they are the player's choice: logged once, left as they are.
-        bool playsRound = NexoDM_PlaysRound();
+        // QUICKBAR_HIDE) is the player's choice, in a round or not: logged once, left as it is
+        // (the deathmatch overlay hides with HUD_HIDE). A new character starts with both shown
+        // (OnPlayerLoaded).
         bool hideHud = stuckVis.IsContextFlagActive(EHudContextFlags.HUD_HIDE);
         bool hideQuickbar = stuckVis.IsContextFlagActive(EHudContextFlags.QUICKBAR_HIDE);
         bool stuckHideHud = false;
         bool stuckHideQuickbar = false;
         bool watchOnly = false;
-        if (playsRound)
-        {
-            stuckHideHud = hideHud;
-            stuckHideQuickbar = hideQuickbar;
-        }
-        else if (hideHud || hideQuickbar)
-        {
+        if (hideHud || hideQuickbar)
             watchOnly = true;
-        }
         // A disable flag that contradicts the options has no owner while nothing is open
         // (ConnectionDialogue, connectiondialogue.c:146-182, is a visible menu while it holds them).
         bool stuckDisableHud = false;
@@ -181,7 +181,7 @@ modded class IngameHud
         if (watchOnly && !m_NexoHideLogged)
         {
             m_NexoHideLogged = true;
-            NexoDM_Debug.Log("vanilla HUD hidden by the hide key outside a round, left as is: " + NexoDM_HudStateText(stuckVis));
+            NexoDM_Debug.Log("vanilla HUD hidden by the hide key, left as is: " + NexoDM_HudStateText(stuckVis));
         }
         if (!watchOnly)
             m_NexoHideLogged = false;
@@ -253,20 +253,6 @@ modded class IngameHud
             // The re-evaluation also shows PresencePanel; keep it hidden in round.
             NexoDM_ApplyRoundHudVisibility();
         }
-    }
-
-    // True for a participant while a round is on.
-    protected bool NexoDM_PlaysRound()
-    {
-        NexoDM_HudData roundData = NexoDM_HudData.Get();
-        if (!roundData)
-            return false;
-        if (!roundData.IsRoundActive())
-            return false;
-        PlayerBase roundPlayer = PlayerBase.Cast(g_Game.GetPlayer());
-        if (!roundPlayer)
-            return false;
-        return roundPlayer.m_GG_Role == NexoDM_Role.PARTICIPANT;
     }
 
     // Diagnosis only. PlayerBase.IsUnconscious() (playerbase.c:3930) is true while m_IsUnconscious
