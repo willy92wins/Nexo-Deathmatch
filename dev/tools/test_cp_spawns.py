@@ -120,6 +120,33 @@ class SpawnToolTests(unittest.TestCase):
                 return exc.code, stdout.getvalue()
         return 0, stdout.getvalue()
 
+    def test_map_counts_only_direct_groups_and_namespaces(self):
+        map_xml = (
+            '<map><wrapper><group/></wrapper>'
+            '<group xmlns="urn:other" />'
+            '<group name="Land_Far_Inland" pos="8000 12 8000"><group/></group></map>'
+        )
+        self.assertEqual(self.run_tool(self.fixture_objects(), map_xml)[0], 0)
+        self.assertNotEqual(self.dest.read_bytes(), b"previous output")
+        self.dest.write_bytes(b"previous output")
+        status, _ = self.run_tool(self.fixture_objects(), "<map><wrapper><group/></wrapper></map>")
+        self.assertEqual(status, "mapgrouppos.xml has no <group> elements under <map>")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_map_parse_error_wins_over_early_semantic_errors(self):
+        for map_xml in ("<map><group/><unfinished", "<wrong><unfinished"):
+            with self.subTest(map_xml=map_xml):
+                status, printed = self.run_tool(self.fixture_objects(), map_xml)
+                self.assertTrue(str(status).startswith("mapgrouppos.xml is malformed/truncated: "))
+                self.assertEqual(printed, "")
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_map_wrong_root_wins_over_group_validation(self):
+        status, printed = self.run_tool(self.fixture_objects(), "<wrong><group/></wrong>")
+        self.assertEqual(status, "mapgrouppos.xml root element is <wrong>, expected <map>")
+        self.assertEqual(printed, "")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
     def test_seed_and_bucket_ties_keep_first_order(self):
         points = {
             "A": [12205, 0, 3458],

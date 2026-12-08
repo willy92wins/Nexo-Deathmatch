@@ -93,8 +93,60 @@ def load_buildings(path):
     to line regexes, because a truncated tail used to yield silently empty
     clearance data.
     """
+    bld = []
+    state = {"depth": 0, "root_tag": None, "group_idx": -1, "root_seen": False}
+    err = [None]
+
+    def _fail(msg):
+        if err[0] is None:
+            err[0] = msg
+
+    class _Target:
+        def start(self, tag, attrs):
+            depth = state["depth"]
+            if depth == 0 and not state["root_seen"]:
+                state["root_seen"] = True
+                state["root_tag"] = tag
+                state["depth"] = 1
+                return
+            if depth == 1 and tag == "group" and state["root_tag"] == "map":
+                idx = state["group_idx"] + 1
+                state["group_idx"] = idx
+                if err[0] is None:
+                    name = attrs.get("name")
+                    pos = attrs.get("pos")
+                    if not name:
+                        _fail("mapgrouppos.xml group #%d missing name attribute" % idx)
+                    elif pos is None:
+                        _fail("mapgrouppos.xml group %r missing pos attribute" % name)
+                    else:
+                        parts = pos.split()
+                        if len(parts) != 3:
+                            _fail("mapgrouppos.xml group %r has pos=%r, expected 3 numbers" % (name, pos))
+                        else:
+                            try:
+                                x, y, z = (float(p) for p in parts)
+                            except ValueError:
+                                _fail("mapgrouppos.xml group %r has non-numeric pos=%r" % (name, pos))
+                            else:
+                                if all(map(math.isfinite, (x, y, z))):
+                                    bld.append((name, x, z))
+                                else:
+                                    _fail("mapgrouppos.xml group %r has non-finite pos=%r" % (name, pos))
+            state["depth"] = depth + 1
+
+        def end(self, tag):
+            state["depth"] -= 1
+
+        def data(self, data):
+            pass
+
+        def close(self):
+            pass
+
+    parser = ET.XMLParser(target=_Target())
     try:
-        tree = ET.parse(path)
+        ET.parse(path, parser=parser)
     except FileNotFoundError:
         die("mapgrouppos.xml not found: %s" % path)
     except ET.ParseError as exc:
@@ -102,32 +154,16 @@ def load_buildings(path):
     except OSError as exc:
         die("mapgrouppos.xml unreadable: %s" % exc)
 
-    root = tree.getroot()
-    if root.tag != "map":
-        die("mapgrouppos.xml root element is <%s>, expected <map>" % root.tag)
-
-    groups = [el for el in root if el.tag == "group"]
-    if not groups:
+    if not state["root_seen"]:
         die("mapgrouppos.xml has no <group> elements under <map>")
+    if state["root_tag"] != "map":
+        die("mapgrouppos.xml root element is <%s>, expected <map>" % state["root_tag"])
 
-    bld = []
-    for idx, el in enumerate(groups):
-        name = el.get("name")
-        pos = el.get("pos")
-        if not name:
-            die("mapgrouppos.xml group #%d missing name attribute" % idx)
-        if pos is None:
-            die("mapgrouppos.xml group %r missing pos attribute" % name)
-        parts = pos.split()
-        if len(parts) != 3:
-            die("mapgrouppos.xml group %r has pos=%r, expected 3 numbers" % (name, pos))
-        try:
-            x, _y, z = (float(p) for p in parts)
-        except ValueError:
-            die("mapgrouppos.xml group %r has non-numeric pos=%r" % (name, pos))
-        if not all(map(math.isfinite, (x, _y, z))):
-            die("mapgrouppos.xml group %r has non-finite pos=%r" % (name, pos))
-        bld.append((name, x, z))
+    if err[0] is not None:
+        die(err[0])
+
+    if state["group_idx"] < 0:
+        die("mapgrouppos.xml has no <group> elements under <map>")
 
     return bld
 
