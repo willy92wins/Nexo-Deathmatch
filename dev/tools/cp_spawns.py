@@ -131,6 +131,27 @@ def load_buildings(path):
     return bld
 
 
+def assign_farthest_first(candidates, groups):
+    """Bucket nonempty candidates in input order; earlier seeds win ties."""
+    first = max(candidates, key=lambda row: row[4])
+    sx, sz = first[0], first[2]
+    nearest = [math.hypot(row[0] - sx, row[2] - sz) for row in candidates]
+    owner = [0] * len(candidates)
+    for group in range(1, groups):
+        # Reuse the nearest distance both to choose and to assign each seed.
+        seed = candidates[max(range(len(candidates)), key=nearest.__getitem__)]
+        sx, sz = seed[0], seed[2]
+        for i, row in enumerate(candidates):
+            distance = math.hypot(row[0] - sx, row[2] - sz)
+            if distance < nearest[i]:
+                nearest[i] = distance
+                owner[i] = group
+    buckets = [[] for _ in range(groups)]
+    for row, group in zip(candidates, owner):
+        buckets[group].append(row)
+    return buckets
+
+
 with open(ROADS, encoding="utf-8") as road_file:
     try:
         report = json.load(road_file)
@@ -209,14 +230,7 @@ for name, cx, cz, cls in ZONES:
         else:
             print(f"== {name}: no candidates")
         continue
-    # farthest-first seeds, then assign each candidate to its nearest seed
-    seeds = [max(cand, key=lambda c: c[4])]
-    while len(seeds) < GROUPS:
-        seeds.append(max(cand, key=lambda c: min(math.hypot(c[0] - s[0], c[2] - s[2]) for s in seeds)))
-    buckets = [[] for _ in seeds]
-    for c in cand:
-        k = min(range(len(seeds)), key=lambda i: math.hypot(c[0] - seeds[i][0], c[2] - seeds[i][2]))
-        buckets[k].append(c)
+    buckets = assign_farthest_first(cand, GROUPS)
     for g in range(GROUPS):
         sec = sorted(buckets[g], key=lambda c: -c[4])
         pick = []
