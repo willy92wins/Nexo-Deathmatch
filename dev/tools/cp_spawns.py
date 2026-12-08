@@ -6,6 +6,7 @@ Sources:
     (wrp_object_parser.py --roads-only) -> pos [x, y, z]; y = object origin on the road surface
   - building clearance: dayzOffline.chernarusplus\\mapgrouppos.xml (vanilla mission, Steam DayZServer)
 """
+from bisect import bisect_left
 import json, math, os, sys, tempfile
 import xml.etree.ElementTree as ET
 
@@ -131,6 +132,27 @@ def load_buildings(path):
     return bld
 
 
+def nearest_building(near_b, xs, x, z):
+    """Use the nearest X entries first; an X gap bounds distance below."""
+    if xs is None:
+        return min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
+    hi = bisect_left(xs, x)
+    lo = hi - 1
+    best = math.inf
+    while lo >= 0 or hi < len(xs):
+        left = x - xs[lo] if lo >= 0 else math.inf
+        right = xs[hi] - x if hi < len(xs) else math.inf
+        if min(left, right) > best:
+            break
+        if lo >= 0 and (hi == len(xs) or left <= right):
+            b = near_b[lo]
+            lo -= 1
+        else:
+            b = near_b[hi]
+            hi += 1
+        best = min(best, math.hypot(b[1] - x, b[2] - z))
+    return best
+
 def assign_farthest_first(candidates, groups):
     """Bucket nonempty candidates in input order; earlier seeds win ties."""
     first = max(candidates, key=lambda row: row[4])
@@ -202,6 +224,10 @@ missing_zones = []
 world_key = "WorldName" if FULL_MAPS else "World"
 for name, cx, cz, cls in ZONES:
     near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
+    xs = None
+    if len(near_b) >= 16:
+        near_b.sort(key=lambda b: b[1])
+        xs = [b[1] for b in near_b]
     cand = []
     for o in roads:
         x, y, z = o["pos"]
@@ -211,7 +237,7 @@ for name, cx, cz, cls in ZONES:
         r = math.hypot(dx, z - cz)
         if not (R_MIN <= r <= R_MAX):
             continue
-        dmin = min((math.hypot(b[1] - x, b[2] - z) for b in near_b), default=99)
+        dmin = nearest_building(near_b, xs, x, z)
         if dmin < CLEAR_BLD:
             continue
         # The report consumer uses these one-decimal positions, not the input floats.
@@ -221,7 +247,7 @@ for name, cx, cz, cls in ZONES:
             rf = math.hypot(fx - cx, fz - cz)
             if not (R_MIN <= rf <= R_MAX):
                 continue
-            dminf = min((math.hypot(b[1] - fx, b[2] - fz) for b in near_b), default=99)
+            dminf = nearest_building(near_b, xs, fx, fz)
             if dminf < CLEAR_BLD:
                 continue
         ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360

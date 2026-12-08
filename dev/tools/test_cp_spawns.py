@@ -1,10 +1,13 @@
 """Offline regression checks for the spawn-point report helper."""
+import ast
+from bisect import bisect_left
 from contextlib import redirect_stdout
 import io
 import json
 import math
 import os
 from pathlib import Path
+import random
 import runpy
 import subprocess
 import sys
@@ -33,6 +36,50 @@ FAR_GROUP = 'name="Land_Far_Inland" pos="8000.000 12.500 8000.000"'
 
 def normal_map_xml():
     return xml_map([FAR_GROUP])
+
+
+class BuildingClearanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "nearest_building")
+        scope = {"bisect_left": bisect_left, "math": math}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        cls.nearest = staticmethod(scope["nearest_building"])
+
+    def compare(self, rows, x, z):
+        expected = min((math.hypot(b[1] - x, b[2] - z) for b in rows), default=99)
+        ordered = sorted(rows, key=lambda b: b[1])
+        xs = [b[1] for b in ordered]
+        self.assertEqual(self.nearest(rows, None, x, z), expected)
+        if rows:
+            self.assertEqual(self.nearest(ordered, xs, x, z), expected)
+
+    def test_distance_boundaries_and_extreme_numbers(self):
+        for rows, x, z in [
+            ([], 0.0, 0.0),
+            ([("far", 101.5, 0)], 0, 0),
+            ([("a", -3, 4), ("b", 3, 4), ("dup", 3, 4)], 0, 0),
+            ([("a", 9.0, 0)], 0, 0),
+            ([("a", math.nextafter(9.0, 0.0), 0)], 0, 0),
+            ([("a", math.nextafter(9.0, math.inf), 0)], 0, 0),
+            ([("a", -1e308, 0)], 1e308, 0),
+            ([("a", -1e308, 0), ("b", 0.0, 0)], 1e308, 0),
+            ([("a", float(2**54), 0), ("b", float(2**54 + 4), 1)],
+             2**54 + 1, 0),
+        ]:
+            with self.subTest(rows=rows, x=x):
+                self.compare(rows, x, z)
+
+    def test_matches_reference_with_random_x_ties_and_mixed_queries(self):
+        rng = random.Random(69034)
+        for size in (1, 5, 16, 64, 420):
+            rows = [(str(i), float(rng.randrange(-40, 40)), rng.uniform(-90, 90))
+                    for i in range(size)]
+            for _ in range(70):
+                self.compare(rows, rng.uniform(-120, 120), rng.uniform(-120, 120))
+                self.compare(rows, rng.randrange(-40, 40), rng.randrange(-90, 90))
 
 
 class SpawnToolTests(unittest.TestCase):
