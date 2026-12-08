@@ -99,6 +99,20 @@ class UIClassifyTests(unittest.TestCase):
         )
         self.assertEqual(self.run_classifier(2, report), (0, "", ""))
 
+    def test_detail_reference_is_not_a_second_finding(self):
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "         Also mentioned: [WARN] UI_TEST scripts/Example.c:1\n"
+            "   -> 0 FAIL, 1 WARN\n"
+        )
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(out.splitlines(), [
+            "WARN UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout",
+        ])
+        self.assertEqual(self.source_reads, [self.root / "NexoDM" / "scripts" / "Example.c"])
+
     def test_matching_footer_and_exit_do_not_hide_missing_body(self):
         status, out, err = self.run_classifier(1, "== NexoDM\n   -> 1 FAIL, 0 WARN\n")
         self.assertNotEqual(status, 0)
