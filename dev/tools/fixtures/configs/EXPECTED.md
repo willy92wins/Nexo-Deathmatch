@@ -2,7 +2,7 @@
 
 `ok_config.json` pasa `NexoDM_Config.Validate()` en 3_Game cuando el mundo cargado es `ChernarusPlus` o `enoch`. El otro mapa solo avisa `W_CFG_MAP_OTHER_WORLD`. La existencia del preset en LBmaster no se puede ver en el JSON: la rechaza `StartGame` en 4_World.
 
-En un mundo que no es el del mapa, `Validate` también escribe el aviso `W_CFG_MAP_OTHER_WORLD` más el nombre del mapa. Eso no es un fallo de regla. `LogRule` deduplica por id en 30 s.
+En un mundo que no es el del mapa, `Validate` también escribe el aviso `W_CFG_MAP_OTHER_WORLD` más el nombre del mapa. Eso no es un fallo de regla. En 3_Game, `LogRule` no aplica la deduplicación de 30 s a los errores `E_CFG_*` ni a `W_CFG_MAP_OTHER_WORLD`, `W_CFG_ZONE` y `W_CFG_ZONE_SPAWN_OUTSIDE`; el resto de reglas sí se limita por identificador.
 
 | Fixture | Regla | Clave en el log | Qué rompe |
 |---|---|---|---|
