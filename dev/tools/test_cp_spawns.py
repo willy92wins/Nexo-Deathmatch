@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import io
 import json
+import math
 import os
 from pathlib import Path
 import runpy
@@ -360,6 +361,25 @@ class SpawnToolTests(unittest.TestCase):
         data = json.loads(self.dest.read_text(encoding="utf-8"))
         self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
                          ["12170.0,0.0,3520.0"])
+
+    def test_outer_radius_prefilter_keeps_both_x_tangents(self):
+        points = [
+            (math.nextafter(12060.0, -math.inf), 1.0, 3458.0),
+            (math.nextafter(12280.0, math.inf), 2.0, 3458.0),
+            (12060.0, 3.0, 3458.0),
+            (12280.0, 4.0, 3458.0),
+            (12279.0, 5.0, 3478.0),
+        ]
+        roads = [
+            {"pos": list(point), "is_bridge": False, "p3d": "road"} for point in points
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [point for group in data[0]["SpawnGroups"] for point in group["Points"]],
+            ["12060.0,3.0,3458.0", "12280.0,4.0,3458.0"],
+        )
 
     def test_invalid_bridge_flag_does_not_replace_report(self):
         good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
