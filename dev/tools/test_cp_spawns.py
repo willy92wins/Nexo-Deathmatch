@@ -702,6 +702,34 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertEqual(self.dest.read_bytes(), output)
         self.assertEqual(second.stdout, first.stdout)
 
+    def test_rejects_duplicate_road_export_keys_before_replacing_report(self):
+        valid = '{"pos":[12170,0,3508],"is_bridge":false,"p3d":"road"}'
+        cases = (
+            ('{"objects":null,"objects":[' + valid + ']}', "objects"),
+            (r'{"objects":[{"pos":[12170,true,3508],"\u0070os":[12170,0,3508],'
+             r'"is_bridge":false,"p3d":"road"}]}', "pos"),
+            ('{"objects":[{"is_bridge":false,"is_bridge":true},' + valid + ']}',
+             "is_bridge"),
+        )
+        for export, key in cases:
+            with self.subTest(key=key):
+                self.dest.write_bytes(b"previous output")
+                self.roads.write_text(export, encoding="utf-8")
+                result = self.invoke("--mapgrouppos", str(self.map))
+                self.assert_rejected(result, f"duplicate JSON key {key!r}")
+                self.assertEqual(result.stdout, "")
+
+    def test_repeated_road_rows_and_unique_extra_keys_still_work(self):
+        row = ('{"pos":[12170,0,3508],"is_bridge":false,"p3d":"road",'
+               '"meta":{"source":"local","tile":1}}')
+        self.roads.write_text('{"objects":[' + row + ',' + row + ']}',
+                              encoding="utf-8")
+        result = self.invoke("--mapgrouppos", str(self.map))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("candidates=2", result.stdout)
+        self.assertEqual(json.loads(self.dest.read_bytes())[0]["SpawnGroups"],
+                         [{"Name": "Kamyshovo_1", "Points": ["12170.0,0.0,3508.0"]}])
+
     def test_missing_or_malformed_override_does_not_replace_destination(self):
         absent = str(self.map.with_name("absent.xml"))
         self.assert_rejected(self.invoke("--mapgrouppos", absent), absent)
