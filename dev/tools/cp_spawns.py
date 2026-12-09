@@ -312,9 +312,13 @@ for (name, cx, cz, cls), near_b, roads in zip(ZONES, buildings_by_zone, roads_by
             rf = math.hypot(fx - cx, fz - cz)
             if not (R_MIN <= rf <= R_MAX):
                 continue
-            dminf = nearest_building(near_b, xs, fx, fz)
-            if dminf < CLEAR_BLD:
-                continue
+            # Triangle inequality: L1 bounds the rounding shift. Keep numeric
+            # slack for zone-local floats and recheck all borderline cases.
+            move_bound = abs(x - fx) + abs(z - fz)
+            if not (dmin > CLEAR_BLD + move_bound + 1e-6):
+                dminf = nearest_building(near_b, xs, fx, fz)
+                if dminf < CLEAR_BLD:
+                    continue
         cand.append((x, y, z, dmin, p3d.rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:

@@ -483,6 +483,26 @@ class SpawnToolTests(unittest.TestCase):
         self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
                          ["12170.0,0.0,3520.0"])
 
+    def test_diagonal_rounding_crosses_building_clearance(self):
+        # Raw clearance ~= 9.05945 m; rounded clearance ~= 8.99016 m.
+        # Each axis moves only 0.049 m, so a max-axis bound would be unsafe.
+        roads = [
+            {"pos": [12190.049, 0, 3458.049], "is_bridge": False, "p3d": "diagonal"},
+            {"pos": [12225.06, 0, 3458], "is_bridge": False, "p3d": "safe"},
+        ]
+        corner = 'name="Land_Corner" pos="12183.643 0 3451.643"'
+        decoys = [
+            f'name="Land_Decoy_{i}" pos="{12035 + i} 0 3458"'
+            for i in range(16)
+        ]
+        for map_groups in ([corner], [corner, *decoys]):
+            with self.subTest(indexed=len(map_groups) > 1):
+                status, stdout = self.run_tool(roads, xml_map(map_groups))
+                self.assertEqual(status, 0)
+                self.assertIn("candidates=1", stdout)
+                self.assertEqual(json.loads(self.dest.read_bytes())[0]["SpawnGroups"],
+                                 [{"Name": "Kamyshovo_1", "Points": ["12225.1,0.0,3458.0"]}])
+
     def test_building_clearance_uses_reported_coordinates(self):
         map_xml = xml_map([FAR_GROUP, 'name="Land_Test" pos="12181.03 0 3458"'])
         roads = [
