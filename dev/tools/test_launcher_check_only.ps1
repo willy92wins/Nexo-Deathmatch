@@ -74,7 +74,7 @@ if (@($routeCommandNames | Where-Object { $_ -notin @('Die','Resolve-Mission','I
 $functionCommandNames = @($fn.FindAll({
     param($n) $n -is [System.Management.Automation.Language.CommandAst]
 }, $true) | ForEach-Object { $_.GetCommandName() })
-if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Get-Variable','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective','Get-ModString','Get-ServerModString','Get-ModPathForCheck') }).Count) {
+if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective','Get-ModString','Get-ServerModString','Get-ModPathForCheck') }).Count) {
     throw "Unexpected command in read-only function: $functionCommandNames"
 }
 
@@ -220,6 +220,17 @@ if ([IO.Path]::DirectorySeparatorChar -eq [char]92) {
 }
 # The launcher historically reads ServerMods from a calling PowerShell scope.
 # Server-only arguments belong to server/all, not to an adopting client or offline.
+if ($null -ne $ExecutionContext.SessionState.PSVariable.Get('ServerMods')) {
+    throw 'The missing-variable test requires ServerMods absent.'
+}
+$errorsBefore = $Error.Count
+$lastErrorBefore = $Error[0]
+$absent = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode server -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $absent -notlike '*Check passed.*' -or
+    $Error.Count -ne $errorsBefore -or -not [object]::ReferenceEquals($Error[0], $lastErrorBefore)) {
+    throw 'An absent ServerMods variable must not report or store an error.'
+}
+
 $missingServer = [IO.Path]::Combine($fakeRoot,'missing server-only mod')
 $ServerMods = $missingServer
 foreach ($modeUnderTest in @('server','all','client','offline')) {
@@ -231,6 +242,16 @@ foreach ($modeUnderTest in @('server','all','client','offline')) {
     }
     elseif ($LASTEXITCODE -ne 0 -or $reply -notlike '*Check passed.*') {
         throw "Do not check -serverMod in ${modeUnderTest}: $reply"
+    }
+}
+# An explicit null in the nearest scope overrides a missing dependency farther up.
+& {
+    $ServerMods = $null
+    foreach ($modeUnderTest in @('server','all')) {
+        $reply = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode $modeUnderTest -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+        if ($LASTEXITCODE -ne 0 -or $reply -notlike '*Check passed.*') {
+            throw "A local null must shadow inherited ServerMods in ${modeUnderTest}: $reply"
+        }
     }
 }
 $serverWorkshop = [IO.Path]::Combine($fullWorkshop,'@Server Test')

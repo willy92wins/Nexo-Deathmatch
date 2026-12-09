@@ -408,8 +408,12 @@ function Invoke-ReadOnlyCheck {
     # Use the same ordered tokens as the actual launch without changing their resolution.
     try {
         $checkStrings = @(Get-ModString)
-        if ($Mode -in @('server', 'all') -and (Get-Variable -Name ServerMods -ValueOnly -ErrorAction SilentlyContinue)) {
-            $checkStrings += Get-ServerModString
+        if ($Mode -in @('server', 'all')) {
+            # Missing is normal; Get-Variable would create a record in $Error.
+            $serverModsVariable = $ExecutionContext.SessionState.PSVariable.Get('ServerMods')
+            if ($null -ne $serverModsVariable -and $serverModsVariable.Value) {
+                $checkStrings += Get-ServerModString
+            }
         }
         foreach ($token in ($checkStrings -split ';')) {
             if (-not $token) { continue }
