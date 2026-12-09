@@ -232,7 +232,7 @@ function Adopt-DayZRun {
 function Resolve-Mission {
     param([string]$M)
     if ([System.IO.Path]::IsPathRooted($M)) {
-        if (Test-Path $M) { return (Resolve-Path $M).Path }
+        if (Test-Path -LiteralPath $M -PathType Container) { return (Resolve-Path -LiteralPath $M).Path }
         Die "Mission path not found: $M"
     }
     $folder = $MissionMap[$M.ToLower()]
@@ -242,7 +242,7 @@ function Resolve-Mission {
         (Join-Path $ServerWs "mpmissions\$folder"),
         (Join-Path $ServerInstall "mpmissions\$folder")
     )
-    foreach ($c in $candidates) { if (Test-Path $c) { return (Resolve-Path $c).Path } }
+    foreach ($c in $candidates) { if (Test-Path -LiteralPath $c -PathType Container) { return (Resolve-Path -LiteralPath $c).Path } }
     Die "Mission '$folder' not found in workspace or DayZServer install. Reinstall DayZServer (appid 223350) or copy the mission to $ServerWs\mpmissions\."
 }
 
