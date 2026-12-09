@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 
@@ -119,6 +120,33 @@ class SpawnToolTests(unittest.TestCase):
             except SystemExit as exc:
                 return exc.code, stdout.getvalue()
         return 0, stdout.getvalue()
+
+    def test_building_snapshot_keeps_zone_bounds_and_document_order(self):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "load_buildings")
+        zones = [("first", 0.0, 0.0, ""), ("second", 100.0, 0.0, "")]
+        scope = {"ZONES": zones, "R_MAX": 110.0, "math": math,
+                 "ET": ET}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        rows = [
+            ("inside", math.nextafter(150.0, 0.0), 0.0),
+            ("edge", 150.0, 0.0),
+            ("outside", math.nextafter(150.0, math.inf), 0.0),
+            ("same-x", 149.0, 1.0),
+            ("hypot-rejects", 120.0, 120.0),
+            ("reverse", 17.0, 0.0),
+            ("same-x-again", 149.0, -1.0),
+            ("far", 9000.0, -9000.0),
+        ]
+        map_path = self.tmpdir / "map.xml"
+        map_path.write_text(xml_map(
+            [f'name="{name}" pos="{x} 12.5 {z}"' for name, x, z in rows]
+        ), encoding="utf-8")
+        expect = [[row for row in rows
+                   if math.hypot(row[1] - cx, row[2] - cz) < 150.0]
+                  for _, cx, cz, _ in zones]
+        self.assertEqual(scope["load_buildings"](map_path), expect)
 
     def test_map_counts_only_direct_groups_and_namespaces(self):
         map_xml = (
