@@ -114,7 +114,10 @@ def check_layout_locs(layout_files, csv_keys):
 
 def check_translate_string_literals(text, location, csv_keys):
     """Check direct own-key literal calls; do not evaluate Enforce expressions."""
-    tokens = []
+    # Six call tokens plus the preceding token, if any.
+    tokens = collections.deque(maxlen=7)
+    found = []
+    casefolded = {k.casefold() for k in csv_keys}
     for m in re.finditer(
         r'(//[^\n]*)|(/\*.*?\*/)|("(?:\\.|[^"\\])*")|([A-Za-z_][A-Za-z0-9_]*)|(\S)',
         text,
@@ -122,27 +125,24 @@ def check_translate_string_literals(text, location, csv_keys):
     ):
         if m.group(1) or m.group(2):
             continue
-        tokens.append((m.group(0), m.start()))
-    found = []
-    casefolded = {k.casefold() for k in csv_keys}
-    for i in range(len(tokens) - 5):
-        if tokens[i][0] != "Widget":
+        spelling = m.group(0)
+        tokens.append((spelling, m.start()))
+        if spelling != ")" or len(tokens) < 6 or tokens[-6][0] != "Widget":
             continue
-        window = tokens[i:i + 6]
-        spellings = [t[0] for t in window]
-        if (spellings[:4] != ["Widget", ".", "TranslateString", "("]
-                or spellings[5] != ")" or len(spellings[4]) < 2
-                or not spellings[4].startswith('"') or not spellings[4].endswith('"')):
+        if len(tokens) == 7 and tokens[0][0] == ".":
             continue
-        if i > 0 and tokens[i - 1][0] == '.':
+        if tokens[-5][0] != "." or tokens[-4][0] != "TranslateString" or tokens[-3][0] != "(":
             continue
-        value = window[4][0][1:-1]
+        literal = tokens[-2][0]
+        if len(literal) < 2 or not literal.startswith('"') or not literal.endswith('"'):
+            continue
+        value = literal[1:-1]
         if not _OWN_LOC_RE.fullmatch(value):
             continue
         key = value[1:]
         if key in csv_keys:
             continue
-        line = text.count('\n', 0, window[0][1]) + 1
+        line = text.count('\n', 0, tokens[-6][1]) + 1
         if key.casefold() in casefolded:
             problem = 'resolved only case-insensitively; CSV key must match exactly'
         else:
@@ -331,6 +331,29 @@ class StringTableFixtureTest(unittest.TestCase):
         )
         self.assertEqual(check_translate_string_literals(text, "y.c", set()), [
             "y.c:2: 'str_nexodm_b': missing CSV key",
+        ])
+
+    def test_literal_window_includes_start_and_end_of_file(self):
+        text = (
+            'Widget . TranslateString("#STR_NEXODM_FIRST")\n'
+            'object . /* comment */ Widget.TranslateString("#STR_NEXODM_IGNORED")\n'
+            'Widget.TranslateString("#STR_NEXODM_LAST")'
+        )
+        self.assertEqual(check_translate_string_literals(text, "span.c", set()), [
+            "span.c:1: 'STR_NEXODM_FIRST': missing CSV key",
+            "span.c:3: 'STR_NEXODM_LAST': missing CSV key",
+        ])
+
+    def test_literal_window_does_not_consume_a_failed_outer_call(self):
+        text = (
+            'Widget.TranslateString(\n'
+            '  Widget . /* gap */ TranslateString("#STR_NEXODM_INNER")\n'
+            '); // Widget.TranslateString("#STR_NEXODM_IGNORED")\n'
+            'Widget.TranslateString("#STR_NEXODM_INNER")'
+        )
+        self.assertEqual(check_translate_string_literals(text, "nest.c", set()), [
+            "nest.c:2: 'STR_NEXODM_INNER': missing CSV key",
+            "nest.c:4: 'STR_NEXODM_INNER': missing CSV key",
         ])
 
     def test_layout_loc_fixture_case_and_ignored_rows(self):
