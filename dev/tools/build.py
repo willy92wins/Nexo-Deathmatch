@@ -23,6 +23,19 @@ class BuildError(Exception):
     pass
 
 
+class _DigestReader:
+    """Hash header and payload bytes as the validator reads them."""
+
+    def __init__(self, stream, digest):
+        self._stream = stream
+        self._digest = digest
+
+    def read(self, size):
+        chunk = self._stream.read(size)
+        self._digest.update(chunk)
+        return chunk
+
+
 def read_exact(stream, size, what):
     data = stream.read(size)
     if len(data) != size:
@@ -59,25 +72,27 @@ def validate_pbo(pbo, src, prefix):
     if GENERATED in expected:
         raise BuildError(f"generated path collides with source: {GENERATED}")
     entries = {}
+    digest = hashlib.sha1(usedforsecurity=False)
     with pbo.open("rb") as stream:
-        if cstring(stream) or HEADER.unpack(read_exact(stream, 20, "PBO version record")) != (VERS, 0, 0, 0, 0):
+        hashed = _DigestReader(stream, digest)
+        if cstring(hashed) or HEADER.unpack(read_exact(hashed, 20, "PBO version record")) != (VERS, 0, 0, 0, 0):
             raise BuildError("missing PBO property header")
         props = {}
         for _ in range(65):
-            key = cstring(stream).casefold()
+            key = cstring(hashed).casefold()
             if not key:
                 break
             if key in props:
                 raise BuildError(f"duplicate PBO property: {key}")
-            props[key] = cstring(stream)
+            props[key] = cstring(hashed)
         else:
             raise BuildError("too many PBO properties")
         if props.get("prefix") != prefix:
             raise BuildError(f"wrong PBO prefix: {props.get('prefix')!r}, expected {prefix!r}")
 
         while True:
-            name = cstring(stream).replace("\\", "/").casefold()
-            header = HEADER.unpack(read_exact(stream, 20, "PBO file entry"))
+            name = cstring(hashed).replace("\\", "/").casefold()
+            header = HEADER.unpack(read_exact(hashed, 20, "PBO file entry"))
             if not name:
                 if any(header):
                     raise BuildError("invalid PBO end of header")
@@ -107,14 +122,14 @@ def validate_pbo(pbo, src, prefix):
                 remaining = size
                 while remaining:
                     length = min(remaining, 1024 * 1024)
-                    read_exact(stream, length, f"PBO payload: {name}")
+                    read_exact(hashed, length, f"PBO payload: {name}")
                     remaining -= length
                 continue
             with expected[name].open("rb") as source:
                 remaining = size
                 while remaining:
                     length = min(remaining, 1024 * 1024)
-                    payload = read_exact(stream, length, f"PBO payload: {name}")
+                    payload = read_exact(hashed, length, f"PBO payload: {name}")
                     if payload != read_exact(source, length, f"source file: {name}"):
                         raise BuildError(f"PBO payload differs from source: {name}")
                     remaining -= length
@@ -127,14 +142,7 @@ def validate_pbo(pbo, src, prefix):
         if len(footer) != 21 or footer[0] != 0:
             raise BuildError("invalid PBO footer")
 
-        # Hash the bytes before the NUL and SHA-1 trailer on the same handle.
-        remaining = stream.tell() - len(footer)
-        stream.seek(0)
-        digest = hashlib.sha1(usedforsecurity=False)
-        while remaining:
-            length = min(remaining, 1024 * 1024)
-            digest.update(read_exact(stream, length, "PBO checksum data"))
-            remaining -= length
+        # The raw footer read is excluded from the hash.
         if digest.digest() != footer[1:]:
             raise BuildError("PBO footer checksum mismatch")
     return len(entries)
