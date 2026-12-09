@@ -67,6 +67,30 @@ class LayerCheckTests(unittest.TestCase):
         diagnostic = next(line for line in result.stdout.splitlines() if line.startswith("LAYER "))
         self.assertTrue(diagnostic.endswith("Local.C:4"), diagnostic)
 
+    def test_utf8_bom_in_class_declaration(self):
+        target = self.mod / "3_Game" / "Local.C"
+        target.write_bytes(
+            b"// comment\r\nVanillaHigher a;\r\nModHigher b; EmbeddedHigher c;\r\n"
+        )
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.C")
+        for lead in (b"", b"\xef\xbb\xbf"):
+            with self.subTest(leading_bom=bool(lead)):
+                (self.vanilla / "5_mission" / "BOM.c").write_bytes(
+                    lead + b"class VanillaHigher {}\r\n"
+                )
+                (self.mod / "5_Mission" / "BOM.c").write_bytes(
+                    lead + b"class ModHigher {}\r\n\xef\xbb\xbfclass EmbeddedHigher {}\r\n"
+                )
+                result = self.run_check()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(
+                    [line for line in result.stdout.splitlines() if line.startswith("LAYER ")],
+                    [
+                        f"LAYER 3_Game uses ModHigher: {relative}:3",
+                        f"LAYER 3_Game uses VanillaHigher: {relative}:2",
+                    ],
+                )
+
     def test_ignores_class_like_sample_text(self):
         (self.mod / "5_Mission" / "Sample.c").write_text(
             '/*\nclass SampleComment {}\n*/\n'
