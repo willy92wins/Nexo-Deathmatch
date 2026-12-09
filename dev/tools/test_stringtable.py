@@ -76,15 +76,65 @@ _LAYOUT_TEXT_RE = re.compile(r'^\s*text\s+"([^"]*)"')
 _OWN_LOC_RE = re.compile(r'#str_nexodm_[a-z0-9_]+', re.IGNORECASE | re.ASCII)
 
 def _iter_layout_lines(path):
-    with open(path, encoding="utf-8-sig") as fh:
-        for lineno, line in enumerate(fh, 1):
-            yield lineno, line
+    """Yield physical lines with comments outside quoted values masked."""
+    in_block = False
+    with open(path, 'r', encoding='utf-8-sig') as f:
+        for lineno, raw in enumerate(f, 1):
+            if not in_block and '/*' not in raw and '//' not in raw:
+                yield lineno, raw
+                continue
+            line = raw
+            out = []
+            i = 0
+            n = len(line)
+            in_string = False
+            while i < n:
+                ch = line[i]
+                if in_block:
+                    if ch == '*' and i + 1 < n and line[i + 1] == '/':
+                        in_block = False
+                        out.append('  ')
+                        i += 2
+                    else:
+                        out.append('\t' if ch == '\t' else ' ')
+                        i += 1
+                    continue
+                if in_string:
+                    if ch == '\\' and i + 1 < n:
+                        out.append(ch)
+                        out.append(line[i + 1])
+                        i += 2
+                        continue
+                    out.append(ch)
+                    if ch == '"':
+                        in_string = False
+                    i += 1
+                    continue
+                if ch == '"':
+                    in_string = True
+                    out.append(ch)
+                    i += 1
+                    continue
+                if ch == '/' and i + 1 < n:
+                    nxt = line[i + 1]
+                    if nxt == '/':
+                        out.append('  ')
+                        i = n
+                        continue
+                    if nxt == '*':
+                        in_block = True
+                        out.append('  ')
+                        i += 2
+                        continue
+                out.append(ch)
+                i += 1
+            yield lineno, ''.join(out)
 
 def check_layout_locs(layout_files, csv_keys):
     """Exact CSV keys for static own text literals in .layout files.
 
-    layout_files: iterable of absolute paths. Only full-line comments and
-    unlocalized text (no #str_ prefix) are ignored; unrelated prefixes skipped.
+    layout_files: iterable of absolute paths. Comments outside quoted values, unlocalized
+    text (no #str_ prefix), and unrelated prefixes are ignored.
     """
     errors = []
     folded = {key.casefold() for key in csv_keys}
@@ -377,6 +427,29 @@ class StringTableFixtureTest(unittest.TestCase):
         self.assertIn("case-insensitively", errs[0])
         self.assertIn("fixture.layout:5", errs[1])
         self.assertIn("missing CSV key", errs[1])
+
+    def test_layout_loc_ignores_comments_but_keeps_physical_locations(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            first = pathlib.Path(d) / "first.layout"
+            first.write_text(
+                '  /* disabled old controls\n'
+                '  text "#str_nexodm_disabled"\n'
+                '  */ text "#str_nexodm_active" // ordinary trailing comment\n'
+                '  text "URL https://example.test/ /* marker \\"quoted\\""\n'
+                '  text "#str_nexodm_after_url"\n'
+                '  /* quote " inside a real comment */\n'
+                '  text "#STR_NEXODM_KNOWN"\n'
+                '  /* open at end of file\n',
+                encoding="utf-8-sig",
+            )
+            second = pathlib.Path(d) / "second.layout"
+            second.write_text('text "#str_nexodm_nextfile"\n', encoding="utf-8")
+            self.assertEqual(check_layout_locs([first, second], {"STR_NEXODM_KNOWN"}), [
+                "first.layout:3: missing CSV key 'str_nexodm_active'",
+                "first.layout:5: missing CSV key 'str_nexodm_after_url'",
+                "second.layout:1: missing CSV key 'str_nexodm_nextfile'",
+            ])
 
     def _parse(self, text):
         return read_rows(io.StringIO(text))
