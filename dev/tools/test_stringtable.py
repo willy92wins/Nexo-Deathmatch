@@ -50,8 +50,11 @@ def check_input_locs(inputs_xml_text, csv_keys):
     """Check exact CSV keys for static Nexo locs on declared actions only."""
     errors = []
     root = ET.fromstring(inputs_xml_text)
+    declared = root.findall("inputs/actions/input")
+    if root.tag != "modded_inputs" or not declared:
+        return ["expected <modded_inputs> with declarations at inputs/actions/input"]
     folded_keys = {key.casefold() for key in csv_keys}
-    for action in root.findall("inputs/actions/input"):
+    for action in declared:
         loc = action.get("loc", "")
         if not loc.casefold().startswith("#str_nexodm_"):
             continue
@@ -568,6 +571,27 @@ class StringTableFixtureTest(unittest.TestCase):
     def test_placeholder_equal_multiplicity_accepted(self):
         row = ["key_repeat", "%1 and %1 and %2"] + ["%2, %1, %1"] * 13
         self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+
+    def test_input_loc_rejects_missing_or_unrecognized_action_structure(self):
+        for xml in (
+            '<modded_inputs><preset><input name="OnlyPreset" '
+            'loc="#STR_NEXODM_PRESET_ONLY"/></preset></modded_inputs>',
+            '<modded_inputs><inputs><actions/></inputs></modded_inputs>',
+            '<other><inputs><actions><input name="Misplaced"/>'
+            '</actions></inputs></other>',
+        ):
+            with self.subTest(xml=xml):
+                self.assertEqual(check_input_locs(xml, set()), [
+                    "expected <modded_inputs> with declarations at inputs/actions/input"
+                ])
+
+    def test_input_loc_accepts_declared_non_nexo_actions(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UAEngineThing" loc="#STR_ENGINE_ACTION"/>'
+            '</actions></inputs></modded_inputs>'
+        )
+        self.assertEqual(check_input_locs(xml, set()), [])
 
     def test_input_loc_missing_key_rejected(self):
         xml = (
