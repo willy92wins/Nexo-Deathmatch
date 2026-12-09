@@ -57,26 +57,49 @@ if (observed["FAIL"], observed["WARN"]) != (fails, warns):
     die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
         % (observed["FAIL"], observed["WARN"], fails, warns))
 report = "\n".join(lines[begin:foot[0] + 1])
+# Widget declarations, not mentions in properties, strings or comments.
+_LAYOUT_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
+_LAYOUT_DECL = re.compile(r"^[ \t]*\w*WidgetClass[ \t]+([A-Za-z_]\w*)\s*\{", re.M)
+
+
+def extract_widget_names(text):
+    clean = _LAYOUT_NOISE.sub(
+        lambda m: re.sub(r"[^\n]", " ", m.group()), text.removeprefix("\ufeff")
+    )
+    return set(_LAYOUT_DECL.findall(clean))
+
+
+def matching_indices(names, prefix):
+    pattern = re.compile(re.escape(prefix) + r"(\d+)")
+    hits = [match[1] for name in names if (match := pattern.fullmatch(name))]
+    return sorted(hits, key=lambda suffix: (int(suffix), suffix))
+
+
 mod_layouts = None
 van = None
+
 
 def get_mod_layouts():
     global mod_layouts
     if mod_layouts is None:
-        mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
+        mod_layouts = set()
+        for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"):
+            mod_layouts.update(extract_widget_names(f.read_text(encoding="utf-8", errors="replace")))
     return mod_layouts
+
 
 def get_vanilla():
     global van
     if van is None:
         try:
-            van = args.vanilla_layout.read_text(encoding="utf-8", errors="replace")
+            van = extract_widget_names(args.vanilla_layout.read_text(encoding="utf-8", errors="replace"))
         except OSError as exc:
             print(f"ui_classify: cannot read vanilla layout {args.vanilla_layout}: "
                   f"{exc.strerror or type(exc).__name__}; pass --vanilla-layout FILE "
                   "with a readable vanilla day_z_hud.layout", file=sys.stderr)
             sys.exit(1)
     return van
+
 
 LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+(?: +\S+)*:\d+)$")
 
@@ -124,11 +147,11 @@ for sev, rule, f, ln, src in _preflight_locations(report):
         continue
     name, concat = nm.group(1), bool(nm.group(2))
     if concat:
-        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), get_mod_layouts())), key=int)
+        idx = matching_indices(get_mod_layouts(), name)
         verdict = "CONCAT indices=" + ",".join(idx)
-    elif re.search(r"\b%s\b" % re.escape(name), get_vanilla()):
+    elif name in get_vanilla():
         verdict = "VANILLA day_z_hud.layout"
-    elif re.search(r"\b%s\b" % re.escape(name), get_mod_layouts()):
+    elif name in get_mod_layouts():
         verdict = "IN-MOD-LAYOUT"
     else:
         verdict = "MISSING"
