@@ -71,6 +71,44 @@ class BuildGate(unittest.TestCase):
         self.assertEqual((count, size, prefix, final), (1, len(candidate), "NexoDM", self.final))
         self.assertEqual(final.read_bytes(), candidate)
 
+    def test_timeout_preserves_previous_pbo_and_cleans_before_retry(self):
+        candidate = archive()
+        attempts = []
+
+        def fake(cmd, **kwargs):
+            stage = Path(cmd[2])
+            scratch = Path(next(item[6:] for item in cmd if item.startswith("-temp=")))
+            self.assertNotEqual(stage, self.dest)
+            self.assertTrue(stage.is_dir() and scratch.is_dir())
+            output = stage / build.PBO_NAME
+            self.assertFalse(output.exists())
+            self.assertGreater(kwargs["timeout"], 0)
+            attempts.append((stage, scratch))
+            (scratch / "builder-work.tmp").write_bytes(b"work")
+            output.write_bytes(candidate)
+            if len(attempts) == 1:
+                raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with patch.object(build.subprocess, "run", fake):
+            with patch.object(build, "validate_pbo", wraps=build.validate_pbo) as validate:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    build.pack(self.src, self.dest, "fake")
+                validate.assert_not_called()
+                self.assertEqual(self.final.read_bytes(), self.old)
+                self.assertEqual(len(attempts), 1)
+                for path in attempts[0]:
+                    self.assertFalse(path.exists(), f"temporary directory retained: {path}")
+
+                result = build.pack(self.src, self.dest, "fake")
+                validate.assert_called_once_with(attempts[1][0] / build.PBO_NAME, self.src, "NexoDM")
+
+        self.assertEqual(len(attempts), 2)
+        self.assertEqual(result, (1, len(candidate), "NexoDM", self.final))
+        self.assertEqual(self.final.read_bytes(), candidate)
+        for path in attempts[1]:
+            self.assertFalse(path.exists(), f"temporary directory retained: {path}")
+
     def test_validation_reads_the_staged_archive_once(self):
         source_body = b"s" * (1024 * 1024 + 19)
         generated_body = b"g" * (1024 * 1024 + 31)
