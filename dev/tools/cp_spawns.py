@@ -83,7 +83,7 @@ validate_distinct_output(ROADS, MGP, OUT)
 
 
 def load_buildings(path):
-    """Return [(name, x, z)] for every direct <group> child of the map root.
+    """Return (name, x, z) rows near each zone, in document order.
 
     Vanilla mapgrouppos.xml has direct <group> children under <map>,
     each carrying name="..." and pos="x y z" with three finite
@@ -93,7 +93,9 @@ def load_buildings(path):
     to line regexes, because a truncated tail used to yield silently empty
     clearance data.
     """
-    bld = []
+    by_zone = [[] for _ in ZONES]
+    centres = [(cx, cz) for _, cx, cz, _ in ZONES]
+    radius = R_MAX + 40
     state = {"depth": 0, "root_tag": None, "group_idx": -1, "root_seen": False}
     err = [None]
 
@@ -130,7 +132,12 @@ def load_buildings(path):
                                 _fail("mapgrouppos.xml group %r has non-numeric pos=%r" % (name, pos))
                             else:
                                 if all(map(math.isfinite, (x, y, z))):
-                                    bld.append((name, x, z))
+                                    for i, (cx, cz) in enumerate(centres):
+                                        dx = x - cx
+                                        if not -radius < dx < radius:
+                                            continue
+                                        if math.hypot(dx, z - cz) < radius:
+                                            by_zone[i].append((name, x, z))
                                 else:
                                     _fail("mapgrouppos.xml group %r has non-finite pos=%r" % (name, pos))
             state["depth"] = depth + 1
@@ -165,7 +172,7 @@ def load_buildings(path):
     if state["group_idx"] < 0:
         die("mapgrouppos.xml has no <group> elements under <map>")
 
-    return bld
+    return by_zone
 
 
 def nearest_building(near_b, xs, x, z):
@@ -253,13 +260,12 @@ for idx, road in enumerate(objects):
     roads.append(road)
 
 
-bld = load_buildings(MGP)
+buildings_by_zone = load_buildings(MGP)
 
 out = []
 missing_zones = []
 world_key = "WorldName" if FULL_MAPS else "World"
-for name, cx, cz, cls in ZONES:
-    near_b = [b for b in bld if math.hypot(b[1] - cx, b[2] - cz) < R_MAX + 40]
+for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
     xs = None
     if len(near_b) >= 16:
         near_b.sort(key=lambda b: b[1])
