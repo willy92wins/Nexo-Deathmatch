@@ -43,8 +43,8 @@ def _first_cell_name(raw: str) -> str:
     return tokens[0]
 
 
-def parse_index(index_path: Path) -> list[str]:
-    """Return fixture names from the first column of the Fixture table.
+def _fixture_rows(index_path: Path) -> list[tuple[str, str]]:
+    """Return indexed fixture names paired with their source table rows.
 
     Fails loudly when the file is absent, when no Fixture header is found,
     when the table has no data rows, or when any table row is malformed.
@@ -53,7 +53,7 @@ def parse_index(index_path: Path) -> list[str]:
         raise CatalogueError(f"index file not found: {index_path}")
     lines = index_path.read_text(encoding="utf-8").splitlines()
 
-    names: list[str] = []
+    rows: list[tuple[str, str]] = []
     in_table = False
     need_separator = True
     for raw in lines:
@@ -72,13 +72,36 @@ def parse_index(index_path: Path) -> list[str]:
                 raise CatalogueError(f"missing Fixture table separator in {index_path}")
             need_separator = False
             continue
-        names.append(_first_cell_name(raw))
+        rows.append((_first_cell_name(raw), raw))
 
     if not in_table:
         raise CatalogueError(f"no 'Fixture' table header in {index_path}")
-    if not names:
+    if not rows:
         raise CatalogueError(f"Fixture table in {index_path} has no data rows")
-    return names
+    return rows
+
+
+def parse_index(index_path: Path) -> list[str]:
+    """Return fixture names from the first column of the Fixture table."""
+    return [name for name, _ in _fixture_rows(index_path)]
+
+
+def check_rejection_log_columns(index_path: Path) -> None:
+    """Cross-check three rejection rows against their 3_Game log literals."""
+    rows = _fixture_rows(index_path)
+    for fixture, rule, field in (
+        ("invalid_E_CFG_ROUND_KILLS.json", "E_CFG_ROUND", "KillsToWin"),
+        ("invalid_E_CFG_MAX_PLAYERS_INVALID.json", "E_CFG_MAX_PLAYERS_INVALID", "MaxPlayers"),
+        ("invalid_E_CFG_PRESET_LOADOUTS.json", "E_CFG_PRESET", "Loadouts"),
+    ):
+        matches = [raw for name, raw in rows if name == fixture]
+        if len(matches) != 1:
+            raise CatalogueError(f"{fixture}: expected one catalogue row, found {len(matches)}")
+        cells = matches[0].strip()[1:-1].split("|", 3)
+        fields = tuple(cell.strip() for cell in cells[1:3])
+        expected = (f"`{rule}`", f"`{field}`")
+        if fields != expected:
+            raise CatalogueError(f"{fixture}: expected log columns {expected!r}, found {fields!r}")
 
 
 def json_fixture_names(fixture_dir: Path) -> set[str]:
@@ -253,6 +276,26 @@ class RealCatalogueTest(unittest.TestCase):
 
     def test_catalogue_is_consistent(self) -> None:
         check_catalogue(FIXTURE_DIR)
+
+    def test_rejection_log_columns_match_source(self) -> None:
+        check_rejection_log_columns(FIXTURE_DIR / "EXPECTED.md")
+
+    def test_rejection_log_columns_reject_wrong_rule_or_field(self) -> None:
+        original = (FIXTURE_DIR / "EXPECTED.md").read_text(encoding="utf-8")
+        target = "| `invalid_E_CFG_ROUND_KILLS.json` | `E_CFG_ROUND` | `KillsToWin` |"
+        self.assertEqual(original.count(target), 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            index_path = Path(tmp) / "EXPECTED.md"
+            for old, wrong in (("`E_CFG_ROUND`", "`E_CFG_VERSION`"),
+                               ("`KillsToWin`", "`RoundDuration`")):
+                with self.subTest(wrong=wrong):
+                    changed = original.replace(target, target.replace(old, wrong))
+                    index_path.write_text(changed, encoding="utf-8")
+                    self.assertIn("invalid_E_CFG_ROUND_KILLS.json", parse_index(index_path))
+                    with self.assertRaises(CatalogueError) as raised:
+                        check_rejection_log_columns(index_path)
+                    self.assertIn("invalid_E_CFG_ROUND_KILLS.json", str(raised.exception))
+                    self.assertIn(wrong, str(raised.exception))
 
 
 class ConfigFixtureIsolationTest(unittest.TestCase):
