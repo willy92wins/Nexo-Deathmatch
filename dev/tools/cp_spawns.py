@@ -219,9 +219,20 @@ def assign_farthest_first(candidates, groups):
 
 def load_roads(path):
     """Validate every row, then retain it only in its matching zone strips."""
+    def unique_keys(pairs):
+        # Keep the normal path in dict construction; find the name only on error.
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            seen = set()
+            for key, _ in pairs:
+                if key in seen:
+                    raise ValueError(f"duplicate JSON key {key!r}")
+                seen.add(key)
+        return result
+
     with open(path, encoding="utf-8") as road_file:
         try:
-            report = json.load(road_file)
+            report = json.load(road_file, object_pairs_hook=unique_keys)
         except ValueError as exc:
             die("roads.json: invalid JSON: %s" % exc)
     if not isinstance(report, dict):
