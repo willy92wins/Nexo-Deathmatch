@@ -1,10 +1,56 @@
 # Runs the isolated AST function/route, never the launcher itself.
-param([Parameter(Mandatory = $true)][string]$ScriptPath)
+param([Parameter(Mandatory = $true)][string]$ScriptPath,
+      [string]$MissionFixtureRoot)
 $ErrorActionPreference = 'Stop'
 $tokens = $null
 $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($ScriptPath, [ref]$tokens, [ref]$errors)
 if ($errors.Count) { throw "Launcher parse errors: $errors" }
+
+# Exercise only the actual resolver, using real temporary paths supplied by the
+# Python test. Never source the whole launcher or probe a DayZ installation.
+if ($MissionFixtureRoot) {
+    $resolver = $ast.Find({
+        param($n)
+        $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Resolve-Mission'
+    }, $true)
+    if (-not $resolver) { throw 'Missing mission resolver' }
+    . ([scriptblock]::Create($resolver.Extent.Text))
+    function Die($m) { throw "MISSION_ERROR: $m" }
+    $MissionMap = @{ chernarus = 'dayzOffline.chernarusplus' }
+    $ServerWs = Join-Path $MissionFixtureRoot 'workspace'
+    $ServerInstall = Join-Path $MissionFixtureRoot 'server'
+    $wsMission = Join-Path $ServerWs 'mpmissions\dayzOffline.chernarusplus'
+    $installedMission = Join-Path $ServerInstall 'mpmissions\dayzOffline.chernarusplus'
+    $literalMission = Join-Path $MissionFixtureRoot 'mission[dev]'
+    $leaf = Join-Path $MissionFixtureRoot 'not-a-mission.cfg'
+    $null = [IO.Directory]::CreateDirectory($literalMission)
+    $null = [IO.Directory]::CreateDirectory((Join-Path $MissionFixtureRoot 'missiond'))
+    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($wsMission))
+    $null = [IO.Directory]::CreateDirectory($installedMission)
+    [IO.File]::WriteAllText($leaf, 'not a directory')
+    [IO.File]::WriteAllText($wsMission, 'not a directory')
+    try {
+        $null = Resolve-Mission -M $leaf
+        throw 'Resolver accepted a regular file as an absolute mission'
+    }
+    catch {
+        if (-not $_.Exception.Message.StartsWith('MISSION_ERROR: Mission path not found:')) { throw }
+    }
+    if ((Resolve-Mission -M $literalMission) -cne $literalMission) {
+        throw 'Resolver did not return the literal bracketed directory'
+    }
+    if ((Resolve-Mission -M 'chernarus') -cne $installedMission) {
+        throw 'Resolver selected a workspace file over the installed directory'
+    }
+    [IO.File]::Delete($wsMission)
+    $null = [IO.Directory]::CreateDirectory($wsMission)
+    if ((Resolve-Mission -M 'chernarus') -cne $wsMission) {
+        throw 'Resolver lost workspace-first precedence'
+    }
+    'MISSION_RESOLVER_OK'
+    return
+}
 if ('CheckOnly' -notin $ast.ParamBlock.Parameters.Name.VariablePath.UserPath) {
     throw 'Missing CheckOnly switch'
 }
@@ -126,7 +172,7 @@ foreach($p in @($env:DAYZ_DIAG_PATH,$env:DAYZ_WORK_DRIVE,$fullWorkshop,
 $fakeTarget = $fullWorkshop
 $denyPrereqs = $false
 function Join-Path { param([string]$Path,[string]$ChildPath) [IO.Path]::Combine($Path,$ChildPath) }
-function Resolve-Path { param([string]$Path) if ($Path -ne $fullMission) { throw "unexpected Resolve-Path" }; [pscustomobject]@{Path=$Path} }
+function Resolve-Path { param([string]$LiteralPath) if ($LiteralPath -ne $fullMission) { throw "unexpected Resolve-Path" }; [pscustomobject]@{Path=$LiteralPath} }
 $LASTEXITCODE = 255
 foreach($name in @('@CF','@Dabs Framework','@VPPAdminTools','@synthetic')) {
     $paths[[IO.Path]::Combine($fullWorkshop,$name)] = $true
