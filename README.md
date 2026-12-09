@@ -54,5 +54,7 @@ Los PBO y las firmas no se versionan (`.gitignore`).
 - Para diagnosticar un entorno de pruebas ya preparado en Windows, ejecuta desde la raíz: `.\dev\tools\dayz-test.ps1 -Mod NexoDM -Mode offline -Mission chernarus -CheckOnly`.
   Comprueba que existen los requisitos del modo elegido, incluidos los directorios de los mods que usaría el lanzador y la unión de `Mods` hacia `!Workshop`. No crea ni repara nada, no empaqueta, y no arranca ni detiene DayZ. No comprueba el contenido de los PBO ni la compatibilidad entre mods.
   `-Preflight` no es equivalente: puede preparar directorios, configuración y la unión local antes de salir.
+- El lanzador de pruebas usa DayZDiag. La opción heredada `-Retail` no lanza el juego y no se puede combinar con `-CheckOnly`.
+  Para una prueba retail manual y aislada, [el comprobador de versiones](dev/tools/check-retail-engine-pair.ps1) compara en solo lectura las versiones de archivo del cliente y el servidor retail que se le indiquen. No verifica qué ejecutables o mods cargará otra herramienta, ni sustituye una prueba en juego.
 - Los lanzadores `dev/tools/client.bat`, `dev/tools/server.bat` y `dev/tools/offline.bat` son heredados y apuntan a `LFGungame`, no a NexoDM. No los uses para probar este mod.
 - Estas comprobaciones no cubren firma, compilación nativa, arranque del juego ni despliegue.

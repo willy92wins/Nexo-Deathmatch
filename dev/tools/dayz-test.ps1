@@ -28,6 +28,11 @@
 .PARAMETER Clean
   Pass -clear to AddonBuilder (wipe target dir first). Implies -Build.
 
+.PARAMETER Retail
+  Legacy switch retained for compatibility. It is rejected with -CheckOnly.
+  Otherwise the script exits without building or launching. Retail testing
+  uses a separate, isolated manual route.
+
 .PARAMETER CheckOnly
   Verify existing local prerequisites without creating files, building or launching.
   Unlike -Preflight, this mode never prepares the workspace. Required paths must exist.
