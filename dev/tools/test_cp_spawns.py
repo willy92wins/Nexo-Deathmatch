@@ -175,6 +175,21 @@ class SpawnToolTests(unittest.TestCase):
         self.assertEqual(printed, "")
         self.assertEqual(self.dest.read_bytes(), b"previous output")
 
+    def test_spawn_report_keeps_rounded_coordinates_clearance_and_model(self):
+        map_xml = xml_map(['name="nearby" pos="12240 0 3458"'])
+        objects = [{"pos": [12220.125, 4.25, 3458.25], "is_bridge": False,
+                    "p3d": r"dz\roads\asphalt.p3d"}]
+        status, report = self.run_tool(objects, map_xml)
+        self.assertEqual(status, 0)
+        self.assertIn("Y 4.2-4.2", report)
+        self.assertIn(
+            "  group 1 (1): ['12220.1,4.2,3458.2'] clear [19.9] p3d ['asphalt.p3d']",
+            report.splitlines(),
+        )
+        self.assertEqual(json.loads(self.dest.read_text(encoding="utf-8"))[0]["SpawnGroups"], [
+            {"Name": "Kamyshovo_1", "Points": ["12220.1,4.2,3458.2"]},
+        ])
+
     def test_seed_and_bucket_ties_keep_first_order(self):
         points = {
             "A": [12205, 0, 3458],
