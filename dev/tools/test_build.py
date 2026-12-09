@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from pathlib import Path
 import hashlib
+import io
 import struct
 import subprocess
 import tempfile
@@ -69,6 +70,37 @@ class BuildGate(unittest.TestCase):
         count, size, prefix, final = self.build(candidate)
         self.assertEqual((count, size, prefix, final), (1, len(candidate), "NexoDM", self.final))
         self.assertEqual(final.read_bytes(), candidate)
+
+    def test_validation_reads_the_staged_archive_once(self):
+        source_body = b"s" * (1024 * 1024 + 19)
+        generated_body = b"g" * (1024 * 1024 + 31)
+        (self.src / "Config.cpp").write_bytes(source_body)
+        candidate = archive(entries=(
+            ("texheaders.bin", generated_body, 0),
+            ("Config.cpp", source_body, 0),
+        ))
+        target = self.root / build.PBO_NAME
+        real_open = Path.open
+
+        class CountReads(io.BytesIO):
+            consumed = 0
+
+            def read(self, size=-1):
+                data = super().read(size)
+                self.consumed += len(data)
+                return data
+
+        reader = CountReads(candidate)
+
+        def open_path(path, mode):
+            if path == target:
+                self.assertEqual(mode, "rb")
+                return reader
+            return real_open(path, mode)
+
+        with patch.object(Path, "open", open_path):
+            self.assertEqual(build.validate_pbo(target, self.src, "NexoDM"), 2)
+        self.assertEqual(reader.consumed, len(candidate))
 
     def test_scratch_cleanup_failure_preserves_previous_pbo(self):
         real_temp = tempfile.TemporaryDirectory
