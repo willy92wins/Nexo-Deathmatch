@@ -309,6 +309,21 @@ class SpawnToolTests(unittest.TestCase):
                 self.assert_failed_closed(status, report)
                 self.assertIn("non-finite", str(status))
 
+    def test_road_projection_preserves_report_with_extra_fields_and_bare_bridge(self):
+        clean = [
+            {"pos": [12205, 2.5, 3458], "is_bridge": False, "p3d": r"p\road_a"},
+            {"pos": [12207.5, -0.0, 3462], "is_bridge": False, "p3d": r"p\road_b"},
+        ]
+        status, stdout = self.run_tool(clean)
+        self.assertEqual(status, 0)
+        expected = self.dest.read_bytes()
+        rich = [dict(clean[0], ignored={"colors": [1, 2, 3]}),
+                {"is_bridge": True}, dict(clean[1], extra="unused")]
+        status, rich_stdout = self.run_tool(rich)
+        self.assertEqual(status, 0)
+        self.assertEqual(rich_stdout, stdout)
+        self.assertEqual(self.dest.read_bytes(), expected)
+
     def test_bridge_with_invalid_pos_stays_filtered(self):
         roads = [
             {"pos": [12205.0, float("nan"), 3458.0], "is_bridge": True, "p3d": "bridge_bad"},
