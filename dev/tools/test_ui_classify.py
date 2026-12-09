@@ -36,7 +36,7 @@ class UIClassifyTests(unittest.TestCase):
             if path == Path(r"P:\gui\layouts\day_z_hud.layout"):
                 if not allow_layout:
                     self.fail("Classifier accessed the vanilla layout unexpectedly")
-                return "VanillaWidget"
+                return "PanelWidgetClass VanillaWidget { }\n"
             if path.suffix == ".c":
                 self.source_reads.append(path)
             return real_read_text(path, *args, **kwargs)
@@ -53,6 +53,50 @@ class UIClassifyTests(unittest.TestCase):
             except SystemExit as exc:
                 return exc.code, out.getvalue(), err.getvalue()
         return 0, out.getvalue(), err.getvalue()
+
+    def test_only_declared_layout_names_are_classified(self):
+        vanilla = self.root / "Vanilla Fixture.layout"
+        vanilla.write_text(
+            '\ufeffPanelWidgetClass VanillaReal { }\n'
+            '// TextWidgetClass CommentFake { }\n'
+            'text "https://example.test/ QuoteFake"\n',
+            encoding="utf-8",
+        )
+        layouts = self.root / "NexoDM" / "gui" / "layouts"
+        layouts.mkdir(parents=True)
+        (layouts / "first.layout").write_text(
+            '\ufeffPanelWidgetClass ModReal {\n'
+            '  children {\n'
+            '    TextWidgetClass Dyn2 { }\n'
+            '    TextWidgetClass Dyn10\n    { }\n'
+            '    TextWidgetClass Dyn02 { }\n'
+            '    TextWidgetClass Dyn1x { }\n'
+            '    // TextWidgetClass Dyn9 { }\n'
+            '    /* TextWidgetClass CommentFake { }\n'
+            '       TextWidgetClass Dyn6 { } */\n'
+            '    text "URL https://example.test/ \\"quoted\\" Dyn7 QuoteFake"\n'
+            '  }\n}\n',
+            encoding="utf-8",
+        )
+        (layouts / "second.layout").write_text(
+            'TextWidgetClass Dyn2 { }\n', encoding="utf-8")
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        names = ["VanillaReal", "ModReal", "CommentFake", "QuoteFake", "Dyn"]
+        src.write_text(
+            ''.join(f'root.FindAnyWidget("{name}");\n' for name in names[:-1])
+            + 'root.FindAnyWidget("Dyn" + i.ToString());\n', encoding="utf-8")
+        report = "== NexoDM\n" + "".join(
+            f"   [WARN] UI_TEST  scripts/Example.c:{i}\n" for i in range(1, 6)
+        ) + "   -> 0 FAIL, 5 WARN\n"
+        status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(vanilla)))
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(out.splitlines(), [
+            "WARN UI_TEST scripts/Example.c:1 VanillaReal VANILLA day_z_hud.layout",
+            "WARN UI_TEST scripts/Example.c:2 ModReal IN-MOD-LAYOUT",
+            "WARN UI_TEST scripts/Example.c:3 CommentFake MISSING",
+            "WARN UI_TEST scripts/Example.c:4 QuoteFake MISSING",
+            "WARN UI_TEST scripts/Example.c:5 Dyn CONCAT indices=02,2,10",
+        ])
 
     def test_default_validator_is_unchanged(self):
         default = Path.home() / "DayZ-Modding-Knowledge-Pack/tools/dayz-script-validator/scripts/ui_reconcile.py"
@@ -87,7 +131,7 @@ class UIClassifyTests(unittest.TestCase):
 
     def test_vanilla_layout_abbreviations_remain_supported(self):
         chosen = self.root / "Vanilla Fixture.layout"
-        chosen.write_text("VanillaWidget", encoding="utf-8")
+        chosen.write_text("PanelWidgetClass VanillaWidget { }\n", encoding="utf-8")
         report = "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n   -> 0 FAIL, 1 WARN\n"
         for flag in ("--v", "--va", "--van", "--vani", "--vanil", "--vanill",
                      "--vanilla", "--vanilla-", "--vanilla-l", "--vanilla-la",
@@ -231,7 +275,7 @@ class UIClassifyTests(unittest.TestCase):
     def test_explicit_vanilla_layout_with_spaces_and_ordered_findings(self):
         layout = self.root / "Vanilla with spaces" / "day_z_hud.layout"
         layout.parent.mkdir()
-        layout.write_text("VanillaWidget OtherWidget", encoding="utf-8")
+        layout.write_text("PanelWidgetClass VanillaWidget { }\nTextWidgetClass OtherWidget { }\n", encoding="utf-8")
         src = self.root / "NexoDM" / "scripts" / "Example.c"
         src.write_text(
             'root.FindAnyWidget("VanillaWidget");\nroot.FindAnyWidget("OtherWidget");\n',
