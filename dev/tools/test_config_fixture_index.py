@@ -324,6 +324,21 @@ class ConfigFixtureIsolationTest(unittest.TestCase):
             (('version',), 2),
         ])
 
+    def test_kills_to_win_zero_invalid(self):
+        self._assert_isolated('invalid_E_CFG_ROUND_KILLS.json', [
+            (('KillsToWin',), 0),
+        ])
+
+    def test_max_players_one_invalid(self):
+        self._assert_isolated('invalid_E_CFG_MAX_PLAYERS_INVALID.json', [
+            (('MaxPlayers',), 1),
+        ])
+
+    def test_loadouts_empty_list_invalid(self):
+        self._assert_isolated('invalid_E_CFG_PRESET_LOADOUTS.json', [
+            (('Loadouts',), []),
+        ])
+
     def test_warn_W_CFG_ZONE(self):
         self._assert_isolated('warn_W_CFG_ZONE.json', [
             (('Maps', 0, 'ZoneCenter'), 'no-es-xyz'),
