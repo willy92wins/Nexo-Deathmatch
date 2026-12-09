@@ -74,7 +74,7 @@ if (@($routeCommandNames | Where-Object { $_ -notin @('Die','Resolve-Mission','I
 $functionCommandNames = @($fn.FindAll({
     param($n) $n -is [System.Management.Automation.Language.CommandAst]
 }, $true) | ForEach-Object { $_.GetCommandName() })
-if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective','Get-ModString','Get-ModPathForCheck') }).Count) {
+if (@($functionCommandNames | Where-Object { $_ -notin @('Die','Test-Path','Get-Item','Get-Content','Info','Ok','Warn','Convert-CheckPath','Test-CheckFilePatchingDirective','Get-ModString','Get-ServerModString','Get-ModPathForCheck') }).Count) {
     throw "Unexpected command in read-only function: $functionCommandNames"
 }
 
@@ -101,7 +101,7 @@ function Ok($message) {}
 function Warn($message) {}
 function Die($message) { throw "CHECK_ERROR: $message" }
 function Resolve-Mission { param($M) 'fake-mission' }
-foreach ($helperName in @('Convert-CheckPath','Test-CheckFilePatchingDirective','Resolve-ModToken','Get-ModString','Get-ModPathForCheck')) {
+foreach ($helperName in @('Convert-CheckPath','Test-CheckFilePatchingDirective','Resolve-ModToken','Get-ModString','Get-ServerModString','Get-ModPathForCheck')) {
     $helper = $ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $helperName},$true)
     if(-not $helper){throw "Missing helper $helperName"}
     . ([scriptblock]::Create($helper.Extent.Text))
@@ -217,5 +217,58 @@ if ([IO.Path]::DirectorySeparatorChar -eq [char]92) {
             throw "Ambiguous Windows path must fail with guidance: $fail"
         }
     }
+}
+# The launcher historically reads ServerMods from a calling PowerShell scope.
+# Server-only arguments belong to server/all, not to an adopting client or offline.
+if ($null -ne $ExecutionContext.SessionState.PSVariable.Get('ServerMods')) {
+    throw 'The missing-variable test requires ServerMods absent.'
+}
+$errorsBefore = $Error.Count
+$lastErrorBefore = $Error[0]
+$absent = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode server -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $absent -notlike '*Check passed.*' -or
+    $Error.Count -ne $errorsBefore -or -not [object]::ReferenceEquals($Error[0], $lastErrorBefore)) {
+    throw 'An absent ServerMods variable must not report or store an error.'
+}
+
+$missingServer = [IO.Path]::Combine($fakeRoot,'missing server-only mod')
+$ServerMods = $missingServer
+foreach ($modeUnderTest in @('server','all','client','offline')) {
+    $reply = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode $modeUnderTest -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+    if ($modeUnderTest -in @('server','all')) {
+        if ($LASTEXITCODE -ne 1 -or $reply -notlike "*$missingServer*" -or $reply -like '*Check passed.*') {
+            throw "CHECK_ONLY_FALSE_SUCCESS: expected missing server-only dependency to fail in ${modeUnderTest}: $reply"
+        }
+    }
+    elseif ($LASTEXITCODE -ne 0 -or $reply -notlike '*Check passed.*') {
+        throw "Do not check -serverMod in ${modeUnderTest}: $reply"
+    }
+}
+# An explicit null in the nearest scope overrides a missing dependency farther up.
+& {
+    $ServerMods = $null
+    foreach ($modeUnderTest in @('server','all')) {
+        $reply = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode $modeUnderTest -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+        if ($LASTEXITCODE -ne 0 -or $reply -notlike '*Check passed.*') {
+            throw "A local null must shadow inherited ServerMods in ${modeUnderTest}: $reply"
+        }
+    }
+}
+$serverWorkshop = [IO.Path]::Combine($fullWorkshop,'@Server Test')
+$paths[$serverWorkshop] = $true
+$ServerMods = ' ; @Server Test ; ; @Server Test ; '
+$Workshop = $fullWorkshop
+if ((Get-ServerModString) -cne ";${serverWorkshop};;${serverWorkshop};") {
+    throw 'The server-only argument must preserve order, repeated paths and empty positions.'
+}
+$success = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode all -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 0 -or $success -notlike '*Check passed.*') {
+    throw "Existing Workshop server-only directory should pass: $success"
+}
+$filesOnly[$serverWorkshop] = $true
+$ServerMods = '@Server Test'
+$fail = @(& $ScriptPath -Mod synthetic -CheckOnly -Mode server -NoBaseMods -Mission $fullMission 6>&1) -join "`n"
+if ($LASTEXITCODE -ne 1 -or $fail -notlike '*@Server Test*') {
+    throw "A Workshop file is not a server-only mod directory: $fail"
 }
 'CHECK_ONLY_OK'
