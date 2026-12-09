@@ -39,6 +39,30 @@ def normal_map_xml():
     return xml_map([FAR_GROUP])
 
 
+class RoadStripTests(unittest.TestCase):
+    def test_inclusive_shared_tangent_preserves_order_and_duplicates(self):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "load_roads")
+        zones = [("A", 0.0, 0.0, ""), ("B", 220.0, 0.0, ""),
+                 ("C", 600.0, 0.0, "")]
+        scope = {"json": json, "math": math, "R_MAX": 110.0,
+                 "ZONES": zones, "die": sys.exit}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        rows = [(110.0, "touch"), (math.nextafter(110.0, 0.0), "left"),
+                (110.0, "touch"), (math.nextafter(110.0, math.inf), "right"),
+                (-110.0, "left tangent"), (5000.0, "outside")]
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "roads.json"
+            source.write_text(json.dumps({"objects": [
+                {"p3d": name, "pos": [x, 0, 0], "is_bridge": False}
+                for x, name in rows]}), encoding="utf-8")
+            got = scope["load_roads"](source)
+        self.assertEqual([[r[3] for r in strip] for strip in got],
+                         [["touch", "left", "touch", "left tangent"],
+                          ["touch", "touch", "right"], []])
+
+
 class BuildingClearanceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -537,6 +561,14 @@ class SpawnToolTests(unittest.TestCase):
                 self.assertIn("roads.json object #1", str(code))
                 self.assertIn(diagnostic, str(code))
                 self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_malformed_road_outside_all_strips_still_fails_closed(self):
+        good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
+        far_bad = {"pos": [0, True, 0], "is_bridge": False, "p3d": "far"}
+        code, _ = self.run_tool([good, far_bad])
+        self.assertEqual(str(code), "roads.json object #1 p3d='far' has invalid pos[1]=True (must be a number)")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
 
     def test_road_export_requires_object_array(self):
         status, _ = self.run_tool({"1": {}})

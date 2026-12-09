@@ -218,7 +218,7 @@ def assign_farthest_first(candidates, groups):
 
 
 def load_roads(path):
-    """Validate every road row and keep only fields used by the report."""
+    """Validate every row, then retain it only in its matching zone strips."""
     with open(path, encoding="utf-8") as road_file:
         try:
             report = json.load(road_file)
@@ -230,7 +230,8 @@ def load_roads(path):
     if not isinstance(objects, list):
         die("roads.json: 'objects' must be a list, got %s" % type(objects).__name__)
     # Reject malformed exports before replacing the destination. True bridges still need no position.
-    roads = []
+    roads_by_zone = [[] for _ in ZONES]
+    strips = tuple((zone[1], rows) for zone, rows in zip(ZONES, roads_by_zone))
     for idx, road in enumerate(objects):
         if not isinstance(road, dict):
             die("roads.json object #%d is not an object (got %r)" % (idx, road))
@@ -259,11 +260,19 @@ def load_roads(path):
             if not finite:
                 die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
                     % (idx, p3d, axis, coord))
-        roads.append((pos[0], pos[1], pos[2], p3d))
-    return roads
+        x = pos[0]
+        retained = None
+        for cx, rows in strips:
+            dx = x - cx
+            if dx < -R_MAX or dx > R_MAX:
+                continue
+            if retained is None:
+                retained = (x, pos[1], pos[2], p3d)
+            rows.append(retained)
+    return roads_by_zone
 
 
-roads = load_roads(ROADS)
+roads_by_zone = load_roads(ROADS)
 
 
 buildings_by_zone = load_buildings(MGP)
@@ -271,7 +280,7 @@ buildings_by_zone = load_buildings(MGP)
 out = []
 missing_zones = []
 world_key = "WorldName" if FULL_MAPS else "World"
-for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
+for (name, cx, cz, cls), near_b, roads in zip(ZONES, buildings_by_zone, roads_by_zone):
     xs = None
     if len(near_b) >= 16:
         near_b.sort(key=lambda b: b[1])
@@ -279,8 +288,6 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
     cand = []
     for x, y, z, p3d in roads:
         dx = x - cx
-        if dx < -R_MAX or dx > R_MAX:
-            continue
         r = math.hypot(dx, z - cz)
         if not (R_MIN <= r <= R_MAX):
             continue
