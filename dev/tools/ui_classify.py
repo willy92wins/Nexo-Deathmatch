@@ -74,7 +74,7 @@ def get_vanilla():
             sys.exit(1)
     return van
 
-LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+:\d+)$")
+LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+(?: +\S+)*:\d+)$")
 
 
 def _preflight_locations(report):

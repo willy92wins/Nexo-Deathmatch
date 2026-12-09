@@ -113,6 +113,44 @@ class UIClassifyTests(unittest.TestCase):
         ])
         self.assertEqual(self.source_reads, [self.root / "NexoDM" / "scripts" / "Example.c"])
 
+    def test_report_classifies_source_locations_with_spaces(self):
+        for folder in ("UI Test", "UI  Test"):
+            with self.subTest(folder=folder):
+                src = self.root / "NexoDM" / "scripts" / folder / "Example.c"
+                src.parent.mkdir()
+                src.write_text('widget = root.FindAnyWidget("VanillaWidget");\n', encoding="utf-8")
+                location = f"scripts/{folder}/Example.c:1"
+                report = (
+                    "== NexoDM\n"
+                    "   [WARN] NO_LOCATION  assets/UI Test.layout\n"
+                    "   [FAIL] UI_TEST  scripts/Example.c:1\n"
+                    f"         Also mentioned: [WARN] UI_TEST  {location}\n"
+                    f"   [WARN] UI_TEST  {location}\n"
+                    "   -> 1 FAIL, 2 WARN\n"
+                )
+                status, out, err = self.run_classifier(1, report, allow_layout=True)
+                self.assertEqual((status, err), (0, ""))
+                self.assertEqual(out.splitlines(), [
+                    "FAIL UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout",
+                    f"WARN UI_TEST {location} VanillaWidget VANILLA day_z_hud.layout",
+                ])
+                self.assertEqual(self.source_reads[-1], src)
+
+    def test_out_of_range_spaced_location_rejected_before_output(self):
+        src = self.root / "NexoDM" / "scripts" / "UI Test" / "Example.c"
+        src.parent.mkdir()
+        src.write_text("first line\n", encoding="utf-8")
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [FAIL] UI_TEST  scripts/UI Test/Example.c:2\n"
+            "   -> 1 FAIL, 1 WARN\n"
+        )
+        status, out, err = self.run_classifier(1, report)
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, "")
+        self.assertIn("beyond end of scripts/UI Test/Example.c", err)
+
     def test_matching_footer_and_exit_do_not_hide_missing_body(self):
         status, out, err = self.run_classifier(1, "== NexoDM\n   -> 1 FAIL, 0 WARN\n")
         self.assertNotEqual(status, 0)
