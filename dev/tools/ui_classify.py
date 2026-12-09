@@ -1,15 +1,19 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
 import argparse, re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
-UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
+DEFAULT_UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
 DEFAULT_VANILLA = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout")
 parser = argparse.ArgumentParser(description="Classify ui_reconcile findings.")
 parser.add_argument("--vanilla-layout", metavar="FILE", type=pathlib.Path,
                     default=DEFAULT_VANILLA,
                     help="path to vanilla day_z_hud.layout (default: %(default)s)")
+parser.add_argument("--reconcile-script", metavar="FILE", type=pathlib.Path,
+                    help="trusted local ui_reconcile.py (default: Knowledge Pack under your home directory)")
 args = parser.parse_args()
-p = subprocess.run([sys.executable, UI, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
+# A relative filename can start with a dash; pass an absolute script path to Python.
+validator = str(args.reconcile_script.absolute()) if args.reconcile_script is not None else DEFAULT_UI
+p = subprocess.run([sys.executable, validator, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
 addon = ROOT
 footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
 lines = p.stdout.rstrip().splitlines()
@@ -28,7 +32,7 @@ def die(msg):
     else:
         sys.stderr.write("ui_reconcile stderr: <empty>\n")
     sys.stderr.write("ui_reconcile exit code: %r\n" % p.returncode)
-    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, UI))
+    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, validator))
     sys.exit(1)
 if begin is None:
     die("no report header '%s' for addon %r in stdout" % ("== ...", addon))
