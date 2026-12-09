@@ -198,7 +198,7 @@ def nearest_building(near_b, xs, x, z):
 
 def assign_farthest_first(candidates, groups):
     """Bucket nonempty candidates in input order; earlier seeds win ties."""
-    first = max(candidates, key=lambda row: row[4])
+    first = max(candidates, key=lambda row: row[3])
     sx, sz = first[0], first[2]
     nearest = [math.hypot(row[0] - sx, row[2] - sz) for row in candidates]
     owner = [0] * len(candidates)
@@ -292,8 +292,7 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
             dminf = nearest_building(near_b, xs, fx, fz)
             if dminf < CLEAR_BLD:
                 continue
-        ang = (math.degrees(math.atan2(z - cz, x - cx)) + 360) % 360
-        cand.append((x, y, z, ang, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
+        cand.append((x, y, z, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:
         if FULL_MAPS:
@@ -303,12 +302,12 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
         continue
     buckets = assign_farthest_first(cand, GROUPS)
     for g in range(GROUPS):
-        sec = sorted(buckets[g], key=lambda c: -c[4])
+        sec = sorted(buckets[g], key=lambda c: -c[3])
         pick = []
         for c in sec:
             if all(
                 math.hypot(c[0] - p[0], c[2] - p[2]) >= SPREAD
-                and math.hypot(c[6] - p[6], c[7] - p[7]) >= SPREAD
+                and math.hypot(c[5] - p[5], c[6] - p[6]) >= SPREAD
                 for p in pick
             ):
                 pick.append(c)
@@ -320,11 +319,11 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
           f"Y {min(ys):.1f}-{max(ys):.1f}")
     for gi, gp in groups:
-        print(f"  group {gi+1} ({len(gp)}):", [p[8] for p in gp],
-              "clear", [round(p[4], 1) for p in gp], "p3d", sorted({p[5] for p in gp}))
+        print(f"  group {gi+1} ({len(gp)}):", [p[7] for p in gp],
+              "clear", [round(p[3], 1) for p in gp], "p3d", sorted({p[4] for p in gp}))
     out.append({"Name": name, world_key: "ChernarusPlus", "SpawnRadius": 3,
                 "SpawnGroups": [{"Name": f"{name}_{gi+1}",
-                                 "Points": [p[8] for p in gp]}
+                                 "Points": [p[7] for p in gp]}
                                 for gi, gp in groups]})
 if FULL_MAPS and missing_zones:
     sys.exit("missing zones: %s; %s left untouched" % (", ".join(missing_zones), OUT))
