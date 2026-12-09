@@ -54,6 +54,26 @@ class UIClassifyTests(unittest.TestCase):
                 return exc.code, out.getvalue(), err.getvalue()
         return 0, out.getvalue(), err.getvalue()
 
+    def test_validator_timeout_discards_partial_output(self):
+        chosen = self.root / "Pinned Pack" / "ui_reconcile.py"
+        partial = f"== {self.root / 'NexoDM'}\n   -> 0 FAIL, 0 WARN\n".encode("utf-8")
+        timeout_exc = subprocess.TimeoutExpired([], 120, output=partial)
+        with (
+            patch("subprocess.run", side_effect=timeout_exc) as validator_run,
+            patch.object(sys, "argv", [str(self.script), "--reconcile-script", str(chosen)]),
+            redirect_stdout(out := io.StringIO()),
+            redirect_stderr(err := io.StringIO()),
+        ):
+            with self.assertRaises(SystemExit) as stopped:
+                runpy.run_path(str(self.script), run_name="__main__")
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(len(err.getvalue().splitlines()), 1)
+        self.assertIn("120s (timeout)", err.getvalue())
+        self.assertIn(str(chosen), err.getvalue())
+        validator_run.assert_called_once()
+        self.assertEqual(validator_run.call_args.kwargs["timeout"], 120)
+
     def test_only_declared_layout_names_are_classified(self):
         vanilla = self.root / "Vanilla Fixture.layout"
         vanilla.write_text(
@@ -103,7 +123,7 @@ class UIClassifyTests(unittest.TestCase):
         self.assertEqual(self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n"), (0, "", ""))
         self.validator_run.assert_called_once_with(
             [sys.executable, str(default), str(self.root / "NexoDM")],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         )
 
     def test_explicit_validator_path_with_spaces_is_one_argument(self):
@@ -112,7 +132,7 @@ class UIClassifyTests(unittest.TestCase):
         self.assertEqual(result, (0, "", ""))
         self.validator_run.assert_called_once_with(
             [sys.executable, str(chosen), str(self.root / "NexoDM")],
-            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
         )
 
     def test_relative_validator_is_an_absolute_script_argument(self):
