@@ -42,7 +42,7 @@ class UIClassifyTests(unittest.TestCase):
             return real_read_text(path, *args, **kwargs)
 
         with (
-            patch("subprocess.run", return_value=result),
+            patch("subprocess.run", return_value=result) as self.validator_run,
             patch.object(sys, "argv", [str(self.script), *argv]),
             patch.object(Path, "read_text", read_text),
             redirect_stdout(out := io.StringIO()),
@@ -53,6 +53,48 @@ class UIClassifyTests(unittest.TestCase):
             except SystemExit as exc:
                 return exc.code, out.getvalue(), err.getvalue()
         return 0, out.getvalue(), err.getvalue()
+
+    def test_default_validator_is_unchanged(self):
+        default = Path.home() / "DayZ-Modding-Knowledge-Pack/tools/dayz-script-validator/scripts/ui_reconcile.py"
+        self.assertEqual(self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n"), (0, "", ""))
+        self.validator_run.assert_called_once_with(
+            [sys.executable, str(default), str(self.root / "NexoDM")],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+
+    def test_explicit_validator_path_with_spaces_is_one_argument(self):
+        chosen = self.root / "Pinned Pack" / "ui_reconcile.py"
+        result = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", argv=("--reconcile-script", str(chosen)))
+        self.assertEqual(result, (0, "", ""))
+        self.validator_run.assert_called_once_with(
+            [sys.executable, str(chosen), str(self.root / "NexoDM")],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+        )
+
+    def test_relative_validator_is_an_absolute_script_argument(self):
+        chosen = Path("-validator.py")
+        result = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", argv=("--reconcile-script=-validator.py",))
+        self.assertEqual(result, (0, "", ""))
+        self.assertEqual(self.validator_run.call_args.args[0][1], str(chosen.absolute()))
+
+    def test_failing_explicit_validator_names_the_path_used(self):
+        chosen = self.root / "Other Pack" / "ui_reconcile.py"
+        status, out, err = self.run_classifier(2, "", "cannot open", argv=("--reconcile-script", str(chosen)))
+        self.assertEqual((status, out), (1, ""))
+        self.assertEqual(self.validator_run.call_args.args[0][1], str(chosen))
+        self.assertIn(f"script: {chosen})", err)
+        self.assertIn("cannot open", err)
+
+    def test_vanilla_layout_abbreviations_remain_supported(self):
+        chosen = self.root / "Vanilla Fixture.layout"
+        chosen.write_text("VanillaWidget", encoding="utf-8")
+        report = "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n   -> 0 FAIL, 1 WARN\n"
+        for flag in ("--v", "--va", "--van", "--vani", "--vanil", "--vanill",
+                     "--vanilla", "--vanilla-", "--vanilla-l", "--vanilla-la",
+                     "--vanilla-lay", "--vanilla-layo", "--vanilla-layou", "--vanilla-layout"):
+            with self.subTest(flag=flag):
+                result = self.run_classifier(2, report, argv=(flag, str(chosen)))
+                self.assertEqual(result, (0, "WARN UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout\n", ""))
 
     def test_completed_clean_report_preserves_output(self):
         status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=True)
