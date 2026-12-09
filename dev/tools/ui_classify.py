@@ -13,7 +13,23 @@ parser.add_argument("--reconcile-script", metavar="FILE", type=pathlib.Path,
 args = parser.parse_args()
 # A relative filename can start with a dash; pass an absolute script path to Python.
 validator = str(args.reconcile_script.absolute()) if args.reconcile_script is not None else DEFAULT_UI
-p = subprocess.run([sys.executable, validator, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
+VALIDATOR_TIMEOUT_SECONDS = 120
+try:
+    p = subprocess.run(
+        [sys.executable, validator, ROOT],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=VALIDATOR_TIMEOUT_SECONDS,
+    )
+except subprocess.TimeoutExpired:
+    print(
+        "ui_classify: validator %s exceeded deadline %ss (timeout)"
+        % (validator, VALIDATOR_TIMEOUT_SECONDS),
+        file=sys.stderr,
+    )
+    sys.exit(1)
 addon = ROOT
 footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
 lines = p.stdout.rstrip().splitlines()
