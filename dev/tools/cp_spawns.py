@@ -217,47 +217,53 @@ def assign_farthest_first(candidates, groups):
     return buckets
 
 
-with open(ROADS, encoding="utf-8") as road_file:
-    try:
-        report = json.load(road_file)
-    except ValueError as exc:
-        die("roads.json: invalid JSON: %s" % exc)
-if not isinstance(report, dict):
-    die("roads.json: expected an object at the root")
-objects = report.get("objects")
-if not isinstance(objects, list):
-    die("roads.json: 'objects' must be a list, got %s" % type(objects).__name__)
-# Reject malformed exports before replacing the destination. True bridges still need no position.
-roads = []
-for idx, road in enumerate(objects):
-    if not isinstance(road, dict):
-        die("roads.json object #%d is not an object (got %r)" % (idx, road))
-    is_bridge = road.get("is_bridge")
-    if not isinstance(is_bridge, bool):
-        die("roads.json object #%d has invalid is_bridge=%r (must be true or false)"
-            % (idx, is_bridge))
-    if is_bridge:
-        continue
-    p3d = road.get("p3d")
-    if not isinstance(p3d, str) or not p3d:
-        die("roads.json object #%d has invalid p3d=%r (must be a nonempty string)"
-            % (idx, p3d))
-    pos = road.get("pos")
-    if not isinstance(pos, list) or len(pos) != 3:
-        die("roads.json object #%d p3d=%r has invalid pos=%r (must be a list of 3 numbers)"
-            % (idx, p3d, pos))
-    for axis, coord in enumerate(pos):
-        if isinstance(coord, bool) or not isinstance(coord, (int, float)):
-            die("roads.json object #%d p3d=%r has invalid pos[%d]=%r (must be a number)"
-                % (idx, p3d, axis, coord))
+def load_roads(path):
+    """Validate every road row and keep only fields used by the report."""
+    with open(path, encoding="utf-8") as road_file:
         try:
-            finite = math.isfinite(coord)
-        except OverflowError:
-            finite = False
-        if not finite:
-            die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
-                % (idx, p3d, axis, coord))
-    roads.append(road)
+            report = json.load(road_file)
+        except ValueError as exc:
+            die("roads.json: invalid JSON: %s" % exc)
+    if not isinstance(report, dict):
+        die("roads.json: expected an object at the root")
+    objects = report.get("objects")
+    if not isinstance(objects, list):
+        die("roads.json: 'objects' must be a list, got %s" % type(objects).__name__)
+    # Reject malformed exports before replacing the destination. True bridges still need no position.
+    roads = []
+    for idx, road in enumerate(objects):
+        if not isinstance(road, dict):
+            die("roads.json object #%d is not an object (got %r)" % (idx, road))
+        is_bridge = road.get("is_bridge")
+        if not isinstance(is_bridge, bool):
+            die("roads.json object #%d has invalid is_bridge=%r (must be true or false)"
+                % (idx, is_bridge))
+        if is_bridge:
+            continue
+        p3d = road.get("p3d")
+        if not isinstance(p3d, str) or not p3d:
+            die("roads.json object #%d has invalid p3d=%r (must be a nonempty string)"
+                % (idx, p3d))
+        pos = road.get("pos")
+        if not isinstance(pos, list) or len(pos) != 3:
+            die("roads.json object #%d p3d=%r has invalid pos=%r (must be a list of 3 numbers)"
+                % (idx, p3d, pos))
+        for axis, coord in enumerate(pos):
+            if isinstance(coord, bool) or not isinstance(coord, (int, float)):
+                die("roads.json object #%d p3d=%r has invalid pos[%d]=%r (must be a number)"
+                    % (idx, p3d, axis, coord))
+            try:
+                finite = math.isfinite(coord)
+            except OverflowError:
+                finite = False
+            if not finite:
+                die("roads.json object #%d p3d=%r has non-finite pos[%d]=%r"
+                    % (idx, p3d, axis, coord))
+        roads.append((pos[0], pos[1], pos[2], p3d))
+    return roads
+
+
+roads = load_roads(ROADS)
 
 
 buildings_by_zone = load_buildings(MGP)
@@ -271,8 +277,7 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
         near_b.sort(key=lambda b: b[1])
         xs = [b[1] for b in near_b]
     cand = []
-    for o in roads:
-        x, y, z = o["pos"]
+    for x, y, z, p3d in roads:
         dx = x - cx
         if dx < -R_MAX or dx > R_MAX:
             continue
@@ -292,7 +297,7 @@ for (name, cx, cz, cls), near_b in zip(ZONES, buildings_by_zone):
             dminf = nearest_building(near_b, xs, fx, fz)
             if dminf < CLEAR_BLD:
                 continue
-        cand.append((x, y, z, dmin, o["p3d"].rsplit("\\", 1)[-1], fx, fz, ftxt))
+        cand.append((x, y, z, dmin, p3d.rsplit("\\", 1)[-1], fx, fz, ftxt))
     groups = []
     if not cand:
         if FULL_MAPS:
