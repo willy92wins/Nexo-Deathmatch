@@ -98,9 +98,16 @@ van = None
 def get_mod_layouts():
     global mod_layouts
     if mod_layouts is None:
-        mod_layouts = set()
+        names = set()
         for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"):
-            mod_layouts.update(extract_widget_names(f.read_text(encoding="utf-8", errors="replace")))
+            try:
+                layout = f.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                print(f"ui_classify: cannot read mod layout {f.relative_to(REPO)}: "
+                      f"{exc.strerror or type(exc).__name__}", file=sys.stderr)
+                sys.exit(1)
+            names.update(extract_widget_names(layout))
+        mod_layouts = names
     return mod_layouts
 
 

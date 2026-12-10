@@ -74,6 +74,39 @@ class UIClassifyTests(unittest.TestCase):
         validator_run.assert_called_once()
         self.assertEqual(validator_run.call_args.kwargs["timeout"], 120)
 
+    def test_unreadable_mod_layout_fails_without_partial_classifications(self):
+        layouts = self.root / "NexoDM" / "gui" / "layouts"
+        layouts.mkdir(parents=True)
+        layout = layouts / "Broken Layout.layout"
+        layout.write_text("PanelWidgetClass Dyn2 { }\n", encoding="utf-8")
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text(
+            'a = root.FindAnyWidget("VanillaWidget");\n'
+            'b = root.FindAnyWidget("Dyn" + n);\n', encoding="utf-8"
+        )
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [WARN] UI_TEST  scripts/Example.c:2\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("CONCAT indices=2", out)
+
+        real_read_text = Path.read_text
+
+        def read_text(path, *args, **kwargs):
+            if path == layout:
+                raise PermissionError("test denial")
+            return real_read_text(path, *args, **kwargs)
+
+        with patch.object(Path, "read_text", read_text):
+            status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("Broken Layout.layout", err)
+        self.assertNotIn("Traceback", err)
+
     def test_only_declared_layout_names_are_classified(self):
         vanilla = self.root / "Vanilla Fixture.layout"
         vanilla.write_text(
