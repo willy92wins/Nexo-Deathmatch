@@ -45,22 +45,26 @@ class RoadStripTests(unittest.TestCase):
         node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
                     and n.name == "load_roads")
         zones = [("A", 0.0, 0.0, ""), ("B", 220.0, 0.0, ""),
-                 ("C", 600.0, 0.0, "")]
-        scope = {"json": json, "math": math, "R_MAX": 110.0,
+                 ("C", 600.0, 300.0, "")]
+        scope = {"json": json, "math": math, "R_MIN": 20.0, "R_MAX": 110.0,
                  "ZONES": zones, "die": sys.exit}
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
-        rows = [(110.0, "touch"), (math.nextafter(110.0, 0.0), "left"),
-                (110.0, "touch"), (math.nextafter(110.0, math.inf), "right"),
-                (-110.0, "left tangent"), (5000.0, "outside")]
+        rows = [(110.0, 0.0, "touch"), (math.nextafter(110.0, 0.0), 0.0, "left"),
+                (110.0, 0.0, "touch"), (math.nextafter(110.0, math.inf), 0.0, "right"),
+                (-110.0, 0.0, "left tangent"), (5000.0, 0.0, "outside"),
+                (0.0, math.nextafter(20.0, 0.0), "below inner"),
+                (0.0, -20.0, "inner"), (0.0, 110.0, "outer"),
+                (0.0, math.nextafter(110.0, math.inf), "above outer"),
+                (600.0, 330.0, "different centre"), (600.0, 30.0, "wrong centre")]
         with tempfile.TemporaryDirectory() as work:
             source = Path(work) / "roads.json"
             source.write_text(json.dumps({"objects": [
-                {"p3d": name, "pos": [x, 0, 0], "is_bridge": False}
-                for x, name in rows]}), encoding="utf-8")
+                {"p3d": name, "pos": [x, 0, z], "is_bridge": False}
+                for x, z, name in rows]}), encoding="utf-8")
             got = scope["load_roads"](source)
         self.assertEqual([[r[3] for r in strip] for strip in got],
-                         [["touch", "left", "touch", "left tangent"],
-                          ["touch", "touch", "right"], []])
+                         [["touch", "left", "touch", "left tangent", "inner", "outer"],
+                          ["touch", "touch", "right"], ["different centre"]])
 
 
 class BuildingClearanceTests(unittest.TestCase):
