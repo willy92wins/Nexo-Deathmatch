@@ -2155,7 +2155,6 @@ class NexoDM_RoundManager : Managed
         array<vector> allPoints = new array<vector>();
         array<float> allDistSq = new array<float>();
         array<int> freeFlat = new array<int>();
-        array<vector> freePoints = new array<vector>();
         bool haveBest = false;
         float bestDistSq = 0;
         int bestFlat = -1;
@@ -2209,19 +2208,19 @@ class NexoDM_RoundManager : Managed
             if (allDistSq.Get(flatIndex) < farSq)
                 continue;
             freeFlat.Insert(flatIndex);
-            freePoints.Insert(allPoints.Get(flatIndex));
         }
 
         vector base = bestPoint;
         int pickedFlat = bestFlat;
         float pickedDistSq = bestDistSq;
-        if (freePoints.Count() > 0)
+        if (freeFlat.Count() > 0)
         {
             // R2: Math.RandomInt(int,int) max-exclusive in scripts/1_core/proto/enmath.c:38.
-            int freeChoice = Math.RandomInt(0, freePoints.Count());
-            base = freePoints.Get(freeChoice);
+            int freeChoice = Math.RandomInt(0, freeFlat.Count());
             pickedFlat = freeFlat.Get(freeChoice);
-            pickedDistSq = NearestBlockerDistSq(base, blockers);
+            base = allPoints.Get(pickedFlat);
+            // Same blocker snapshot used to score every candidate above.
+            pickedDistSq = allDistSq.Get(pickedFlat);
         }
         else
         {
@@ -2267,7 +2266,7 @@ class NexoDM_RoundManager : Managed
         RememberSpawn(game, base);
 
         string spawnMsg = "[NexoDM][SPAWN] point " + pickedFlat.ToString() + "/" + totalPoints.ToString();
-        spawnMsg = spawnMsg + " far=" + freePoints.Count().ToString();
+        spawnMsg = spawnMsg + " far=" + freeFlat.Count().ToString();
         spawnMsg = spawnMsg + " blockers=" + blockers.Count().ToString();
         if (blockers.Count() > 0)
         {
