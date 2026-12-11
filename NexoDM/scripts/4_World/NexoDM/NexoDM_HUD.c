@@ -1,3 +1,16 @@
+class NexoDM_KillAlignmentKey
+{
+    float RowWidth;
+    float RowHeight;
+    int TextWidth;
+    Widget Row;
+    TextWidget Killer;
+    TextWidget Victim;
+    Widget Preview;
+    Widget Fallback;
+    Widget Label;
+}
+
 class NexoDM_HUD : Managed
 {
     protected static NexoDM_HUD s_Instance;
@@ -87,6 +100,7 @@ class NexoDM_HUD : Managed
     protected int m_KillSeenCount;
     protected int m_KillFeedGenerationSeen;
     protected ref array<float> m_KillTimes;
+    protected ref array<ref NexoDM_KillAlignmentKey> m_KillAlignment;
     protected bool m_HudVisible;
     // Killer camera: only the killfeed is drawn (the rest of the HUD stays hidden).
     protected bool m_SpectateFeed;
@@ -171,6 +185,9 @@ class NexoDM_HUD : Managed
         m_GlobalPoints = new array<TextWidget>;
         m_GlobalKills = new array<TextWidget>;
         m_KillTimes = new array<float>;
+        m_KillAlignment = new array<ref NexoDM_KillAlignmentKey>;
+        for (int alignSlot = 0; alignSlot < KILL_ROWS; alignSlot = alignSlot + 1)
+            m_KillAlignment.Insert(null);
 
         DayZGame game = GetGame();
         if (!game)
@@ -704,7 +721,10 @@ class NexoDM_HUD : Managed
             m_RefreshAcc = 0;
             m_SpectateFeed = true;
             if (m_Root && !m_Root.IsVisible())
+            {
+                InvalidateKillAlignment();
                 m_Root.Show(true);
+            }
             // UpdateKillfeed shows KillGroup and refills the rows HideHudGroups cleared.
             UpdateKillfeed();
             return;
@@ -720,6 +740,7 @@ class NexoDM_HUD : Managed
         if (m_Root && !m_Root.IsVisible())
         {
             NexoDM_Debug.Log("HUD root was hidden externally; showing it again");
+            InvalidateKillAlignment();
             m_Root.Show(true);
         }
         if (m_KdaGroup)
@@ -874,8 +895,17 @@ class NexoDM_HUD : Managed
         }
     }
 
+    protected void InvalidateKillAlignment()
+    {
+        if (!m_KillAlignment)
+            return;
+        for (int alignSlot = 0; alignSlot < m_KillAlignment.Count(); alignSlot = alignSlot + 1)
+            m_KillAlignment.Set(alignSlot, null);
+    }
+
     protected void ClearKillPreviews()
     {
+        InvalidateKillAlignment();
         if (!m_KillPreviews)
             return;
         int index = 0;
@@ -1041,6 +1071,7 @@ class NexoDM_HUD : Managed
             m_KillFeedGenerationSeen = generation;
             m_KillSeenCount = 0;
             m_KillTimes.Clear();
+            InvalidateKillAlignment();
         }
         int added = total - m_KillSeenCount;
         int addIndex = 0;
@@ -1081,6 +1112,7 @@ class NexoDM_HUD : Managed
                 showRow = false;
             if (!showRow)
             {
+                m_KillAlignment.Set(slot, null);
                 if (row)
                     row.Show(false);
                 if (preview)
@@ -1099,7 +1131,7 @@ class NexoDM_HUD : Managed
                 victimWidget = m_KillVictims.Get(slot);
             if (victimWidget)
                 victimWidget.SetText(data.GetKillVictim(feedIndex));
-            AlignKillRow(row, killerWidget, victimWidget, preview, fallback, weaponText);
+            AlignKillRow(slot, row, killerWidget, victimWidget, preview, fallback, weaponText);
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
@@ -1167,10 +1199,13 @@ class NexoDM_HUD : Managed
         }
     }
 
-    protected void AlignKillRow(Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    protected void AlignKillRow(int slot, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
     {
         if (!row || !killer || !victim)
+        {
+            m_KillAlignment.Set(slot, null);
             return;
+        }
         float rowW = 0;
         float rowH = 0;
         row.GetScreenSize(rowW, rowH);
@@ -1179,7 +1214,18 @@ class NexoDM_HUD : Managed
         victim.GetTextSize(victimW, textH);
         // Sin medidas (primer frame) se queda la colocación del layout.
         if (rowW <= 0 || rowH <= 0 || victimW <= 0)
+        {
+            m_KillAlignment.Set(slot, null);
             return;
+        }
+
+        // Text can measure differently without changing the displayed string.
+        NexoDM_KillAlignmentKey last = m_KillAlignment.Get(slot);
+        if (last && last.RowWidth == rowW && last.RowHeight == rowH && last.TextWidth == victimW
+            && last.Row == row && last.Killer == killer && last.Victim == victim
+            && last.Preview == preview && last.Fallback == fallback && last.Label == weaponText)
+            return;
+
         // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
         // with the screen height, so the gap follows it.
         float gap = KILL_GAP_PX * rowH / KILL_ROW_REF_PX / rowW;
@@ -1198,6 +1244,22 @@ class NexoDM_HUD : Managed
         if (killerX < 0)
             killerX = 0;
         killer.SetPos(killerX, 0);
+
+        // A replaced widget still gets positioned even when the coordinates match.
+        if (!last)
+        {
+            last = new NexoDM_KillAlignmentKey;
+            m_KillAlignment.Set(slot, last);
+        }
+        last.RowWidth = rowW;
+        last.RowHeight = rowH;
+        last.TextWidth = victimW;
+        last.Row = row;
+        last.Killer = killer;
+        last.Victim = victim;
+        last.Preview = preview;
+        last.Fallback = fallback;
+        last.Label = weaponText;
     }
 
     protected void UpdateTop5()
