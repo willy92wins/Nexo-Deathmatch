@@ -217,3 +217,37 @@ class LayerCheckTests(unittest.TestCase):
 
         self.run_with_mock_error("builtins.open", fail_on_second_read, late.name)
         self.assertEqual(scans, {early: 2, late: 2})
+
+    def test_invalid_utf8_in_vanilla_declaration(self):
+        layer_dir = self.vanilla / "5_mission"
+        bad = layer_dir / "BadDecl.c"
+        bad.write_bytes(
+            b"class Van5MissionBadDecl extends Van5Mission\n"
+            b"{\n"
+            b"\tstring m_sName = \"\xff\xfe\";\n"
+            b"};\n"
+        )
+        result = self.run_check()
+        self.assert_input_error(result, str(bad))
+        self.assertEqual(result.stdout, "")
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+    def test_invalid_utf8_in_mod_use(self):
+        layer_dir = self.mod / "3_Game"
+        bad = layer_dir / "BadUse.c"
+        bad.write_bytes(
+            b"class LocalBadUse\n"
+            b"{\n"
+            b"\tvoid Run()\n"
+            b"\t{\n"
+            b"\t\tVan5\xff\xfeMission entry;\n"
+            b"\t}\n"
+            b"};\n"
+        )
+        result = self.run_check()
+        self.assert_input_error(result, str(bad))
+        self.assertEqual(result.stdout, "")
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
