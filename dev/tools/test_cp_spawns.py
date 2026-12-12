@@ -790,6 +790,29 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
                 self.assertEqual(self.dest.read_bytes(), b"previous output")
                 self.assertEqual(set(self.roads.parent.iterdir()), entries)
 
+    def test_unsupported_map_encoding_preserves_previous_report(self):
+        for encoding in ("not-a-codepage", "UTF-32"):
+            with self.subTest(encoding=encoding):
+                xml = '<?xml version="1.0" encoding="%s"?><map/>' % encoding
+                self.map.write_bytes(xml.encode("ascii"))
+                result = self.invoke("--mapgrouppos", str(self.map))
+                self.assert_rejected(result, "mapgrouppos.xml has an unsupported XML encoding")
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Traceback", result.stderr)
+
+    def test_utf16_map_produces_the_same_report(self):
+        xml = self.map.read_text(encoding="utf-8")
+        option = ("--mapgrouppos", str(self.map))
+        first = self.invoke(*option)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        expected = self.dest.read_bytes()
+        self.map.write_bytes(
+            ('<?xml version="1.0" encoding="UTF-16"?>' + xml).encode("utf-16")
+        )
+        result = self.invoke(*option)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.dest.read_bytes(), expected)
+
     def test_missing_or_malformed_override_does_not_replace_destination(self):
         absent = str(self.map.with_name("absent.xml"))
         self.assert_rejected(self.invoke("--mapgrouppos", absent), absent)
