@@ -119,6 +119,8 @@ def load_buildings(path):
                     pos = attrs.get("pos")
                     if not name:
                         _fail("mapgrouppos.xml group #%d missing name attribute" % idx)
+                    elif not name.strip():
+                        _fail("mapgrouppos.xml group #%d blank name attribute" % idx)
                     elif pos is None:
                         _fail("mapgrouppos.xml group %r missing pos attribute" % name)
                     else:

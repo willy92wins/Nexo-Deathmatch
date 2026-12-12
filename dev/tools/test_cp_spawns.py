@@ -726,6 +726,26 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertEqual(self.roads.read_bytes(), before)
         self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest, alias})
 
+    def test_blank_building_names_leave_previous_report_intact(self):
+        for name in ("   ", " \t\n ", "&#9;&#10;"):
+            with self.subTest(name=name):
+                self.dest.write_bytes(b"previous output")
+                self.map.write_text(xml_map([
+                    'name="Land_Far" pos="8000 0 8000"',
+                    f'name="{name}" pos="9000 0 9000"',
+                ]), encoding="utf-8")
+                result = self.invoke("--mapgrouppos", str(self.map))
+                self.assert_rejected(result, "mapgrouppos.xml group #1 blank name attribute")
+                self.assertEqual(result.stdout, "")
+
+    def test_nonblank_building_name_keeps_surrounding_spaces_usable(self):
+        self.map.write_text(xml_map([
+            'name=" Land Far " pos="8000 0 8000"',
+        ]), encoding="utf-8")
+        result = self.invoke("--mapgrouppos", str(self.map))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(json.loads(self.dest.read_bytes())), 4)
+
     def test_explicit_map_with_spaces_both_flag_orders(self):
         option = ("--mapgrouppos", str(self.map))
         self.assertEqual(self.invoke(*option).returncode, 0)
