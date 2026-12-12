@@ -4,5 +4,6 @@
 *.layout -text
 *.csv -text
 *.xml -text
+*.rvmat -text
 *.sh text eol=lf
 *.py text eol=lf
