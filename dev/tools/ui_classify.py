@@ -119,7 +119,12 @@ def get_vanilla():
     global van
     if van is None:
         try:
-            van = extract_widget_names(args.vanilla_layout.read_text(encoding="utf-8", errors="replace"))
+            van = extract_widget_names(args.vanilla_layout.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            print(f"ui_classify: invalid UTF-8 in vanilla layout {args.vanilla_layout}; "
+                  "pass --vanilla-layout FILE with a readable UTF-8 vanilla "
+                  "day_z_hud.layout", file=sys.stderr)
+            sys.exit(1)
         except OSError as exc:
             print(f"ui_classify: cannot read vanilla layout {args.vanilla_layout}: "
                   f"{exc.strerror or type(exc).__name__}; pass --vanilla-layout FILE "

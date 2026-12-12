@@ -375,6 +375,28 @@ class UIClassifyTests(unittest.TestCase):
         ])
         self.assertEqual(self.source_reads, [src])
 
+    def test_invalid_utf8_vanilla_layout_discards_partial_classifications(self):
+        layout = self.root / "Vanilla Fixture.layout"
+        layout.write_bytes(b"PanelWidgetClass Vanilla\xffWidget { }\n")
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text(
+            'root.FindAnyWidget("Dyn" + i.ToString());\n'
+            'root.FindAnyWidget("VanillaWidget");\n',
+            encoding="utf-8",
+        )
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [WARN] UI_TEST  scripts/Example.c:2\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("invalid UTF-8", err)
+        self.assertIn(str(layout), err)
+        self.assertIn("--vanilla-layout", err)
+        self.assertEqual(len(err.splitlines()), 1)
+
     def test_missing_explicit_vanilla_layout_prints_no_partial_classification(self):
         layout = self.root / "missing" / "day_z_hud.layout"
         src = self.root / "NexoDM" / "scripts" / "Example.c"
