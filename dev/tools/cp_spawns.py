@@ -230,11 +230,16 @@ def load_roads(path):
                 seen.add(key)
         return result
 
-    with open(path, encoding="utf-8") as road_file:
-        try:
-            report = json.load(road_file, object_pairs_hook=unique_keys)
-        except ValueError as exc:
-            die("roads.json: invalid JSON: %s" % exc)
+    try:
+        with open(path, encoding="utf-8") as road_file:
+            try:
+                report = json.load(road_file, object_pairs_hook=unique_keys)
+            except ValueError as exc:
+                die("roads.json: invalid JSON: %s" % exc)
+    except FileNotFoundError:
+        die("roads.json not found: %s" % path)
+    except OSError as exc:
+        die("roads.json unreadable: %s: %s" % (path, exc.strerror or type(exc).__name__))
     if not isinstance(report, dict):
         die("roads.json: expected an object at the root")
     objects = report.get("objects")

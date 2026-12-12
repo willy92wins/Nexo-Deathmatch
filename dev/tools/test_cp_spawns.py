@@ -667,9 +667,10 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         ]}), encoding="utf-8")
         self.map.write_text(normal_map_xml(), encoding="utf-8")
 
-    def invoke(self, *args, output=None):
+    def invoke(self, *args, output=None, source=None):
+        source = self.roads if source is None else source
         return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest if output is None else output), *args],
+            [sys.executable, str(SCRIPT), str(source), str(self.dest if output is None else output), *args],
             cwd=self.roads.parent, capture_output=True, text=True, timeout=30,
         )
 
@@ -753,6 +754,22 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertIn("candidates=2", result.stdout)
         self.assertEqual(json.loads(self.dest.read_bytes())[0]["SpawnGroups"],
                          [{"Name": "Kamyshovo_1", "Points": ["12170.0,0.0,3508.0"]}])
+
+    def test_unavailable_road_export_leaves_report_untouched(self):
+        missing = self.roads.with_name("missing road export.json")
+        directory = self.roads.with_name("road export folder")
+        directory.mkdir()
+        entries = set(self.roads.parent.iterdir())
+        for roads, diagnostic in ((missing, "roads.json not found"), (directory, "roads.json unreadable")):
+            with self.subTest(roads=roads):
+                result = self.invoke("--mapgrouppos", str(self.map), source=roads)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertIn(str(roads), result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+                self.assertEqual(set(self.roads.parent.iterdir()), entries)
 
     def test_missing_or_malformed_override_does_not_replace_destination(self):
         absent = str(self.map.with_name("absent.xml"))
