@@ -76,8 +76,19 @@ class KillfeedAlignmentTests(unittest.TestCase):
         align = hud.split("protected void AlignKillRow", 1)[1].split(
             "protected void UpdateTop5", 1
         )[0]
-        self.assertLess(align.index("victim.GetTextSize("), align.index("last.TextWidth == victimW"))
-        self.assertLess(align.index("row.GetScreenSize("), align.index("last.RowWidth == rowW"))
+        skip = "if (KillAlignmentUnchanged(last, rowW, rowH, victimW, row, killer, victim, preview, fallback, weaponText))"
+        self.assertLess(align.index("victim.GetTextSize("), align.index(skip))
+        self.assertLess(align.index("row.GetScreenSize("), align.index(skip))
         self.assertLess(align.index("killer.SetPos("), align.index("last.TextWidth = victimW;"))
-        self.assertIn("last.Preview == preview && last.Fallback == fallback && last.Label == weaponText", align)
+        # One comparison per statement: chained conditions over objects broke DayZ before (#85).
+        same = hud.split("protected bool KillAlignmentUnchanged(", 1)[1].split(
+            "protected void AlignKillRow", 1
+        )[0]
+        self.assertNotIn("&&", same)
+        self.assertIn("if (!last)\n            return false;", same)
+        for key, value in (("RowWidth", "rowW"), ("RowHeight", "rowH"), ("TextWidth", "victimW"),
+                           ("Row", "row"), ("Killer", "killer"), ("Victim", "victim"),
+                           ("Preview", "preview"), ("Fallback", "fallback"), ("Label", "weaponText")):
+            with self.subTest(key=key):
+                self.assertIn(f"if (last.{key} != {value})\n            return false;", same)
         self.assertIn("protected void ClearKillPreviews()\n    {\n        InvalidateKillAlignment();", hud)

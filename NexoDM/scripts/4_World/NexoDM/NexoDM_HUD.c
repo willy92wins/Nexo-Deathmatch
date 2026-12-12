@@ -1199,6 +1199,33 @@ class NexoDM_HUD : Managed
         }
     }
 
+    // One comparison per statement: chained conditions over objects did not compile or
+    // evaluated wrong in DayZ (#85).
+    protected bool KillAlignmentUnchanged(NexoDM_KillAlignmentKey last, float rowW, float rowH, int victimW, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    {
+        if (!last)
+            return false;
+        if (last.RowWidth != rowW)
+            return false;
+        if (last.RowHeight != rowH)
+            return false;
+        if (last.TextWidth != victimW)
+            return false;
+        if (last.Row != row)
+            return false;
+        if (last.Killer != killer)
+            return false;
+        if (last.Victim != victim)
+            return false;
+        if (last.Preview != preview)
+            return false;
+        if (last.Fallback != fallback)
+            return false;
+        if (last.Label != weaponText)
+            return false;
+        return true;
+    }
+
     protected void AlignKillRow(int slot, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
     {
         if (!row || !killer || !victim)
@@ -1221,9 +1248,7 @@ class NexoDM_HUD : Managed
 
         // Text can measure differently without changing the displayed string.
         NexoDM_KillAlignmentKey last = m_KillAlignment.Get(slot);
-        if (last && last.RowWidth == rowW && last.RowHeight == rowH && last.TextWidth == victimW
-            && last.Row == row && last.Killer == killer && last.Victim == victim
-            && last.Preview == preview && last.Fallback == fallback && last.Label == weaponText)
+        if (KillAlignmentUnchanged(last, rowW, rowH, victimW, row, killer, victim, preview, fallback, weaponText))
             return;
 
         // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
