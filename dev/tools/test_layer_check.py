@@ -171,7 +171,7 @@ class LayerCheckTests(unittest.TestCase):
                 runpy.run_path(str(self.script), run_name="__main__")
         self.assertEqual(stopped.exception.code, 2)
         self.assertIn(expected_name, err.getvalue())
-        self.assertNotIn("cross-layer uses", out.getvalue())
+        self.assertEqual(out.getvalue(), "")
 
     def test_walk_error_is_not_a_clean_scan(self):
         real_walk = os.walk
@@ -197,3 +197,23 @@ class LayerCheckTests(unittest.TestCase):
             return real_open(path, *args, **kwargs)
 
         self.run_with_mock_error("builtins.open", fail_open, "Vanilla.c")
+
+    def test_late_file_read_error_discards_earlier_findings(self):
+        early = self.mod / "3_Game" / "Local.c"
+        early.write_text("Van5Mission entry;\n", encoding="utf-8")
+        late = self.mod / "4_World" / "Unavailable.c"
+        late.write_text("class WorldLocal {}\n", encoding="utf-8")
+        real_open = open
+        scans = {early: 0, late: 0}
+
+        def fail_on_second_read(path, *args, **kwargs):
+            source = Path(path)
+            if source in scans:
+                scans[source] += 1
+            if source == late and scans[late] == 2:
+                self.assertEqual(scans[early], 2)
+                raise PermissionError(errno.EACCES, "test late read error", str(late))
+            return real_open(path, *args, **kwargs)
+
+        self.run_with_mock_error("builtins.open", fail_on_second_read, late.name)
+        self.assertEqual(scans, {early: 2, late: 2})
