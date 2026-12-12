@@ -1,5 +1,5 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
-import argparse, re, subprocess, sys, pathlib
+import argparse, os, re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
@@ -18,6 +18,8 @@ try:
     p = subprocess.run(
         [sys.executable, validator, ROOT],
         capture_output=True,
+        # A Windows pipe may otherwise inherit a legacy code page.
+        env=dict(os.environ, PYTHONIOENCODING="utf-8"),
         timeout=VALIDATOR_TIMEOUT_SECONDS,
     )
 except subprocess.TimeoutExpired:
