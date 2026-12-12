@@ -115,8 +115,40 @@ class NexoDM_Leaderboard
         return m_Entries.Get(index);
     }
 
+    // Read-only probe: the same JsonFileLoader.LoadFile + entries check SaveSafe already applied to
+    // leaderboard.json. Performs no writes, deletes or copies.
+    protected bool IsBoardFileReadable(string path, out string errorMessage)
+    {
+        errorMessage = "";
+        NexoDM_LeaderboardFile probe = new NexoDM_LeaderboardFile();
+        // R2: JsonFileLoader<T>.LoadFile(string,out T,out string) in scripts/3_game/tools/jsonfileloader.c:7.
+        if (!JsonFileLoader<NexoDM_LeaderboardFile>.LoadFile(path, probe, errorMessage))
+            return false;
+        if (!probe || !probe.entries)
+        {
+            errorMessage = "sin entradas";
+            return false;
+        }
+        return true;
+    }
+
     bool SaveSafe()
     {
+        // F7: fail closed BEFORE writing or cleaning .tmp. R2 startup may intentionally leave an
+        // unreadable, unarchived leaderboard.json (no quarantine slot/copy) while a valid backup was
+        // loaded into memory. Persisting now would later delete that primary, so defer: no disk writes
+        // or deletes of any kind. Absent or readable primary: behavior unchanged.
+        // R2: FileExist(string) in scripts/1_core/proto/ensystem.c:397.
+        if (FileExist(NexoDM_Constants.LEADERBOARD_PATH))
+        {
+            string precheckError;
+            if (!IsBoardFileReadable(NexoDM_Constants.LEADERBOARD_PATH, precheckError))
+            {
+                LogBoard("guardado aplazado: leaderboard.json ilegible; el ranking en memoria no se guarda; no se toca el principal, .tmp ni .bak " + precheckError);
+                return false;
+            }
+        }
+
         NexoDM_LeaderboardFile document = new NexoDM_LeaderboardFile();
         int index = 0;
         for (index = 0; index < m_Entries.Count(); index = index + 1)
@@ -150,41 +182,33 @@ class NexoDM_Leaderboard
         // R2: FileExist(string) in scripts/1_core/proto/ensystem.c:397.
         if (FileExist(NexoDM_Constants.LEADERBOARD_PATH))
         {
-            // F6 r2: only a readable leaderboard.json may replace the .bak; an unreadable one (a failed
-            // quarantine or a partial recovery copy) must never overwrite the last good backup.
-            NexoDM_LeaderboardFile liveCheck = new NexoDM_LeaderboardFile();
+            // F6 r2 / F7: only a readable leaderboard.json may replace the .bak or be removed. If it became
+            // unreadable after the precheck, fail closed: keep the primary, keep .bak, keep the verified .tmp.
+            // This narrows the window; it is not a concurrency guarantee.
             string liveError;
-            bool liveReadable = false;
-            if (JsonFileLoader<NexoDM_LeaderboardFile>.LoadFile(NexoDM_Constants.LEADERBOARD_PATH, liveCheck, liveError))
+            if (!IsBoardFileReadable(NexoDM_Constants.LEADERBOARD_PATH, liveError))
             {
-                if (liveCheck && liveCheck.entries)
-                    liveReadable = true;
+                LogBoard("guardado aplazado: leaderboard.json se volvio ilegible tras la comprobacion previa; no se borra el principal ni se toca .bak; se conserva leaderboard.json.tmp verificado " + liveError);
+                return false;
             }
 
-            if (liveReadable)
+            if (FileExist(NexoDM_Constants.LEADERBOARD_BAK_PATH))
             {
-                if (FileExist(NexoDM_Constants.LEADERBOARD_BAK_PATH))
+                // R2: DeleteFile(string) in scripts/1_core/proto/ensystem.c:528.
+                if (!DeleteFile(NexoDM_Constants.LEADERBOARD_BAK_PATH))
                 {
-                    // R2: DeleteFile(string) in scripts/1_core/proto/ensystem.c:528.
-                    if (!DeleteFile(NexoDM_Constants.LEADERBOARD_BAK_PATH))
-                    {
-                        LogBoard("guardado fallido: no se pudo renovar leaderboard.json.bak; leaderboard.json queda intacto");
-                        DeleteFile(NexoDM_Constants.LEADERBOARD_TMP_PATH);
-                        return false;
-                    }
-                }
-
-                // R2: CopyFile(string,string) in scripts/1_core/proto/ensystem.c:531.
-                if (!CopyFile(NexoDM_Constants.LEADERBOARD_PATH, NexoDM_Constants.LEADERBOARD_BAK_PATH))
-                {
-                    LogBoard("guardado fallido: no se pudo copiar leaderboard.json a leaderboard.json.bak; leaderboard.json queda intacto");
+                    LogBoard("guardado fallido: no se pudo renovar leaderboard.json.bak; leaderboard.json queda intacto");
                     DeleteFile(NexoDM_Constants.LEADERBOARD_TMP_PATH);
                     return false;
                 }
             }
-            else
+
+            // R2: CopyFile(string,string) in scripts/1_core/proto/ensystem.c:531.
+            if (!CopyFile(NexoDM_Constants.LEADERBOARD_PATH, NexoDM_Constants.LEADERBOARD_BAK_PATH))
             {
-                LogBoard("leaderboard.json ilegible: no se copia a .bak; .bak intacto " + liveError);
+                LogBoard("guardado fallido: no se pudo copiar leaderboard.json a leaderboard.json.bak; leaderboard.json queda intacto");
+                DeleteFile(NexoDM_Constants.LEADERBOARD_TMP_PATH);
+                return false;
             }
 
             if (!DeleteFile(NexoDM_Constants.LEADERBOARD_PATH))
