@@ -43,6 +43,129 @@ class NexoDM_NextMapFile
     string MapName;
 }
 
+class NexoDM_VoteSlot : Managed
+{
+    string Name;
+    string WorldName;
+    float ViewX;
+    float ViewZ;
+    float ViewHalfX;
+    float ViewHalfZ;
+    float SpawnRadius;
+    float ZoneX;
+    float ZoneZ;
+    float ZoneRadius;
+    ref array<ref NexoDM_ParsedSpawnGroup> SpawnGroups;
+
+    void NexoDM_VoteSlot(NexoDM_ParsedMap mapOption)
+    {
+        Name = mapOption.Name;
+        WorldName = mapOption.WorldName;
+        if (!mapOption.SpawnGroups)
+            return;
+        mapOption.GetVoteView(ViewX, ViewZ, ViewHalfX, ViewHalfZ);
+        SpawnRadius = mapOption.SpawnRadius;
+        ZoneX = mapOption.ZoneCenter[0];
+        ZoneZ = mapOption.ZoneCenter[2];
+        ZoneRadius = mapOption.ZoneRadius;
+
+        SpawnGroups = new array<ref NexoDM_ParsedSpawnGroup>();
+        for (int groupIndex = 0; groupIndex < mapOption.SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = mapOption.SpawnGroups.Get(groupIndex);
+            if (!group)
+            {
+                SpawnGroups = null;
+                return;
+            }
+            if (!group.Points)
+            {
+                SpawnGroups = null;
+                return;
+            }
+
+            NexoDM_ParsedSpawnGroup frozen = new NexoDM_ParsedSpawnGroup();
+            frozen.Name = group.Name;
+            for (int pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+                frozen.Points.Insert(group.Points.Get(pointIndex));
+            SpawnGroups.Insert(frozen);
+        }
+    }
+
+    // Snapshot the parsed arena; Validate replaces the cache and no live arrays may be retained.
+    bool MatchesArena(NexoDM_ParsedMap mapOption)
+    {
+        if (!MatchesDisplay(mapOption))
+            return false;
+        // World is part of parsed identity, but is not sent in the vote options RPC.
+        if (WorldName != mapOption.WorldName)
+            return false;
+        if (!SpawnGroups)
+            return false;
+        if (SpawnRadius != mapOption.SpawnRadius)
+            return false;
+        if (ZoneRadius != mapOption.ZoneRadius)
+            return false;
+        if (ZoneX != mapOption.ZoneCenter[0])
+            return false;
+        if (ZoneZ != mapOption.ZoneCenter[2])
+            return false;
+        if (SpawnGroups.Count() != mapOption.SpawnGroups.Count())
+            return false;
+
+        for (int groupIndex = 0; groupIndex < SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup frozen = SpawnGroups.Get(groupIndex);
+            NexoDM_ParsedSpawnGroup live = mapOption.SpawnGroups.Get(groupIndex);
+            if (!live)
+                return false;
+            if (!live.Points)
+                return false;
+            if (frozen.Name != live.Name)
+                return false;
+            if (frozen.Points.Count() != live.Points.Count())
+                return false;
+            for (int pointIndex = 0; pointIndex < frozen.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector frozenPoint = frozen.Points.Get(pointIndex);
+                vector livePoint = live.Points.Get(pointIndex);
+                if (frozenPoint[0] != livePoint[0])
+                    return false;
+                if (frozenPoint[1] != livePoint[1])
+                    return false;
+                if (frozenPoint[2] != livePoint[2])
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool MatchesDisplay(NexoDM_ParsedMap mapOption)
+    {
+        if (!mapOption)
+            return false;
+        if (!mapOption.SpawnGroups)
+            return false;
+        if (Name != mapOption.Name)
+            return false;
+
+        float x = 0;
+        float z = 0;
+        float halfX = 0;
+        float halfZ = 0;
+        mapOption.GetVoteView(x, z, halfX, halfZ);
+        if (ViewX != x)
+            return false;
+        if (ViewZ != z)
+            return false;
+        if (ViewHalfX != halfX)
+            return false;
+        if (ViewHalfZ != halfZ)
+            return false;
+        return true;
+    }
+}
+
 /*
 Round flow:
 IDLE | admin start or autostart with valid config | ACTIVE | every connected player becomes a participant, BeginRound.
@@ -96,6 +219,7 @@ class NexoDM_RoundManager : Managed
     protected bool m_VoteOpen;
     protected int m_VoteSerial;
     protected int m_VoteOptionCount;
+    protected ref array<ref NexoDM_VoteSlot> m_VoteSlots;
     protected int m_VoteOpenedMs;
     protected ref map<string, int> m_MapVotes;
     protected int m_RoundEndsAtMs;
@@ -2061,6 +2185,46 @@ class NexoDM_RoundManager : Managed
 
     // D5: consume the vote tally right before BeginRound. Runs only on the path that reaches
     // BeginRound (StartGame already rejected every other start). The rotation fallback was set in EndRound.
+    // Check the advertised slots by value: Validate() replaces the live map cache.
+    protected bool VoteSlotsMatch(array<ref NexoDM_ParsedMap> maps)
+    {
+        // One comparison per statement (#67 -> #85).
+        if (!maps)
+            return false;
+        if (!m_VoteSlots)
+            return false;
+        if (m_VoteOptionCount <= 0)
+            return false;
+        if (m_VoteSlots.Count() != m_VoteOptionCount)
+            return false;
+        if (maps.Count() < m_VoteOptionCount)
+            return false;
+
+        int i = 0;
+        for (i = 0; i < m_VoteOptionCount; i = i + 1)
+        {
+            NexoDM_ParsedMap mapOption = maps.Get(i);
+            if (!mapOption)
+                return false;
+            NexoDM_VoteSlot announced = m_VoteSlots.Get(i);
+            if (!announced)
+                return false;
+
+            if (!announced.MatchesArena(mapOption))
+                return false;
+
+            // Include maps outside the advertised prefix: promoting a lookalike is unsafe.
+            for (int candidate = 0; candidate < maps.Count(); candidate = candidate + 1)
+            {
+                if (candidate == i)
+                    continue;
+                if (announced.MatchesDisplay(maps.Get(candidate)))
+                    return false;
+            }
+        }
+        return true;
+    }
+
     protected void ApplyMapVoteResult()
     {
 #ifdef SERVER
@@ -2075,19 +2239,13 @@ class NexoDM_RoundManager : Managed
         for (countIndex = 0; countIndex < counts.Count(); countIndex = countIndex + 1)
             voteCount = voteCount + counts.Get(countIndex);
 
-        int validCount = 0;
+        array<ref NexoDM_ParsedMap> validMaps = null;
         if (m_Config)
-        {
-            // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
-            array<ref NexoDM_ParsedMap> validMaps = m_Config.GetValidMaps();
-            if (validMaps)
-                validCount = validMaps.Count();
-        }
+            validMaps = m_Config.GetValidMaps();
 
-        if (m_VoteOptionCount > validCount)
+        if (!VoteSlotsMatch(validMaps))
         {
-            string staleMessage = "vote ignored: config map count is now ";
-            staleMessage = staleMessage + validCount.ToString();
+            string staleMessage = "vote ignored: advertised map options changed or are ambiguous";
             LogRule("W_VOTE_STALE", staleMessage);
         }
         else
@@ -2105,6 +2263,7 @@ class NexoDM_RoundManager : Managed
         m_VoteOpen = false;
         m_MapVotes.Clear();
         m_VoteOptionCount = 0;
+        m_VoteSlots = null;
 #endif
     }
 
@@ -4373,14 +4532,32 @@ class NexoDM_RoundManager : Managed
         }
 
         EnsureCollections();
-        m_VoteOpen = true;
-        m_VoteSerial = m_VoteSerial + 1;
+        m_VoteOpen = false;
         m_MapVotes.Clear();
         m_VoteOptionCount = optionCount;
+        m_VoteSlots = new array<ref NexoDM_VoteSlot>();
+        for (int slot = 0; slot < optionCount; slot++)
+        {
+            NexoDM_ParsedMap mapOption = validMaps.Get(slot);
+            NexoDM_VoteSlot entry = null;
+            if (mapOption)
+                entry = new NexoDM_VoteSlot(mapOption);
+            m_VoteSlots.Insert(entry);
+        }
+
+        if (!VoteSlotsMatch(validMaps))
+        {
+            LogRule("W_VOTE_STALE", "vote not opened: advertised map options are ambiguous or invalid");
+            m_VoteSlots = null;
+            m_VoteOptionCount = 0;
+            return;
+        }
 
         DayZGame game = GetGame();
         if (!game)
             return;
+        m_VoteOpen = true;
+        m_VoteSerial = m_VoteSerial + 1;
         // F9: the vote window is bounded from this instant (server-side deadline in OnMapVoteCast).
         m_VoteOpenedMs = game.GetTime();
 
@@ -4421,10 +4598,8 @@ class NexoDM_RoundManager : Managed
 
         // R2: NexoDM_Config.GetValidMaps() in NexoDM/scripts/3_Game/NexoDM/NexoDM_Config.c:327.
         array<ref NexoDM_ParsedMap> lateMaps = m_Config.GetValidMaps();
-        if (!lateMaps)
-            return;
-        // Same guard as ApplyMapVoteResult: a config reload may have shrunk the list.
-        if (m_VoteOptionCount <= 0 || m_VoteOptionCount > lateMaps.Count())
+        // A late join must not get different options under the same vote serial.
+        if (!VoteSlotsMatch(lateMaps))
             return;
 
         SendMapVoteOptionsTo(player, identity, lateMaps, m_VoteOptionCount);
