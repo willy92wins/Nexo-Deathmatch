@@ -362,20 +362,23 @@ if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % OUT)
 
 dest = OUT
-tmp_f = tempfile.NamedTemporaryFile(
-    "w", encoding="utf-8", delete=False,
-    dir=os.path.dirname(os.path.abspath(dest)),
-    prefix=os.path.basename(dest) + ".", suffix=".tmp",
-)
 try:
+    tmp_f = tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", delete=False,
+        dir=os.path.dirname(os.path.abspath(dest)),
+        prefix=os.path.basename(dest) + ".", suffix=".tmp",
+    )
     try:
-        json.dump(out, tmp_f, indent=2)
-    finally:
-        tmp_f.close()
-    os.replace(tmp_f.name, dest)
-except BaseException:
-    try:
-        os.unlink(tmp_f.name)
-    except FileNotFoundError:
-        pass
-    raise
+        try:
+            json.dump(out, tmp_f, indent=2)
+        finally:
+            tmp_f.close()
+        os.replace(tmp_f.name, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp_f.name)
+        except FileNotFoundError:
+            pass
+        raise
+except OSError as exc:
+    die("could not write spawn report %s: %s" % (dest, exc.strerror or str(exc)))
