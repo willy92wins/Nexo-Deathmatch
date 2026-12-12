@@ -80,8 +80,8 @@ modded class IngameHud
     //     again by re-applying the vanilla rules, and so is HudPanel itself (Hud.Show(false) from
     //     an admin tool menu that was closed without its own restore).
     //  3. HUD_HIDE / QUICKBAR_HIDE (the player's own hide key, in a round too: the deathmatch
-    //     overlay hides with it) and an options mismatch are only logged here; the hide key is
-    //     reset on every new character in OnPlayerLoaded.
+    //     overlay hides with it) and an options mismatch are only logged here; HUD_HIDE survives
+    //     respawns, QUICKBAR_HIDE is reset on every new character in OnPlayerLoaded (#148).
     // Every action logs the full flag set, so a test log names the cause.
     protected void NexoDM_ReleaseStuckHudFlags(float timeslice)
     {
@@ -117,8 +117,8 @@ modded class IngameHud
 
         // The player's hide key (missiongameplay.c:542-558: hold toggles HUD_HIDE, tap toggles
         // QUICKBAR_HIDE) is the player's choice, in a round or not: logged once, left as it is
-        // (the deathmatch overlay hides with HUD_HIDE). A new character starts with both shown
-        // (OnPlayerLoaded).
+        // (the deathmatch overlay hides with HUD_HIDE). HUD_HIDE survives respawns; a new
+        // character starts with the quickbar shown (OnPlayerLoaded, #148).
         bool hideHud = stuckVis.IsContextFlagActive(EHudContextFlags.HUD_HIDE);
         bool hideQuickbar = stuckVis.IsContextFlagActive(EHudContextFlags.QUICKBAR_HIDE);
         bool stuckHideHud = false;
@@ -397,18 +397,17 @@ modded class IngameHud
             return;
 
         // The vanilla hide key (missiongameplay.c:542-558) toggles HUD_HIDE on hold and
-        // QUICKBAR_HIDE on tap and nothing ever resets them, so one slip next to the weapon
-        // keys left the HUD gone for the rest of the session. Every new character starts
-        // with both shown. R2: ShowHudPlayer / ShowQuickbarPlayer in ingamehud.c:897-906.
+        // QUICKBAR_HIDE on tap. A hold is deliberate: HUD_HIDE stays across respawns, or the
+        // hidden HUD came back seconds later on every death (#148). A tap is the easy slip next
+        // to the weapon keys, so QUICKBAR_HIDE still starts shown on every new character.
+        // R2: ShowQuickbarPlayer in ingamehud.c:897.
         IngameHudVisibility loadedVis = GetHudVisibility();
         if (loadedVis)
         {
-            bool keyHud = loadedVis.IsContextFlagActive(EHudContextFlags.HUD_HIDE);
             bool keyQuickbar = loadedVis.IsContextFlagActive(EHudContextFlags.QUICKBAR_HIDE);
-            if (keyHud || keyQuickbar)
+            if (keyQuickbar)
             {
-                NexoDM_Debug.Log("vanilla HUD hide key reset on respawn: hud_hide=" + NexoDM_Bit(keyHud) + " quickbar_hide=" + NexoDM_Bit(keyQuickbar));
-                ShowHudPlayer(true);
+                NexoDM_Debug.Log("vanilla quickbar hide key reset on respawn; hud_hide kept=" + NexoDM_Bit(loadedVis.IsContextFlagActive(EHudContextFlags.HUD_HIDE)));
                 ShowQuickbarPlayer(true);
             }
         }
