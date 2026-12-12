@@ -25,8 +25,12 @@ def _walk_error(err):
 
 def _read(path):
     try:
-        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             return fh.read()
+    except UnicodeDecodeError as exc:
+        raise InputError(
+            f"cannot decode file {path} as UTF-8: {exc.reason}"
+        ) from exc
     except OSError as exc:
         raise InputError(f"cannot read file {path}: {exc.strerror or exc}")
 
