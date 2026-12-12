@@ -75,6 +75,7 @@ class UIClassifyTests(unittest.TestCase):
                     [sys.executable, "-X", "utf8", str(self.script),
                      "--reconcile-script", str(validator)],
                     capture_output=True, encoding="utf-8",
+                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
                 )
                 self.assertEqual(p.returncode, expected, p.stderr)
                 self.assertEqual(p.stdout, "")
