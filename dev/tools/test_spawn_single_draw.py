@@ -161,6 +161,23 @@ class SingleDrawSourceTests(unittest.TestCase):
         end = body(self.rm, "void EndRound(string reason, string winnerSteamId)")
         self.assertIn("ClearBirthSpawnReservations();", end)
 
+    def test_free_draw_uses_ordered_indices_and_same_snapshot_score(self):
+        pick = body(self.rm, "protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)")
+        expected = (
+            "if (flatIndex == m_SpawnRoundRobinIdx)",
+            "if (allDistSq.Get(flatIndex) < farSq)",
+            "freeFlat.Insert(flatIndex);",
+            "int freeChoice = Math.RandomInt(0, freeFlat.Count());",
+            "pickedFlat = freeFlat.Get(freeChoice);",
+            "base = allPoints.Get(pickedFlat);",
+            "pickedDistSq = allDistSq.Get(pickedFlat);",
+        )
+        offsets = [pick.index(line) for line in expected]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertEqual(pick.count("NearestBlockerDistSq("), 1)
+        self.assertIn('spawnMsg + " far=" + freeFlat.Count().ToString()', pick)
+        self.assertNotIn("freePoints", pick)
+
     def test_fallback_is_random_among_the_farthest(self):
         pick = body(self.rm, "protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)")
         fallback = pick.split("else\n        {", 1)[1]
