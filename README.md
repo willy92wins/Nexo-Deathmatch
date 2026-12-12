@@ -59,3 +59,15 @@ Los PBO y las firmas no se versionan (`.gitignore`).
   Para una prueba retail manual y aislada, [el comprobador de versiones](dev/tools/check-retail-engine-pair.ps1) compara en solo lectura las versiones de archivo del cliente y el servidor retail que se le indiquen. No verifica qué ejecutables o mods cargará otra herramienta, ni sustituye una prueba en juego.
 - Los lanzadores `dev/tools/client.bat`, `dev/tools/server.bat` y `dev/tools/offline.bat` son heredados y apuntan a `LFGungame`, no a NexoDM. No los uses para probar este mod.
 - Estas comprobaciones no cubren firma, compilación nativa, arranque del juego ni despliegue.
+
+### Arranque aislado de un PBO ya empaquetado con DayZDiag
+
+Para comprobar solo que el candidato carga y que la misión arranca, sin tocar `!Workshop`: usa carpetas desechables para los perfiles, la misión y los mods. Guarda el SHA-256 del PBO candidato y coloca el archivo y sus dependencias en directorios `@Mod\Addons` separados. No uses la sesión de juego que ya esté abierta.
+
+Prepara una misión mínima `smoke.ChernarusPlus` con un `init.c` que imprima un marcador único desde `void main()` y devuelva `new MissionGameplay()` desde `Mission CreateCustomMission(string path)`. Abre PowerShell en la carpeta de instalación de DayZ. Con `$perfil` y `$mision` apuntando a las rutas absolutas nuevas y `$mods` a la lista de directorios absolutos separados por punto y coma (dependencias antes del candidato):
+
+```powershell
+.\DayZDiag_x64.exe "-profiles=$perfil" "-mission=$mision" "-mod=$mods" -doLogs -window -nosplash -noPause
+```
+
+Da el arranque por verificado si el RPT confirma la carga del PBO y sus dependencias y el registro de script de esa sesión contiene el marcador, sin fallo de compilación. Esto no sustituye las pruebas multijugador, de interfaz o de lógica exclusiva del servidor.
