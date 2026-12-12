@@ -75,4 +75,7 @@ class MapVoteReloadContractTests(unittest.TestCase):
         matcher = method(source, "bool EqualsSlot")
         for field in ("Name", "WorldName", "ViewX", "ViewZ", "ViewHalfX", "ViewHalfZ"):
             with self.subTest(field=field):
-                self.assertIn(f"{field} == other.{field}", matcher)
+                # One comparison per statement: chained conditions broke the DayZ compile (#85).
+                self.assertIn(f"if ({field} != other.{field})", matcher)
+        self.assertNotIn("&&", matcher)
+        self.assertNotIn("&&", method(source, "bool VoteSlotsMatch"))

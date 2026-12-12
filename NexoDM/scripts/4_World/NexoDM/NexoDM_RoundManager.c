@@ -61,9 +61,22 @@ class NexoDM_VoteSlot : Managed
 
     bool EqualsSlot(NexoDM_VoteSlot other)
     {
-        return Name == other.Name && WorldName == other.WorldName
-            && ViewX == other.ViewX && ViewZ == other.ViewZ
-            && ViewHalfX == other.ViewHalfX && ViewHalfZ == other.ViewHalfZ;
+        // One comparison per statement: a condition split over lines did not compile in DayZ (#67 -> #85).
+        if (!other)
+            return false;
+        if (Name != other.Name)
+            return false;
+        if (WorldName != other.WorldName)
+            return false;
+        if (ViewX != other.ViewX)
+            return false;
+        if (ViewZ != other.ViewZ)
+            return false;
+        if (ViewHalfX != other.ViewHalfX)
+            return false;
+        if (ViewHalfZ != other.ViewHalfZ)
+            return false;
+        return true;
     }
 }
 
@@ -2045,23 +2058,34 @@ class NexoDM_RoundManager : Managed
     // Check the advertised slots by value: Validate() replaces the live map cache.
     protected bool VoteSlotsMatch(array<ref NexoDM_ParsedMap> maps)
     {
-        if (!maps || !m_VoteSlots || m_VoteOptionCount <= 0)
+        // One comparison per statement (#67 -> #85).
+        if (!maps)
             return false;
-        if (m_VoteSlots.Count() != m_VoteOptionCount || maps.Count() < m_VoteOptionCount)
+        if (!m_VoteSlots)
+            return false;
+        if (m_VoteOptionCount <= 0)
+            return false;
+        if (m_VoteSlots.Count() != m_VoteOptionCount)
+            return false;
+        if (maps.Count() < m_VoteOptionCount)
             return false;
 
-        for (int i = 0; i < m_VoteOptionCount; i++)
+        int i = 0;
+        for (i = 0; i < m_VoteOptionCount; i = i + 1)
         {
             NexoDM_ParsedMap mapOption = maps.Get(i);
+            if (!mapOption)
+                return false;
             NexoDM_VoteSlot announced = m_VoteSlots.Get(i);
-            if (!mapOption || !announced)
+            if (!announced)
                 return false;
 
             NexoDM_VoteSlot current = new NexoDM_VoteSlot(mapOption);
             if (!announced.EqualsSlot(current))
                 return false;
 
-            for (int earlier = 0; earlier < i; earlier++)
+            int earlier = 0;
+            for (earlier = 0; earlier < i; earlier = earlier + 1)
             {
                 if (announced.EqualsSlot(m_VoteSlots.Get(earlier)))
                     return false;
