@@ -75,10 +75,11 @@ class MapVoteReloadContractTests(unittest.TestCase):
         self.assertLess(opening.index("if (!VoteSlotsMatch(validMaps))"),
                         opening.index("SendMapVoteOptionsTo"))
         display = method(source, "bool MatchesDisplay")
-        for field in ("Name", "WorldName", "ViewX", "ViewZ", "ViewHalfX", "ViewHalfZ"):
+        for field in ("Name", "ViewX", "ViewZ", "ViewHalfX", "ViewHalfZ"):
             self.assertIn(f"if ({field} !=", display)
+        self.assertNotIn("WorldName", display)
         matcher = method(source, "bool MatchesArena")
-        for field in ("SpawnRadius", "ZoneRadius", "ZoneX", "ZoneZ"):
+        for field in ("WorldName", "SpawnRadius", "ZoneRadius", "ZoneX", "ZoneZ"):
             self.assertIn(f"if ({field} !=", matcher)
         for axis in range(3):
             self.assertIn(f"if (frozenPoint[{axis}] != livePoint[{axis}])", matcher)

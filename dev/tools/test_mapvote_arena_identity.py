@@ -19,16 +19,18 @@ def display(a):
         return (lo + hi) * 0.5, max(75.0, (hi - lo) * 0.5 * 1.25 + a.spawn_radius + 30.0)
     cx, hx = frame(xs)
     cz, hz = frame(zs)
-    return (a.name, a.world, cx, cz, hx, hz)
+    return (a.name, cx, cz, hx, hz)
 
 def old(opened, current):
-    announced = [display(a) for a in opened[:8]]
-    return bool(announced) and len(announced) == len(set(announced)) and announced == [display(a) for a in current[:len(announced)]]
+    def legacy(a):
+        return display(a) + (a.world,)
+    announced = [legacy(a) for a in opened[:8]]
+    return bool(announced) and len(announced) == len(set(announced)) and announced == [legacy(a) for a in current[:len(announced)]]
 
 def oracle(opened, current):
     # This models a fail-closed identity contract. Values are immutable snapshots.
     announced = opened[:8]
-    if not old(opened, current) or current[:len(announced)] != announced:
+    if not announced or current[:len(announced)] != announced:
         return False
     keys = [display(a) for a in announced]
     return all(sum(display(a) == key for a in seq) == 1 for seq in (opened, current) for key in keys)
@@ -41,10 +43,19 @@ SUBSTITUTE = replace(A, groups=(('north', ((100, 8, 100), (123, 8, 119), (140, 8
 
 class VoteIdentity(unittest.TestCase):
     def test_real_framing_keeps_interior_point_and_clamped_radius_invisible(self):
-        self.assertEqual(display(A), ("Sawmill", "chernarusplus", 120.0, 120.0, 75.0, 75.0))
+        self.assertEqual(display(A), ("Sawmill", 120.0, 120.0, 75.0, 75.0))
         self.assertEqual(display(A), display(SUBSTITUTE))
         self.assertEqual(display(A), display(replace(A, spawn_radius=11)))
         self.assertNotEqual(display(A), display(replace(A, spawn_radius=30)))
+
+    def test_world_spelling_cannot_hide_a_duplicate(self):
+        duplicate = replace(SUBSTITUTE, world="ChernarusPlus")
+        self.assertNotEqual(duplicate.world, A.world)
+        self.assertEqual(display(duplicate), display(A))
+        self.assertFalse(oracle(FIRST + (duplicate,), FIRST + (duplicate,)))
+        self.assertFalse(oracle(FIRST, FIRST + (duplicate,)))
+        # Without a duplicate, a changed parsed world value still invalidates the slot.
+        self.assertFalse(oracle(FIRST, (replace(A, world="ChernarusPlus"),) + FILL))
 
     def test_requirements(self):
         for label, opened, current, previous, expected in (

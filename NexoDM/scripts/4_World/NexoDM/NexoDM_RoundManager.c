@@ -97,6 +97,9 @@ class NexoDM_VoteSlot : Managed
     {
         if (!MatchesDisplay(mapOption))
             return false;
+        // World is part of parsed identity, but is not sent in the vote options RPC.
+        if (WorldName != mapOption.WorldName)
+            return false;
         if (!SpawnGroups)
             return false;
         if (SpawnRadius != mapOption.SpawnRadius)
@@ -144,8 +147,6 @@ class NexoDM_VoteSlot : Managed
         if (!mapOption.SpawnGroups)
             return false;
         if (Name != mapOption.Name)
-            return false;
-        if (WorldName != mapOption.WorldName)
             return false;
 
         float x = 0;
