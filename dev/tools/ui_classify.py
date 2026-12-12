@@ -161,7 +161,9 @@ def _preflight_locations(report):
             die(f"bad location {f}:{ln}: line number must be one-based")
         if src_path not in cache:
             try:
-                cache[src_path] = src_path.read_text(encoding="utf-8", errors="replace").splitlines()
+                cache[src_path] = src_path.read_text(encoding="utf-8").splitlines()
+            except UnicodeDecodeError:
+                die(f"bad location {f}:{ln}: invalid UTF-8 in source")
             except OSError as e:
                 die(f"bad location {f}:{ln}: source not readable ({type(e).__name__})")
         lines = cache[src_path]
