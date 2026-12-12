@@ -447,16 +447,18 @@ modded class IngameHud
     {
         if (NexoDM_IsLocalRoundParticipant())
         {
-            // Every frame while in round.
-            if (m_NexoThirsty)
+            // As in IngameHudVisibility.UpdateVisibility, check the widget itself,
+            // not its ancestors. Vanilla can re-show PresencePanel even in the
+            // same frame, so check every time rather than caching the first hide.
+            if (m_NexoThirsty && m_NexoThirsty.IsVisible())
                 m_NexoThirsty.Show(false);
-            if (m_NexoHungry)
+            if (m_NexoHungry && m_NexoHungry.IsVisible())
                 m_NexoHungry.Show(false);
-            if (m_NexoTemperature)
+            if (m_NexoTemperature && m_NexoTemperature.IsVisible())
                 m_NexoTemperature.Show(false);
-            if (m_NexoNotifierDivider)
+            if (m_NexoNotifierDivider && m_NexoNotifierDivider.IsVisible())
                 m_NexoNotifierDivider.Show(false);
-            if (m_NexoPresence)
+            if (m_NexoPresence && m_NexoPresence.IsVisible())
                 m_NexoPresence.Show(false);
             m_NexoRoundHudHidden = true;
             return;
