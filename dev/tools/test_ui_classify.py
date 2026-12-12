@@ -74,6 +74,33 @@ class UIClassifyTests(unittest.TestCase):
         validator_run.assert_called_once()
         self.assertEqual(validator_run.call_args.kwargs["timeout"], 120)
 
+    def test_invalid_utf8_mod_layout_fails_without_partial_classifications(self):
+        layouts = self.root / "NexoDM" / "gui" / "layouts"
+        layouts.mkdir(parents=True)
+        layout = layouts / "Damaged Layout.layout"
+        (self.root / "NexoDM" / "scripts" / "Example.c").write_text(
+            'a = root.FindAnyWidget("VanillaWidget");\n'
+            'b = root.FindAnyWidget("Dyn" + n);\n',
+            encoding="utf-8",
+        )
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [WARN] UI_TEST  scripts/Example.c:2\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        layout.write_text("\ufeffPanelWidgetClass Dyn2 { }\n", encoding="utf-8")
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("CONCAT indices=2", out)
+
+        layout.write_bytes(b"PanelWidgetClass D\xffyn2 { }\n")
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("invalid UTF-8", err)
+        self.assertIn(layout.name, err)
+        self.assertEqual(len(err.splitlines()), 1)
+
     def test_unreadable_mod_layout_fails_without_partial_classifications(self):
         layouts = self.root / "NexoDM" / "gui" / "layouts"
         layouts.mkdir(parents=True)

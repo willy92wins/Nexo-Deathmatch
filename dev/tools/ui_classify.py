@@ -101,7 +101,11 @@ def get_mod_layouts():
         names = set()
         for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"):
             try:
-                layout = f.read_text(encoding="utf-8", errors="replace")
+                layout = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                print(f"ui_classify: invalid UTF-8 in mod layout {f.relative_to(REPO)}",
+                      file=sys.stderr)
+                sys.exit(1)
             except OSError as exc:
                 print(f"ui_classify: cannot read mod layout {f.relative_to(REPO)}: "
                       f"{exc.strerror or type(exc).__name__}", file=sys.stderr)
