@@ -158,6 +158,8 @@ def load_buildings(path):
         die("mapgrouppos.xml not found: %s" % path)
     except ET.ParseError as exc:
         die("mapgrouppos.xml is malformed/truncated: %s" % exc)
+    except (LookupError, ValueError) as exc:
+        die("mapgrouppos.xml has an unsupported XML encoding: %s" % exc)
     except OSError as exc:
         die("mapgrouppos.xml unreadable: %s" % exc)
 
