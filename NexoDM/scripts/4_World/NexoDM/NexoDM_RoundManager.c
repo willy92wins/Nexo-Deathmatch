@@ -51,30 +51,115 @@ class NexoDM_VoteSlot : Managed
     float ViewZ;
     float ViewHalfX;
     float ViewHalfZ;
+    float SpawnRadius;
+    float ZoneX;
+    float ZoneZ;
+    float ZoneRadius;
+    ref array<ref NexoDM_ParsedSpawnGroup> SpawnGroups;
 
     void NexoDM_VoteSlot(NexoDM_ParsedMap mapOption)
     {
         Name = mapOption.Name;
         WorldName = mapOption.WorldName;
+        if (!mapOption.SpawnGroups)
+            return;
         mapOption.GetVoteView(ViewX, ViewZ, ViewHalfX, ViewHalfZ);
+        SpawnRadius = mapOption.SpawnRadius;
+        ZoneX = mapOption.ZoneCenter[0];
+        ZoneZ = mapOption.ZoneCenter[2];
+        ZoneRadius = mapOption.ZoneRadius;
+
+        SpawnGroups = new array<ref NexoDM_ParsedSpawnGroup>();
+        for (int groupIndex = 0; groupIndex < mapOption.SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup group = mapOption.SpawnGroups.Get(groupIndex);
+            if (!group)
+            {
+                SpawnGroups = null;
+                return;
+            }
+            if (!group.Points)
+            {
+                SpawnGroups = null;
+                return;
+            }
+
+            NexoDM_ParsedSpawnGroup frozen = new NexoDM_ParsedSpawnGroup();
+            frozen.Name = group.Name;
+            for (int pointIndex = 0; pointIndex < group.Points.Count(); pointIndex = pointIndex + 1)
+                frozen.Points.Insert(group.Points.Get(pointIndex));
+            SpawnGroups.Insert(frozen);
+        }
     }
 
-    bool EqualsSlot(NexoDM_VoteSlot other)
+    // Snapshot the parsed arena; Validate replaces the cache and no live arrays may be retained.
+    bool MatchesArena(NexoDM_ParsedMap mapOption)
     {
-        // One comparison per statement: a condition split over lines did not compile in DayZ (#67 -> #85).
-        if (!other)
+        if (!MatchesDisplay(mapOption))
             return false;
-        if (Name != other.Name)
+        if (!SpawnGroups)
             return false;
-        if (WorldName != other.WorldName)
+        if (SpawnRadius != mapOption.SpawnRadius)
             return false;
-        if (ViewX != other.ViewX)
+        if (ZoneRadius != mapOption.ZoneRadius)
             return false;
-        if (ViewZ != other.ViewZ)
+        if (ZoneX != mapOption.ZoneCenter[0])
             return false;
-        if (ViewHalfX != other.ViewHalfX)
+        if (ZoneZ != mapOption.ZoneCenter[2])
             return false;
-        if (ViewHalfZ != other.ViewHalfZ)
+        if (SpawnGroups.Count() != mapOption.SpawnGroups.Count())
+            return false;
+
+        for (int groupIndex = 0; groupIndex < SpawnGroups.Count(); groupIndex = groupIndex + 1)
+        {
+            NexoDM_ParsedSpawnGroup frozen = SpawnGroups.Get(groupIndex);
+            NexoDM_ParsedSpawnGroup live = mapOption.SpawnGroups.Get(groupIndex);
+            if (!live)
+                return false;
+            if (!live.Points)
+                return false;
+            if (frozen.Name != live.Name)
+                return false;
+            if (frozen.Points.Count() != live.Points.Count())
+                return false;
+            for (int pointIndex = 0; pointIndex < frozen.Points.Count(); pointIndex = pointIndex + 1)
+            {
+                vector frozenPoint = frozen.Points.Get(pointIndex);
+                vector livePoint = live.Points.Get(pointIndex);
+                if (frozenPoint[0] != livePoint[0])
+                    return false;
+                if (frozenPoint[1] != livePoint[1])
+                    return false;
+                if (frozenPoint[2] != livePoint[2])
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    bool MatchesDisplay(NexoDM_ParsedMap mapOption)
+    {
+        if (!mapOption)
+            return false;
+        if (!mapOption.SpawnGroups)
+            return false;
+        if (Name != mapOption.Name)
+            return false;
+        if (WorldName != mapOption.WorldName)
+            return false;
+
+        float x = 0;
+        float z = 0;
+        float halfX = 0;
+        float halfZ = 0;
+        mapOption.GetVoteView(x, z, halfX, halfZ);
+        if (ViewX != x)
+            return false;
+        if (ViewZ != z)
+            return false;
+        if (ViewHalfX != halfX)
+            return false;
+        if (ViewHalfZ != halfZ)
             return false;
         return true;
     }
@@ -2124,14 +2209,15 @@ class NexoDM_RoundManager : Managed
             if (!announced)
                 return false;
 
-            NexoDM_VoteSlot current = new NexoDM_VoteSlot(mapOption);
-            if (!announced.EqualsSlot(current))
+            if (!announced.MatchesArena(mapOption))
                 return false;
 
-            int earlier = 0;
-            for (earlier = 0; earlier < i; earlier = earlier + 1)
+            // Include maps outside the advertised prefix: promoting a lookalike is unsafe.
+            for (int candidate = 0; candidate < maps.Count(); candidate = candidate + 1)
             {
-                if (announced.EqualsSlot(m_VoteSlots.Get(earlier)))
+                if (candidate == i)
+                    continue;
+                if (announced.MatchesDisplay(maps.Get(candidate)))
                     return false;
             }
         }
@@ -4446,8 +4532,7 @@ class NexoDM_RoundManager : Managed
         }
 
         EnsureCollections();
-        m_VoteOpen = true;
-        m_VoteSerial = m_VoteSerial + 1;
+        m_VoteOpen = false;
         m_MapVotes.Clear();
         m_VoteOptionCount = optionCount;
         m_VoteSlots = new array<ref NexoDM_VoteSlot>();
@@ -4460,9 +4545,19 @@ class NexoDM_RoundManager : Managed
             m_VoteSlots.Insert(entry);
         }
 
+        if (!VoteSlotsMatch(validMaps))
+        {
+            LogRule("W_VOTE_STALE", "vote not opened: advertised map options are ambiguous or invalid");
+            m_VoteSlots = null;
+            m_VoteOptionCount = 0;
+            return;
+        }
+
         DayZGame game = GetGame();
         if (!game)
             return;
+        m_VoteOpen = true;
+        m_VoteSerial = m_VoteSerial + 1;
         // F9: the vote window is bounded from this instant (server-side deadline in OnMapVoteCast).
         m_VoteOpenedMs = game.GetTime();
 

@@ -72,10 +72,22 @@ class MapVoteReloadContractTests(unittest.TestCase):
                         apply.index("m_VoteSlots = null;"))
         self.assertLess(opening.index("m_VoteSlots.Insert(entry)"),
                         opening.index("SendMapVoteOptionsTo"))
-        matcher = method(source, "bool EqualsSlot")
+        self.assertLess(opening.index("if (!VoteSlotsMatch(validMaps))"),
+                        opening.index("SendMapVoteOptionsTo"))
+        display = method(source, "bool MatchesDisplay")
         for field in ("Name", "WorldName", "ViewX", "ViewZ", "ViewHalfX", "ViewHalfZ"):
-            with self.subTest(field=field):
-                # One comparison per statement: chained conditions broke the DayZ compile (#85).
-                self.assertIn(f"if ({field} != other.{field})", matcher)
-        self.assertNotIn("&&", matcher)
-        self.assertNotIn("&&", method(source, "bool VoteSlotsMatch"))
+            self.assertIn(f"if ({field} !=", display)
+        matcher = method(source, "bool MatchesArena")
+        for field in ("SpawnRadius", "ZoneRadius", "ZoneX", "ZoneZ"):
+            self.assertIn(f"if ({field} !=", matcher)
+        for axis in range(3):
+            self.assertIn(f"if (frozenPoint[{axis}] != livePoint[{axis}])", matcher)
+        snapshot = method(source, "void NexoDM_VoteSlot")
+        self.assertIn("frozen.Points.Insert(group.Points.Get(pointIndex))", snapshot)
+        self.assertNotIn("SpawnGroups = mapOption.SpawnGroups", snapshot)
+        gate = method(source, "bool VoteSlotsMatch")
+        self.assertIn("candidate < maps.Count()", gate)
+        self.assertIn("announced.MatchesDisplay(maps.Get(candidate))", gate)
+        self.assertIn("announced.MatchesArena(mapOption)", gate)
+        for part in (display, matcher, snapshot, gate):
+            self.assertNotIn("&&", part)
