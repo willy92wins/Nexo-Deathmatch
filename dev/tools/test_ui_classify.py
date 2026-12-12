@@ -344,6 +344,26 @@ class UIClassifyTests(unittest.TestCase):
         self.assertIn("scripts/Example.c:999", err)
         self.assertIn("beyond end", err)
 
+    def test_invalid_utf8_source_discards_the_whole_classification(self):
+        src = self.root / "NexoDM" / "scripts" / "Other.c"
+        report = (
+            "== NexoDM\n"
+            "   [WARN] UI_TEST  scripts/Example.c:1\n"
+            "   [WARN] UI_TEST  scripts/Other.c:1\n"
+            "   -> 0 FAIL, 2 WARN\n"
+        )
+        src.write_text(
+            '\ufeffroot.FindAnyWidget("VanillaWidget"); // café\n', encoding="utf-8"
+        )
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(len(out.splitlines()), 2)
+        src.write_bytes(b'root.FindAnyWidget("Vanilla\xffWidget");\n')
+        status, out, err = self.run_classifier(2, report, allow_layout=True)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("scripts/Other.c:1", err)
+        self.assertIn("invalid UTF-8", err)
+
     def test_missing_source_has_location_diagnostic(self):
         report = "== NexoDM\n   [FAIL] UI_TEST  scripts/Absent.c:1\n   -> 1 FAIL, 0 WARN\n"
         status, out, err = self.run_classifier(1, report, allow_layout=False)
