@@ -76,7 +76,8 @@ class KillfeedResetTests(unittest.TestCase):
             r"int generation = data\.GetKillFeedGeneration\(\);"
             r"\s*if \(generation != m_KillFeedGenerationSeen \|\| total < m_KillSeenCount\)\s*"
             r"\{\s*m_KillFeedGenerationSeen = generation;\s*"
-            r"m_KillSeenCount = 0;\s*m_KillTimes\.Clear\(\);\s*\}", refresh)
+            r"m_KillSeenCount = 0;\s*m_KillTimes\.Clear\(\);\s*"
+            r"InvalidateKillAlignment\(\);\s*\}", refresh)
         self.assertIsNotNone(guard)
         self.assertLess(guard.end(), refresh.index("m_KillTimes.Insert(m_HudTime);"))
         self.assertIn("m_HudTime - born > KILL_FEED_SECONDS", refresh)
