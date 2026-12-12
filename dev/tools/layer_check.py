@@ -12,6 +12,7 @@ MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
 CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
 TOKEN_OR_NEWLINE = re.compile(r"\w+|\n")
+_NONNL_RUN = re.compile(r"[^\r\n]+")
 
 
 class InputError(Exception):
@@ -24,8 +25,12 @@ def _walk_error(err):
 
 def _read(path):
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             return fh.read()
+    except UnicodeDecodeError as exc:
+        raise InputError(
+            f"cannot decode file {path} as UTF-8: {exc.reason}"
+        ) from exc
     except OSError as exc:
         raise InputError(f"cannot read file {path}: {exc.strerror or exc}")
 
@@ -42,7 +47,12 @@ def classes_in(folder):
 def strip(txt):
     """Mask comments and strings without moving the physical source lines."""
     non_code = r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/'
-    return re.sub(non_code, lambda match: re.sub(r"[^\r\n]", " ", match.group()), txt, flags=re.S)
+    return re.sub(
+        non_code,
+        lambda m: _NONNL_RUN.sub(lambda r: " " * len(r.group()), m.group()),
+        txt,
+        flags=re.S,
+    )
 
 
 def check_layer(root, layer, label):
@@ -66,7 +76,7 @@ def main():
         "3_Game": (van["4_world"] | van["5_mission"] | mod["4_World"] | mod["5_Mission"]) - van["3_game"] - mod["3_Game"],
         "4_World": (van["5_mission"] | mod["5_Mission"]) - van["3_game"] - van["4_world"] - mod["3_Game"] - mod["4_World"],
     }
-    hits = 0
+    findings = []
     for layer, forbidden in higher.items():
         for base, _, files in os.walk(os.path.join(MOD, layer), onerror=_walk_error):
             for f in files:
@@ -84,10 +94,11 @@ def main():
                         occurrences.setdefault(token, []).append(line)
                 for name in sorted(occurrences):
                     for line in occurrences[name]:
-                        print(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
-                        hits += 1
-    print(f"layer_check: {hits} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
-    return 1 if hits else 0
+                        findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
+    for finding in findings:
+        print(finding)
+    print(f"layer_check: {len(findings)} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

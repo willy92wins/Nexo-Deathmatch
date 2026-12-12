@@ -113,6 +113,18 @@ class NexoDM_RoundManager : Managed
     // Spawns handed out in the last SPAWN_RECENT_MS (position + GetTime), see PickRandomSpawn.
     protected ref array<vector> m_RecentSpawnPos;
     protected ref array<int> m_RecentSpawnMs;
+    // Birth spawn drawn in OnClientPrepareEvent, kept per SteamID so OnClientNewEvent creates the
+    // character there instead of drawing a second time: one draw per birth. A second draw used to
+    // block the first point as a recent spawn nobody stood on, and at round start the real spawns
+    // ran out of free points. Kept while the point is still protected (SPAWN_RECENT_MS); cleared
+    // when a round begins or ends.
+    protected ref map<string, vector> m_BirthSpawnPos;
+    protected ref map<string, int> m_BirthSpawnMs;
+    // Grenade explosions of the last GRENADE_BLAST_WINDOW_MS: position, GetTime and the steam id of
+    // whoever pulled the pin (OnGrenadeExplosion, read by RecentGrenadeUnpinnerNear).
+    protected ref array<vector> m_GrenadeBlastPos;
+    protected ref array<int> m_GrenadeBlastMs;
+    protected ref array<string> m_GrenadeBlastIds;
     // Corpses of this round that still hold their weapons (see ScheduleCorpseAntiLoot); EndRound strips them.
     protected ref array<PlayerBase> m_LootableCorpses;
     protected int m_ActiveMapIndex;
@@ -168,6 +180,9 @@ class NexoDM_RoundManager : Managed
         m_RoundResetSteamIds = new set<string>();
         m_SpawnRoundRobinIdx = -1;
         m_ActiveMapIndex = 0;
+        m_GrenadeBlastPos = new array<vector>();
+        m_GrenadeBlastMs = new array<int>();
+        m_GrenadeBlastIds = new array<string>();
         m_PreviousMapIndex = -1;
         m_FreezeActive = false;
         m_VoteOpen = false;
@@ -478,6 +493,8 @@ class NexoDM_RoundManager : Managed
         }
         // Same for the corpses of this round that can still be looted.
         StripLootableCorpses();
+        // A birth spawn reserved in this arena must not be used in the next one.
+        ClearBirthSpawnReservations();
 
         // Drop the synced participant role so the scoreboard gate closes with the round.
         EnsureCollections();
@@ -705,6 +722,8 @@ class NexoDM_RoundManager : Managed
 
         // F3 p7: no weapon from the previous round survives on the ground of its arena.
         CleanupPreviousMapGroundWeapons();
+        // The arena may have changed since a birth spawn was reserved.
+        ClearBirthSpawnReservations();
 
         int index = 0;
         for (index = 0; index < m_PlayerEntries.Count(); index = index + 1)
@@ -775,7 +794,7 @@ class NexoDM_RoundManager : Managed
 #endif
     }
 
-    void OnPlayerDamaged(PlayerBase victim, EntityAI source)
+    void OnPlayerDamaged(PlayerBase victim, EntityAI source, int damageType)
     {
 #ifdef SERVER
         if (!CanMutateState())
@@ -809,6 +828,14 @@ class NexoDM_RoundManager : Managed
         string knifeAttackerId = string.Empty;
         bool attackerIsParticipant = false;
         PlayerBase attacker = ResolveSourcePlayer(source);
+        // Explosion damage whose source names nobody: whoever pulled the pin of a grenade that just
+        // blew up next to the victim. R2: DamageType.EXPLOSION in scripts/3_game/damagesystem.c:14.
+        if (!attacker && damageType == DamageType.EXPLOSION)
+        {
+            string blastAttackerId = RecentGrenadeUnpinnerNear(victim.GetPosition());
+            if (blastAttackerId != string.Empty)
+                attacker = FindPlayerBySteamId(blastAttackerId);
+        }
         if (attacker)
         {
             PlayerIdentity attackerIdentity = attacker.GetIdentity();
@@ -981,6 +1008,22 @@ class NexoDM_RoundManager : Managed
             killerPlayer = FindPlayerBySteamId(killerId);
         }
 
+        // Grenade blast: the killer is nobody or the victim, and a grenade blew up next to the
+        // victim just now. Its unpinner gets the kill before the last-attacker credit below can
+        // hand it to whoever hit the victim earlier (EEKilled may arrive before the lethal
+        // EEHitBy, so lastAttackerId does not name the grenade yet). The victim's own grenade
+        // leaves the death without a clear killer, as before.
+        string blastKillerId = string.Empty;
+        if ((killerId == string.Empty || killerId == victimId) && !victimEntry.lastDamageWasKnife)
+        {
+            blastKillerId = RecentGrenadeUnpinnerNear(victim.GetPosition());
+            if (blastKillerId != string.Empty)
+            {
+                killerId = blastKillerId;
+                killerPlayer = FindPlayerBySteamId(killerId);
+            }
+        }
+
         // Last-attacker credit: a death with no clear killer - the killer is nobody, the victim
         // itself or somebody who is not playing the round - goes to the last participant who damaged
         // the victim in this life, however long ago. Covers an unconscious player choosing Respawn
@@ -1005,6 +1048,7 @@ class NexoDM_RoundManager : Managed
         string killDiag = "[NexoDM][KILL] victim=" + victimId + " killer_obj=" + Object.GetDebugName(killer);
         killDiag = killDiag + " credited=" + killerId + " last_attacker=" + victimEntry.lastAttackerId;
         killDiag = killDiag + " last_weapon=" + victimEntry.lastAttackerWeapon;
+        killDiag = killDiag + " grenade_blast=" + blastKillerId;
         // R2: Print(void) in scripts/1_core/proto/endebug.c:96.
         Print(killDiag);
 
@@ -2156,7 +2200,7 @@ class NexoDM_RoundManager : Managed
     // player and from every spawn handed out in the last SPAWN_RECENT_MS (a character being created
     // is not in GetPlayers yet, and at round start everybody is placed within the same second).
     // Picks at random among the far points (never closer than SPAWN_SAFE_DISTANCE_M), leaving out the
-    // one used last; if that leaves none, the one farthest from everybody. ignorePlayer: the living
+    // one used last; if that leaves none, one of the points farthest from everybody, at random. ignorePlayer: the living
     // character being moved, if any.
     protected vector PickRandomSpawn(PlayerBase ignorePlayer = null)
     {
@@ -2251,6 +2295,46 @@ class NexoDM_RoundManager : Managed
             pickedFlat = freeFlat.Get(freeChoice);
             pickedDistSq = NearestBlockerDistSq(base, blockers);
         }
+        else
+        {
+            // No point passes the draw: among the points farthest from everybody, the ones handed out
+            // the fewest times, at random. When the round start hands out more spawns than the arena
+            // has points they are all at 0 m, and taking the first of them sent everyone left to
+            // that same point.
+            array<int> tiedFlat = new array<int>();
+            int fewestOnPoint = -1;
+            for (flatIndex = 0; flatIndex < totalPoints; flatIndex = flatIndex + 1)
+            {
+                if (allDistSq.Get(flatIndex) < bestDistSq)
+                    continue;
+                int onPoint = CountBlockersOnPoint(allPoints.Get(flatIndex), blockers);
+                bool fewerOnPoint = false;
+                if (fewestOnPoint < 0)
+                    fewerOnPoint = true;
+                if (onPoint < fewestOnPoint)
+                    fewerOnPoint = true;
+                if (fewerOnPoint)
+                {
+                    // R2: array.Clear() in scripts/1_core/proto/enscript.c:385.
+                    tiedFlat.Clear();
+                    fewestOnPoint = onPoint;
+                }
+                if (onPoint > fewestOnPoint)
+                    continue;
+                tiedFlat.Insert(flatIndex);
+            }
+            if (tiedFlat.Count() > 1)
+            {
+                // R2: array.Find(T) in scripts/1_core/proto/enscript.c:394.
+                int lastTied = tiedFlat.Find(m_SpawnRoundRobinIdx);
+                // R2: array.Remove(int) in scripts/1_core/proto/enscript.c:463.
+                if (lastTied >= 0)
+                    tiedFlat.Remove(lastTied);
+            }
+            int tiedChoice = Math.RandomInt(0, tiedFlat.Count());
+            pickedFlat = tiedFlat.Get(tiedChoice);
+            base = allPoints.Get(pickedFlat);
+        }
         m_SpawnRoundRobinIdx = pickedFlat;
         RememberSpawn(game, base);
 
@@ -2324,6 +2408,27 @@ class NexoDM_RoundManager : Managed
             }
             recentIndex = recentIndex - 1;
         }
+
+        // Birth spawns reserved and not yet used: their character is still loading. A younger
+        // reservation is already among the recent spawns above, so only the older ones are added.
+        if (!m_BirthSpawnPos || !m_BirthSpawnMs)
+            return;
+        int reserveIndex = 0;
+        // R2: map.Count() :852, map.GetKey(int) :897 in scripts/1_core/proto/enscript.c.
+        for (reserveIndex = 0; reserveIndex < m_BirthSpawnPos.Count(); reserveIndex = reserveIndex + 1)
+        {
+            string reserveId = m_BirthSpawnPos.GetKey(reserveIndex);
+            int reserveMs = 0;
+            if (!m_BirthSpawnMs.Find(reserveId, reserveMs))
+                continue;
+            int reserveAgeMs = nowMs - reserveMs;
+            if (reserveAgeMs <= NexoDM_Constants.SPAWN_RECENT_MS)
+                continue;
+            if (reserveAgeMs > NexoDM_Constants.BIRTH_SPAWN_RESERVE_MS)
+                continue;
+            // R2: map.GetElement(int) in scripts/1_core/proto/enscript.c:887.
+            blockers.Insert(m_BirthSpawnPos.GetElement(reserveIndex));
+        }
     }
 
     protected void RememberSpawn(DayZGame game, vector spawnPoint)
@@ -2336,6 +2441,23 @@ class NexoDM_RoundManager : Managed
             m_RecentSpawnMs = new array<int>();
         m_RecentSpawnPos.Insert(spawnPoint);
         m_RecentSpawnMs.Insert(game.GetTime());
+    }
+
+    // Blockers standing on the point itself (within 1 m): a recent spawn is stored as the exact point,
+    // so this counts how many times the point was handed out in the last SPAWN_RECENT_MS.
+    protected int CountBlockersOnPoint(vector point, array<vector> blockers)
+    {
+        int onPoint = 0;
+        if (!blockers)
+            return onPoint;
+        int blockerIndex = 0;
+        for (blockerIndex = 0; blockerIndex < blockers.Count(); blockerIndex = blockerIndex + 1)
+        {
+            float blockerSq = vector.DistanceSq(point, blockers.Get(blockerIndex));
+            if (blockerSq < 1.0)
+                onPoint = onPoint + 1;
+        }
+        return onPoint;
     }
 
     // Squared distance from a point to the nearest blocker; with no blockers, farther than any map.
@@ -2894,7 +3016,10 @@ class NexoDM_RoundManager : Managed
     // create the character AT that spawn (no double-load lag) and equip it during creation. Only mutation:
     // enrolling a player with no entry as participant (F1); PickRandomSpawn's random pick is consumed once by the caller (OnPlayerRespawn
     // skips its own PickRandomSpawn for this player via the bornEquipped guard).
-    bool ResolveParticipantBirthSpawn(string steamId, out vector spawn)
+    // reserve: OnClientPrepareEvent passes true. The spawn drawn then is kept for this SteamID and the
+    // OnClientNewEvent call that follows (reserve false) creates the character there, without a
+    // second draw. Without a live reservation (no prepare, or older than SPAWN_RECENT_MS) it draws.
+    bool ResolveParticipantBirthSpawn(string steamId, out vector spawn, bool reserve = false)
     {
         spawn = vector.Zero;
 #ifdef SERVER
@@ -2923,11 +3048,80 @@ class NexoDM_RoundManager : Managed
         if (!EnsureConfig())
             return false;
 
+        if (reserve)
+        {
+            spawn = PickRandomSpawn();
+            ReserveBirthSpawn(steamId, spawn);
+            return true;
+        }
+
+        if (TakeBirthSpawn(steamId, spawn))
+            return true;
+
         spawn = PickRandomSpawn();
         return true;
 #else
         return false;
 #endif
+    }
+
+    protected void ReserveBirthSpawn(string steamId, vector spawn)
+    {
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        if (!m_BirthSpawnPos)
+            m_BirthSpawnPos = new map<string, vector>();
+        if (!m_BirthSpawnMs)
+            m_BirthSpawnMs = new map<string, int>();
+        // R2: map.Set(TKey,TValue) in scripts/1_core/proto/enscript.c:902.
+        m_BirthSpawnPos.Set(steamId, spawn);
+        // R2: DayZGame.GetTime() in scripts/3_game/global/game.c:1510.
+        m_BirthSpawnMs.Set(steamId, game.GetTime());
+    }
+
+    // Consumes this SteamID's reservation. True only within BIRTH_SPAWN_RESERVE_MS; an older one is
+    // dropped so the caller draws a fresh point. The point taken is remembered again as a recent
+    // spawn, so it stays blocked for SPAWN_RECENT_MS from the real birth.
+    protected bool TakeBirthSpawn(string steamId, out vector spawn)
+    {
+        spawn = vector.Zero;
+        if (!m_BirthSpawnPos || !m_BirthSpawnMs)
+            return false;
+
+        vector reserved = vector.Zero;
+        // R2: map.Find(TKey,out TValue) in scripts/1_core/proto/enscript.c:877.
+        if (!m_BirthSpawnPos.Find(steamId, reserved))
+            return false;
+        int reservedMs = 0;
+        bool haveMs = m_BirthSpawnMs.Find(steamId, reservedMs);
+        // R2: map.Remove(TKey) in scripts/1_core/proto/enscript.c:906.
+        m_BirthSpawnPos.Remove(steamId);
+        m_BirthSpawnMs.Remove(steamId);
+        if (!haveMs)
+            return false;
+
+        DayZGame game = GetGame();
+        if (!game)
+            return false;
+        int ageMs = game.GetTime() - reservedMs;
+        if (ageMs < 0)
+            return false;
+        if (ageMs > NexoDM_Constants.BIRTH_SPAWN_RESERVE_MS)
+            return false;
+
+        spawn = reserved;
+        RememberSpawn(game, reserved);
+        return true;
+    }
+
+    protected void ClearBirthSpawnReservations()
+    {
+        // R2: map.Clear() in scripts/1_core/proto/enscript.c:857.
+        if (m_BirthSpawnPos)
+            m_BirthSpawnPos.Clear();
+        if (m_BirthSpawnMs)
+            m_BirthSpawnMs.Clear();
     }
 
     // GG-01v5: equip a participant DURING character creation (called from MissionServer.StartingEquipSetup,
@@ -3527,7 +3721,7 @@ class NexoDM_RoundManager : Managed
         if (m_RoundResetSteamIds.Find(steamId) < 0)
             m_RoundResetSteamIds.Insert(steamId);
 
-        SendKillerCamPayload(player, 0, 0, 0, 0);
+        SendKillerCamPayload(player, 0, 0, 0, NexoDM_Constants.KILLER_CAM_ROUND_RESET);
 
         string resetMessage = "round reset kill ";
         resetMessage = resetMessage + steamId;
@@ -4875,6 +5069,59 @@ class NexoDM_RoundManager : Managed
         if (!rootPlayer)
             rootPlayer = GrenadeUnpinnerPlayer(entity);
         return rootPlayer;
+    }
+
+    // Server: a grenade with a known unpinner blew up at pos (NexoDM_GrenadeBase.c InitiateExplosion,
+    // called before its damage is dealt).
+    void OnGrenadeExplosion(vector pos, string unpinnerId)
+    {
+#ifdef SERVER
+        if (unpinnerId == string.Empty)
+            return;
+        DayZGame game = GetGame();
+        if (!game)
+            return;
+        PruneGrenadeBlasts(game.GetTime());
+        m_GrenadeBlastPos.Insert(pos);
+        m_GrenadeBlastMs.Insert(game.GetTime());
+        m_GrenadeBlastIds.Insert(unpinnerId);
+#endif
+    }
+
+    protected void PruneGrenadeBlasts(int nowMs)
+    {
+        int blastIndex = m_GrenadeBlastMs.Count() - 1;
+        while (blastIndex >= 0)
+        {
+            if (nowMs - m_GrenadeBlastMs.Get(blastIndex) > NexoDM_Constants.GRENADE_BLAST_WINDOW_MS)
+            {
+                // R2: array.RemoveOrdered(int) in scripts/1_core/proto/enscript.c:470.
+                m_GrenadeBlastPos.RemoveOrdered(blastIndex);
+                m_GrenadeBlastMs.RemoveOrdered(blastIndex);
+                m_GrenadeBlastIds.RemoveOrdered(blastIndex);
+            }
+            blastIndex = blastIndex - 1;
+        }
+    }
+
+    // Unpinner of the most recent grenade that blew up within GRENADE_BLAST_RADIUS_M of pos in the
+    // last GRENADE_BLAST_WINDOW_MS; "" when none did.
+    protected string RecentGrenadeUnpinnerNear(vector pos)
+    {
+        DayZGame game = GetGame();
+        if (!game || !m_GrenadeBlastPos)
+            return string.Empty;
+        PruneGrenadeBlasts(game.GetTime());
+        float radiusSq = NexoDM_Constants.GRENADE_BLAST_RADIUS_M * NexoDM_Constants.GRENADE_BLAST_RADIUS_M;
+        int blastIndex = m_GrenadeBlastPos.Count() - 1;
+        while (blastIndex >= 0)
+        {
+            // R2: vector.DistanceSq(vector,vector) in scripts/1_core/proto/enconvert.c:210.
+            if (vector.DistanceSq(pos, m_GrenadeBlastPos.Get(blastIndex)) <= radiusSq)
+                return m_GrenadeBlastIds.Get(blastIndex);
+            blastIndex = blastIndex - 1;
+        }
+        return string.Empty;
     }
 
     // Steam id of whoever pulled the pin of obj, if obj is a grenade (NexoDM_GrenadeBase.c).

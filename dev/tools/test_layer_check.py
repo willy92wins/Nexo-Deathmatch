@@ -30,6 +30,12 @@ class LayerCheckTests(unittest.TestCase):
             name = "Van" + layer.replace("_", "")
             (folder / "Vanilla.c").write_text(f"class {name} {{}}\n", encoding="utf-8")
 
+    def test_strip_preserves_exact_line_endings_and_masks_unicode(self):
+        module = runpy.run_path(str(self.script))
+        source = 'a/*x\r\ny\u2028z*/b"q\\"r\rs"//c\u00e9\r\nd\n/*'
+        expected = 'a   \r\n     b     \r      \r\nd\n/*'
+        self.assertEqual(module["strip"](source), expected)
+
     def run_check(self, vanilla=None):
         return subprocess.run(
             [sys.executable, str(self.script), str(vanilla or self.vanilla)],
@@ -60,6 +66,30 @@ class LayerCheckTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         diagnostic = next(line for line in result.stdout.splitlines() if line.startswith("LAYER "))
         self.assertTrue(diagnostic.endswith("Local.C:4"), diagnostic)
+
+    def test_utf8_bom_in_class_declaration(self):
+        target = self.mod / "3_Game" / "Local.C"
+        target.write_bytes(
+            b"// comment\r\nVanillaHigher a;\r\nModHigher b; EmbeddedHigher c;\r\n"
+        )
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.C")
+        for lead in (b"", b"\xef\xbb\xbf"):
+            with self.subTest(leading_bom=bool(lead)):
+                (self.vanilla / "5_mission" / "BOM.c").write_bytes(
+                    lead + b"class VanillaHigher {}\r\n"
+                )
+                (self.mod / "5_Mission" / "BOM.c").write_bytes(
+                    lead + b"class ModHigher {}\r\n\xef\xbb\xbfclass EmbeddedHigher {}\r\n"
+                )
+                result = self.run_check()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertEqual(
+                    [line for line in result.stdout.splitlines() if line.startswith("LAYER ")],
+                    [
+                        f"LAYER 3_Game uses ModHigher: {relative}:3",
+                        f"LAYER 3_Game uses VanillaHigher: {relative}:2",
+                    ],
+                )
 
     def test_ignores_class_like_sample_text(self):
         (self.mod / "5_Mission" / "Sample.c").write_text(
@@ -141,7 +171,7 @@ class LayerCheckTests(unittest.TestCase):
                 runpy.run_path(str(self.script), run_name="__main__")
         self.assertEqual(stopped.exception.code, 2)
         self.assertIn(expected_name, err.getvalue())
-        self.assertNotIn("cross-layer uses", out.getvalue())
+        self.assertEqual(out.getvalue(), "")
 
     def test_walk_error_is_not_a_clean_scan(self):
         real_walk = os.walk
@@ -167,3 +197,57 @@ class LayerCheckTests(unittest.TestCase):
             return real_open(path, *args, **kwargs)
 
         self.run_with_mock_error("builtins.open", fail_open, "Vanilla.c")
+
+    def test_late_file_read_error_discards_earlier_findings(self):
+        early = self.mod / "3_Game" / "Local.c"
+        early.write_text("Van5Mission entry;\n", encoding="utf-8")
+        late = self.mod / "4_World" / "Unavailable.c"
+        late.write_text("class WorldLocal {}\n", encoding="utf-8")
+        real_open = open
+        scans = {early: 0, late: 0}
+
+        def fail_on_second_read(path, *args, **kwargs):
+            source = Path(path)
+            if source in scans:
+                scans[source] += 1
+            if source == late and scans[late] == 2:
+                self.assertEqual(scans[early], 2)
+                raise PermissionError(errno.EACCES, "test late read error", str(late))
+            return real_open(path, *args, **kwargs)
+
+        self.run_with_mock_error("builtins.open", fail_on_second_read, late.name)
+        self.assertEqual(scans, {early: 2, late: 2})
+
+    def test_invalid_utf8_in_vanilla_declaration(self):
+        layer_dir = self.vanilla / "5_mission"
+        bad = layer_dir / "BadDecl.c"
+        bad.write_bytes(
+            b"class Van5MissionBadDecl extends Van5Mission\n"
+            b"{\n"
+            b"\tstring m_sName = \"\xff\xfe\";\n"
+            b"};\n"
+        )
+        result = self.run_check()
+        self.assert_input_error(result, str(bad))
+        self.assertEqual(result.stdout, "")
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+    def test_invalid_utf8_in_mod_use(self):
+        layer_dir = self.mod / "3_Game"
+        bad = layer_dir / "BadUse.c"
+        bad.write_bytes(
+            b"class LocalBadUse\n"
+            b"{\n"
+            b"\tvoid Run()\n"
+            b"\t{\n"
+            b"\t\tVan5\xff\xfeMission entry;\n"
+            b"\t}\n"
+            b"};\n"
+        )
+        result = self.run_check()
+        self.assert_input_error(result, str(bad))
+        self.assertEqual(result.stdout, "")
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)

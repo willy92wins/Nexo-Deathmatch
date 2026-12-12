@@ -1,5 +1,6 @@
-// Default fire mode: every firearm starts on its fastest mode instead of the first one in its
-// config. Order: full auto > burst (3 or more) > double (2 shots, Blaze / BK-43) > single.
+// Default fire mode: a firearm with full auto or burst starts on its fastest mode instead of the
+// first one in its config. Order: full auto > burst (3 or more) > single > double (2 shots, Blaze /
+// BK-43): a double-shot weapon starts on single, its double mode is one key press away.
 // The mode index is kept by each side on its own and both advance it on the same weapon event
 // (scripts/4_world/entities/firearms/weapon_base.c:300-303), so server and client pick the same
 // default here, each when it creates the weapon. The player still changes it with the usual key.
@@ -44,19 +45,29 @@ modded class Weapon_Base
         }
     }
 
-    // 4 full auto, 3 burst, 2 double, 1 single. A burst is told by its size first, so a burst
+    // 4 full auto, 3 burst, 2 single, 1 double. A burst is told by its size first, so a burst
     // mode that also carries autoFire still ranks below full auto.
     protected int NexoDM_CurrentFireModeRank(int muzzleIndex)
     {
         // R2: Weapon.GetCurrentModeBurstSize(int) in weapon.c:46; GetCurrentModeAutoFire(int) in :47
         // (read together in scripts/4_world/entities/dayzplayerimplement.c:1164-1165).
         int burstSize = GetCurrentModeBurstSize(muzzleIndex);
+        // The engine reports a double-barrel "Double" mode as burst 3, the same as a real burst
+        // (measured in DayZDiag 1.30 on 2026-12-08: B95 and Izh43Shotgun read burst=3), so the class
+        // tells it apart. R2: B95_base, Izh43Shotgun_Base and Derringer_Base extend DoubleBarrel_Base
+        // (scripts/4_world/entities/firearms/doublebarrel_base.c:119).
+        DoubleBarrel_Base doubleBarrel = DoubleBarrel_Base.Cast(this);
+        if (doubleBarrel)
+        {
+            if (burstSize > 1)
+                return 1;
+        }
         if (burstSize > 2)
             return 3;
         if (burstSize == 2)
-            return 2;
+            return 1;
         if (GetCurrentModeAutoFire(muzzleIndex))
             return 4;
-        return 1;
+        return 2;
     }
 }

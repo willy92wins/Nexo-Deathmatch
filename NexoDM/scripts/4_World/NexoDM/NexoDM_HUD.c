@@ -1,6 +1,8 @@
 class NexoDM_HUD : Managed
 {
     protected static NexoDM_HUD s_Instance;
+    // The player's vanilla hide key (HUD_HIDE), copied every frame by IngameHud.Update (5_Mission).
+    protected static bool s_PlayerHideKey;
 
     protected Widget m_Root;
     protected Widget m_CountGroup;
@@ -194,6 +196,11 @@ class NexoDM_HUD : Managed
     static NexoDM_HUD Get()
     {
         return s_Instance;
+    }
+
+    static void SetPlayerHideKey(bool hidden)
+    {
+        s_PlayerHideKey = hidden;
     }
 
     void Destroy()
@@ -650,6 +657,10 @@ class NexoDM_HUD : Managed
         UIManager ui = game.GetUIManager();
         if (IsVisibleMenuOpen(ui))
             return "menu " + ui.GetMenu().ClassName();
+        // KDA, clock, killfeed and top 5 hide with the vanilla HUD; the countdown, the respawn
+        // hint and the round results do not.
+        if (s_PlayerHideKey)
+            return "hide key";
         return "";
     }
 
@@ -757,6 +768,8 @@ class NexoDM_HUD : Managed
         if (!feedCam.IsActive())
             return false;
         if (IsVisibleMenuOpen(feedGame.GetUIManager()))
+            return false;
+        if (s_PlayerHideKey)
             return false;
         return true;
     }

@@ -1,15 +1,35 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
 import argparse, re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
-UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
+DEFAULT_UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
 DEFAULT_VANILLA = pathlib.Path(r"P:\gui\layouts\day_z_hud.layout")
 parser = argparse.ArgumentParser(description="Classify ui_reconcile findings.")
 parser.add_argument("--vanilla-layout", metavar="FILE", type=pathlib.Path,
                     default=DEFAULT_VANILLA,
                     help="path to vanilla day_z_hud.layout (default: %(default)s)")
+parser.add_argument("--reconcile-script", metavar="FILE", type=pathlib.Path,
+                    help="trusted local ui_reconcile.py (default: Knowledge Pack under your home directory)")
 args = parser.parse_args()
-p = subprocess.run([sys.executable, UI, ROOT], capture_output=True, text=True, encoding="utf-8", errors="replace")
+# A relative filename can start with a dash; pass an absolute script path to Python.
+validator = str(args.reconcile_script.absolute()) if args.reconcile_script is not None else DEFAULT_UI
+VALIDATOR_TIMEOUT_SECONDS = 120
+try:
+    p = subprocess.run(
+        [sys.executable, validator, ROOT],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=VALIDATOR_TIMEOUT_SECONDS,
+    )
+except subprocess.TimeoutExpired:
+    print(
+        "ui_classify: validator %s exceeded deadline %ss (timeout)"
+        % (validator, VALIDATOR_TIMEOUT_SECONDS),
+        file=sys.stderr,
+    )
+    sys.exit(1)
 addon = ROOT
 footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
 lines = p.stdout.rstrip().splitlines()
@@ -28,7 +48,7 @@ def die(msg):
     else:
         sys.stderr.write("ui_reconcile stderr: <empty>\n")
     sys.stderr.write("ui_reconcile exit code: %r\n" % p.returncode)
-    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, UI))
+    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, validator))
     sys.exit(1)
 if begin is None:
     die("no report header '%s' for addon %r in stdout" % ("== ...", addon))
@@ -53,20 +73,58 @@ if (observed["FAIL"], observed["WARN"]) != (fails, warns):
     die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
         % (observed["FAIL"], observed["WARN"], fails, warns))
 report = "\n".join(lines[begin:foot[0] + 1])
+# Widget declarations, not mentions in properties, strings or comments.
+_LAYOUT_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
+_LAYOUT_DECL = re.compile(r"^[ \t]*\w*WidgetClass[ \t]+([A-Za-z_]\w*)\s*\{", re.M)
+
+
+def extract_widget_names(text):
+    clean = _LAYOUT_NOISE.sub(
+        lambda m: re.sub(r"[^\n]", " ", m.group()), text.removeprefix("\ufeff")
+    )
+    return set(_LAYOUT_DECL.findall(clean))
+
+
+def matching_indices(names, prefix):
+    pattern = re.compile(re.escape(prefix) + r"(\d+)")
+    hits = [match[1] for name in names if (match := pattern.fullmatch(name))]
+    return sorted(hits, key=lambda suffix: (int(suffix), suffix))
+
+
 mod_layouts = None
 van = None
+
 
 def get_mod_layouts():
     global mod_layouts
     if mod_layouts is None:
-        mod_layouts = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"))
+        names = set()
+        for f in (REPO / "NexoDM/gui/layouts").glob("*.layout"):
+            try:
+                layout = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                print(f"ui_classify: invalid UTF-8 in mod layout {f.relative_to(REPO)}",
+                      file=sys.stderr)
+                sys.exit(1)
+            except OSError as exc:
+                print(f"ui_classify: cannot read mod layout {f.relative_to(REPO)}: "
+                      f"{exc.strerror or type(exc).__name__}", file=sys.stderr)
+                sys.exit(1)
+            names.update(extract_widget_names(layout))
+        mod_layouts = names
     return mod_layouts
+
 
 def get_vanilla():
     global van
     if van is None:
         try:
-            van = args.vanilla_layout.read_text(encoding="utf-8", errors="replace")
+            van = extract_widget_names(args.vanilla_layout.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            print(f"ui_classify: invalid UTF-8 in vanilla layout {args.vanilla_layout}; "
+                  "pass --vanilla-layout FILE with a readable UTF-8 vanilla "
+                  "day_z_hud.layout", file=sys.stderr)
+            sys.exit(1)
         except OSError as exc:
             print(f"ui_classify: cannot read vanilla layout {args.vanilla_layout}: "
                   f"{exc.strerror or type(exc).__name__}; pass --vanilla-layout FILE "
@@ -74,7 +132,8 @@ def get_vanilla():
             sys.exit(1)
     return van
 
-LOC_RE = re.compile(r"\[(FAIL|WARN)\]\s+(\S+)\s+(\S+):(\d+)")
+
+LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+(?: +\S+)*:\d+)$")
 
 
 def _preflight_locations(report):
@@ -88,10 +147,11 @@ def _preflight_locations(report):
     locations = []
     cache = {}
     for line in report.splitlines():
-        m = LOC_RE.search(line)
+        m = LOC_RE.fullmatch(line)
         if not m:
             continue
-        sev, rule, f, ln = m.groups()
+        sev, rule, location = m.groups()
+        f, ln = location.rsplit(":", 1)
         try:
             n = int(ln)
         except ValueError:
@@ -119,11 +179,11 @@ for sev, rule, f, ln, src in _preflight_locations(report):
         continue
     name, concat = nm.group(1), bool(nm.group(2))
     if concat:
-        idx = sorted(set(re.findall(r"\b%s(\d+)\b" % re.escape(name), get_mod_layouts())), key=int)
+        idx = matching_indices(get_mod_layouts(), name)
         verdict = "CONCAT indices=" + ",".join(idx)
-    elif re.search(r"\b%s\b" % re.escape(name), get_vanilla()):
+    elif name in get_vanilla():
         verdict = "VANILLA day_z_hud.layout"
-    elif re.search(r"\b%s\b" % re.escape(name), get_mod_layouts()):
+    elif name in get_mod_layouts():
         verdict = "IN-MOD-LAYOUT"
     else:
         verdict = "MISSING"

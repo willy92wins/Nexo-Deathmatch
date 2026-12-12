@@ -1,14 +1,19 @@
 """Offline regression checks for the spawn-point report helper."""
+import ast
+from bisect import bisect_left
 from contextlib import redirect_stdout
 import io
 import json
+import math
 import os
 from pathlib import Path
+import random
 import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 
@@ -32,6 +37,78 @@ FAR_GROUP = 'name="Land_Far_Inland" pos="8000.000 12.500 8000.000"'
 
 def normal_map_xml():
     return xml_map([FAR_GROUP])
+
+
+class RoadStripTests(unittest.TestCase):
+    def test_inclusive_shared_tangent_preserves_order_and_duplicates(self):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "load_roads")
+        zones = [("A", 0.0, 0.0, ""), ("B", 220.0, 0.0, ""),
+                 ("C", 600.0, 300.0, "")]
+        scope = {"json": json, "math": math, "R_MIN": 20.0, "R_MAX": 110.0,
+                 "ZONES": zones, "die": sys.exit}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        rows = [(110.0, 0.0, "touch"), (math.nextafter(110.0, 0.0), 0.0, "left"),
+                (110.0, 0.0, "touch"), (math.nextafter(110.0, math.inf), 0.0, "right"),
+                (-110.0, 0.0, "left tangent"), (5000.0, 0.0, "outside"),
+                (0.0, math.nextafter(20.0, 0.0), "below inner"),
+                (0.0, -20.0, "inner"), (0.0, 110.0, "outer"),
+                (0.0, math.nextafter(110.0, math.inf), "above outer"),
+                (600.0, 330.0, "different centre"), (600.0, 30.0, "wrong centre")]
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "roads.json"
+            source.write_text(json.dumps({"objects": [
+                {"p3d": name, "pos": [x, 0, z], "is_bridge": False}
+                for x, z, name in rows]}), encoding="utf-8")
+            got = scope["load_roads"](source)
+        self.assertEqual([[r[3] for r in strip] for strip in got],
+                         [["touch", "left", "touch", "left tangent", "inner", "outer"],
+                          ["touch", "touch", "right"], ["different centre"]])
+
+
+class BuildingClearanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "nearest_building")
+        scope = {"bisect_left": bisect_left, "math": math}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        cls.nearest = staticmethod(scope["nearest_building"])
+
+    def compare(self, rows, x, z):
+        expected = min((math.hypot(b[1] - x, b[2] - z) for b in rows), default=99)
+        ordered = sorted(rows, key=lambda b: b[1])
+        xs = [b[1] for b in ordered]
+        self.assertEqual(self.nearest(rows, None, x, z), expected)
+        if rows:
+            self.assertEqual(self.nearest(ordered, xs, x, z), expected)
+
+    def test_distance_boundaries_and_extreme_numbers(self):
+        for rows, x, z in [
+            ([], 0.0, 0.0),
+            ([("far", 101.5, 0)], 0, 0),
+            ([("a", -3, 4), ("b", 3, 4), ("dup", 3, 4)], 0, 0),
+            ([("a", 9.0, 0)], 0, 0),
+            ([("a", math.nextafter(9.0, 0.0), 0)], 0, 0),
+            ([("a", math.nextafter(9.0, math.inf), 0)], 0, 0),
+            ([("a", -1e308, 0)], 1e308, 0),
+            ([("a", -1e308, 0), ("b", 0.0, 0)], 1e308, 0),
+            ([("a", float(2**54), 0), ("b", float(2**54 + 4), 1)],
+             2**54 + 1, 0),
+        ]:
+            with self.subTest(rows=rows, x=x):
+                self.compare(rows, x, z)
+
+    def test_matches_reference_with_random_x_ties_and_mixed_queries(self):
+        rng = random.Random(69034)
+        for size in (1, 5, 16, 64, 420):
+            rows = [(str(i), float(rng.randrange(-40, 40)), rng.uniform(-90, 90))
+                    for i in range(size)]
+            for _ in range(70):
+                self.compare(rows, rng.uniform(-120, 120), rng.uniform(-120, 120))
+                self.compare(rows, rng.randrange(-40, 40), rng.randrange(-90, 90))
 
 
 class SpawnToolTests(unittest.TestCase):
@@ -71,6 +148,104 @@ class SpawnToolTests(unittest.TestCase):
             except SystemExit as exc:
                 return exc.code, stdout.getvalue()
         return 0, stdout.getvalue()
+
+    def test_building_snapshot_keeps_zone_bounds_and_document_order(self):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        node = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                    and n.name == "load_buildings")
+        zones = [("first", 0.0, 0.0, ""), ("second", 100.0, 0.0, "")]
+        scope = {"ZONES": zones, "R_MAX": 110.0, "math": math,
+                 "ET": ET}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(SCRIPT), "exec"), scope)
+        rows = [
+            ("inside", math.nextafter(150.0, 0.0), 0.0),
+            ("edge", 150.0, 0.0),
+            ("outside", math.nextafter(150.0, math.inf), 0.0),
+            ("same-x", 149.0, 1.0),
+            ("hypot-rejects", 120.0, 120.0),
+            ("reverse", 17.0, 0.0),
+            ("same-x-again", 149.0, -1.0),
+            ("far", 9000.0, -9000.0),
+        ]
+        map_path = self.tmpdir / "map.xml"
+        map_path.write_text(xml_map(
+            [f'name="{name}" pos="{x} 12.5 {z}"' for name, x, z in rows]
+        ), encoding="utf-8")
+        expect = [[row for row in rows
+                   if math.hypot(row[1] - cx, row[2] - cz) < 150.0]
+                  for _, cx, cz, _ in zones]
+        self.assertEqual(scope["load_buildings"](map_path), expect)
+
+    def test_map_counts_only_direct_groups_and_namespaces(self):
+        map_xml = (
+            '<map><wrapper><group/></wrapper>'
+            '<group xmlns="urn:other" />'
+            '<group name="Land_Far_Inland" pos="8000 12 8000"><group/></group></map>'
+        )
+        self.assertEqual(self.run_tool(self.fixture_objects(), map_xml)[0], 0)
+        self.assertNotEqual(self.dest.read_bytes(), b"previous output")
+        self.dest.write_bytes(b"previous output")
+        status, _ = self.run_tool(self.fixture_objects(), "<map><wrapper><group/></wrapper></map>")
+        self.assertEqual(status, "mapgrouppos.xml has no <group> elements under <map>")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_map_parse_error_wins_over_early_semantic_errors(self):
+        for map_xml in ("<map><group/><unfinished", "<wrong><unfinished"):
+            with self.subTest(map_xml=map_xml):
+                status, printed = self.run_tool(self.fixture_objects(), map_xml)
+                self.assertTrue(str(status).startswith("mapgrouppos.xml is malformed/truncated: "))
+                self.assertEqual(printed, "")
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_map_wrong_root_wins_over_group_validation(self):
+        status, printed = self.run_tool(self.fixture_objects(), "<wrong><group/></wrong>")
+        self.assertEqual(status, "mapgrouppos.xml root element is <wrong>, expected <map>")
+        self.assertEqual(printed, "")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_spawn_report_keeps_rounded_coordinates_clearance_and_model(self):
+        map_xml = xml_map(['name="nearby" pos="12240 0 3458"'])
+        objects = [{"pos": [12220.125, 4.25, 3458.25], "is_bridge": False,
+                    "p3d": r"dz\roads\asphalt.p3d"}]
+        status, report = self.run_tool(objects, map_xml)
+        self.assertEqual(status, 0)
+        self.assertIn("Y 4.2-4.2", report)
+        self.assertIn(
+            "  group 1 (1): ['12220.1,4.2,3458.2'] clear [19.9] p3d ['asphalt.p3d']",
+            report.splitlines(),
+        )
+        self.assertEqual(json.loads(self.dest.read_text(encoding="utf-8"))[0]["SpawnGroups"], [
+            {"Name": "Kamyshovo_1", "Points": ["12220.1,4.2,3458.2"]},
+        ])
+
+    def test_seed_and_bucket_ties_keep_first_order(self):
+        points = {
+            "A": [12205, 0, 3458],
+            "B": [12135, 0, 3458],
+            "C": [12170, 0, 3493],
+            "D": [12170, 0, 3423],
+        }
+        formatted = {
+            "A": "12205.0,0.0,3458.0",
+            "B": "12135.0,0.0,3458.0",
+            "C": "12170.0,0.0,3493.0",
+            "D": "12170.0,0.0,3423.0",
+        }
+        for first, last in (("C", "D"), ("D", "C")):
+            with self.subTest(first=first):
+                objects = [
+                    {"pos": points[k], "is_bridge": False, "p3d": "road"}
+                    for k in ("A", "A", "B", first, last)
+                ]
+                status, _ = self.run_tool(objects)
+                self.assertEqual(status, 0)
+                data = json.loads(self.dest.read_text(encoding="utf-8"))
+                self.assertEqual(data[0]["SpawnGroups"], [
+                    {"Name": "Kamyshovo_1", "Points": [formatted["A"], formatted[last]]},
+                    {"Name": "Kamyshovo_2", "Points": [formatted["B"]]},
+                    {"Name": "Kamyshovo_3", "Points": [formatted[first]]},
+                ])
+
 
     def fixture_objects(self):
         points = [(35, 0), (0, 40), (-45, 0), (0, -50), (64, 0), (0, 65)]
@@ -161,6 +336,21 @@ class SpawnToolTests(unittest.TestCase):
                 status, report = self.run_tool(self.roads_with_good_row(pos))
                 self.assert_failed_closed(status, report)
                 self.assertIn("non-finite", str(status))
+
+    def test_road_projection_preserves_report_with_extra_fields_and_bare_bridge(self):
+        clean = [
+            {"pos": [12205, 2.5, 3458], "is_bridge": False, "p3d": r"p\road_a"},
+            {"pos": [12207.5, -0.0, 3462], "is_bridge": False, "p3d": r"p\road_b"},
+        ]
+        status, stdout = self.run_tool(clean)
+        self.assertEqual(status, 0)
+        expected = self.dest.read_bytes()
+        rich = [dict(clean[0], ignored={"colors": [1, 2, 3]}),
+                {"is_bridge": True}, dict(clean[1], extra="unused")]
+        status, rich_stdout = self.run_tool(rich)
+        self.assertEqual(status, 0)
+        self.assertEqual(rich_stdout, stdout)
+        self.assertEqual(self.dest.read_bytes(), expected)
 
     def test_bridge_with_invalid_pos_stays_filtered(self):
         roads = [
@@ -258,16 +448,16 @@ class SpawnToolTests(unittest.TestCase):
             raise OSError("simulated disk failure")
 
         with patch("json.dump", fake_dump):
-            with self.assertRaisesRegex(OSError, "simulated disk failure"):
-                self.run_tool(self.fixture_objects())
+            status, _ = self.run_tool(self.fixture_objects())
+        self.assertEqual(status, "could not write spawn report %s: simulated disk failure" % self.dest)
         self.assertEqual(self.dest.read_bytes(), old)
         self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
 
     def test_replace_failure_preserves_previous_destination(self):
         old = b"previous output"
         with patch("os.replace", side_effect=OSError("replace failed")) as replace_mock:
-            with self.assertRaisesRegex(OSError, "replace failed"):
-                self.run_tool(self.fixture_objects())
+            status, _ = self.run_tool(self.fixture_objects())
+        self.assertEqual(status, "could not write spawn report %s: replace failed" % self.dest)
         replace_mock.assert_called_once()
         self.assertEqual(self.dest.read_bytes(), old)
         self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
@@ -296,6 +486,26 @@ class SpawnToolTests(unittest.TestCase):
         data = json.loads(self.dest.read_text(encoding="utf-8"))
         self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
                          ["12170.0,0.0,3520.0"])
+
+    def test_diagonal_rounding_crosses_building_clearance(self):
+        # Raw clearance ~= 9.05945 m; rounded clearance ~= 8.99016 m.
+        # Each axis moves only 0.049 m, so a max-axis bound would be unsafe.
+        roads = [
+            {"pos": [12190.049, 0, 3458.049], "is_bridge": False, "p3d": "diagonal"},
+            {"pos": [12225.06, 0, 3458], "is_bridge": False, "p3d": "safe"},
+        ]
+        corner = 'name="Land_Corner" pos="12183.643 0 3451.643"'
+        decoys = [
+            f'name="Land_Decoy_{i}" pos="{12035 + i} 0 3458"'
+            for i in range(16)
+        ]
+        for map_groups in ([corner], [corner, *decoys]):
+            with self.subTest(indexed=len(map_groups) > 1):
+                status, stdout = self.run_tool(roads, xml_map(map_groups))
+                self.assertEqual(status, 0)
+                self.assertIn("candidates=1", stdout)
+                self.assertEqual(json.loads(self.dest.read_bytes())[0]["SpawnGroups"],
+                                 [{"Name": "Kamyshovo_1", "Points": ["12225.1,0.0,3458.0"]}])
 
     def test_building_clearance_uses_reported_coordinates(self):
         map_xml = xml_map([FAR_GROUP, 'name="Land_Test" pos="12181.03 0 3458"'])
@@ -332,6 +542,25 @@ class SpawnToolTests(unittest.TestCase):
         self.assertEqual([p for g in data[0]["SpawnGroups"] for p in g["Points"]],
                          ["12170.0,0.0,3520.0"])
 
+    def test_outer_radius_prefilter_keeps_both_x_tangents(self):
+        points = [
+            (math.nextafter(12060.0, -math.inf), 1.0, 3458.0),
+            (math.nextafter(12280.0, math.inf), 2.0, 3458.0),
+            (12060.0, 3.0, 3458.0),
+            (12280.0, 4.0, 3458.0),
+            (12279.0, 5.0, 3478.0),
+        ]
+        roads = [
+            {"pos": list(point), "is_bridge": False, "p3d": "road"} for point in points
+        ]
+        status, _ = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        data = json.loads(self.dest.read_text(encoding="utf-8"))
+        self.assertEqual(
+            [point for group in data[0]["SpawnGroups"] for point in group["Points"]],
+            ["12060.0,3.0,3458.0", "12280.0,4.0,3458.0"],
+        )
+
     def test_invalid_bridge_flag_does_not_replace_report(self):
         good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
         for flag in ("false", "true", 1, None):
@@ -356,6 +585,14 @@ class SpawnToolTests(unittest.TestCase):
                 self.assertIn("roads.json object #1", str(code))
                 self.assertIn(diagnostic, str(code))
                 self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_malformed_road_outside_all_strips_still_fails_closed(self):
+        good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}
+        far_bad = {"pos": [0, True, 0], "is_bridge": False, "p3d": "far"}
+        code, _ = self.run_tool([good, far_bad])
+        self.assertEqual(str(code), "roads.json object #1 p3d='far' has invalid pos[1]=True (must be a number)")
+        self.assertEqual(self.dest.read_bytes(), b"previous output")
+
 
     def test_road_export_requires_object_array(self):
         status, _ = self.run_tool({"1": {}})
@@ -430,9 +667,10 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         ]}), encoding="utf-8")
         self.map.write_text(normal_map_xml(), encoding="utf-8")
 
-    def invoke(self, *args, output=None):
+    def invoke(self, *args, output=None, source=None):
+        source = self.roads if source is None else source
         return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.roads), str(self.dest if output is None else output), *args],
+            [sys.executable, str(SCRIPT), str(source), str(self.dest if output is None else output), *args],
             cwd=self.roads.parent, capture_output=True, text=True, timeout=30,
         )
 
@@ -441,6 +679,25 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertIn(detail, result.stderr)
         self.assertEqual(self.dest.read_bytes(), b"previous output")
         self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest})
+
+    def test_output_write_failures_report_cleanly(self):
+        root = self.dest.parent
+        missing = root / "missing" / "report.json"
+        directory = root / "output directory"
+        directory.mkdir()
+        control = directory / "keep.txt"
+        control.write_bytes(b"keep")
+        files = (self.roads, self.map, self.dest, control)
+        before = {path: path.read_bytes() for path in files}
+        for output in (missing, directory):
+            with self.subTest(output=output):
+                result = self.invoke("--mapgrouppos", str(self.map), output=output)
+                self.assertEqual(result.returncode, 1, result)
+                self.assertIn("could not write spawn report", result.stderr)
+                self.assertIn(str(output), result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual({path: path.read_bytes() for path in files}, before)
+                self.assertEqual(set(root.rglob("*")), set(files) | {directory})
 
     def test_cli_will_not_overwrite_either_input(self):
         before = {p: p.read_bytes() for p in (self.roads, self.map, self.dest)}
@@ -488,6 +745,50 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertEqual(self.dest.read_bytes(), output)
         self.assertEqual(second.stdout, first.stdout)
+
+    def test_rejects_duplicate_road_export_keys_before_replacing_report(self):
+        valid = '{"pos":[12170,0,3508],"is_bridge":false,"p3d":"road"}'
+        cases = (
+            ('{"objects":null,"objects":[' + valid + ']}', "objects"),
+            (r'{"objects":[{"pos":[12170,true,3508],"\u0070os":[12170,0,3508],'
+             r'"is_bridge":false,"p3d":"road"}]}', "pos"),
+            ('{"objects":[{"is_bridge":false,"is_bridge":true},' + valid + ']}',
+             "is_bridge"),
+        )
+        for export, key in cases:
+            with self.subTest(key=key):
+                self.dest.write_bytes(b"previous output")
+                self.roads.write_text(export, encoding="utf-8")
+                result = self.invoke("--mapgrouppos", str(self.map))
+                self.assert_rejected(result, f"duplicate JSON key {key!r}")
+                self.assertEqual(result.stdout, "")
+
+    def test_repeated_road_rows_and_unique_extra_keys_still_work(self):
+        row = ('{"pos":[12170,0,3508],"is_bridge":false,"p3d":"road",'
+               '"meta":{"source":"local","tile":1}}')
+        self.roads.write_text('{"objects":[' + row + ',' + row + ']}',
+                              encoding="utf-8")
+        result = self.invoke("--mapgrouppos", str(self.map))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("candidates=2", result.stdout)
+        self.assertEqual(json.loads(self.dest.read_bytes())[0]["SpawnGroups"],
+                         [{"Name": "Kamyshovo_1", "Points": ["12170.0,0.0,3508.0"]}])
+
+    def test_unavailable_road_export_leaves_report_untouched(self):
+        missing = self.roads.with_name("missing road export.json")
+        directory = self.roads.with_name("road export folder")
+        directory.mkdir()
+        entries = set(self.roads.parent.iterdir())
+        for roads, diagnostic in ((missing, "roads.json not found"), (directory, "roads.json unreadable")):
+            with self.subTest(roads=roads):
+                result = self.invoke("--mapgrouppos", str(self.map), source=roads)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(diagnostic, result.stderr)
+                self.assertIn(str(roads), result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(result.stdout, "")
+                self.assertEqual(self.dest.read_bytes(), b"previous output")
+                self.assertEqual(set(self.roads.parent.iterdir()), entries)
 
     def test_missing_or_malformed_override_does_not_replace_destination(self):
         absent = str(self.map.with_name("absent.xml"))

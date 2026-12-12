@@ -50,8 +50,11 @@ def check_input_locs(inputs_xml_text, csv_keys):
     """Check exact CSV keys for static Nexo locs on declared actions only."""
     errors = []
     root = ET.fromstring(inputs_xml_text)
+    declared = root.findall("inputs/actions/input")
+    if root.tag != "modded_inputs" or not declared:
+        return ["expected <modded_inputs> with declarations at inputs/actions/input"]
     folded_keys = {key.casefold() for key in csv_keys}
-    for action in root.findall("inputs/actions/input"):
+    for action in declared:
         loc = action.get("loc", "")
         if not loc.casefold().startswith("#str_nexodm_"):
             continue
@@ -76,15 +79,65 @@ _LAYOUT_TEXT_RE = re.compile(r'^\s*text\s+"([^"]*)"')
 _OWN_LOC_RE = re.compile(r'#str_nexodm_[a-z0-9_]+', re.IGNORECASE | re.ASCII)
 
 def _iter_layout_lines(path):
-    with open(path, encoding="utf-8-sig") as fh:
-        for lineno, line in enumerate(fh, 1):
-            yield lineno, line
+    """Yield physical lines with comments outside quoted values masked."""
+    in_block = False
+    with open(path, 'r', encoding='utf-8-sig') as f:
+        for lineno, raw in enumerate(f, 1):
+            if not in_block and '/*' not in raw and '//' not in raw:
+                yield lineno, raw
+                continue
+            line = raw
+            out = []
+            i = 0
+            n = len(line)
+            in_string = False
+            while i < n:
+                ch = line[i]
+                if in_block:
+                    if ch == '*' and i + 1 < n and line[i + 1] == '/':
+                        in_block = False
+                        out.append('  ')
+                        i += 2
+                    else:
+                        out.append('\t' if ch == '\t' else ' ')
+                        i += 1
+                    continue
+                if in_string:
+                    if ch == '\\' and i + 1 < n:
+                        out.append(ch)
+                        out.append(line[i + 1])
+                        i += 2
+                        continue
+                    out.append(ch)
+                    if ch == '"':
+                        in_string = False
+                    i += 1
+                    continue
+                if ch == '"':
+                    in_string = True
+                    out.append(ch)
+                    i += 1
+                    continue
+                if ch == '/' and i + 1 < n:
+                    nxt = line[i + 1]
+                    if nxt == '/':
+                        out.append('  ')
+                        i = n
+                        continue
+                    if nxt == '*':
+                        in_block = True
+                        out.append('  ')
+                        i += 2
+                        continue
+                out.append(ch)
+                i += 1
+            yield lineno, ''.join(out)
 
 def check_layout_locs(layout_files, csv_keys):
     """Exact CSV keys for static own text literals in .layout files.
 
-    layout_files: iterable of absolute paths. Only full-line comments and
-    unlocalized text (no #str_ prefix) are ignored; unrelated prefixes skipped.
+    layout_files: iterable of absolute paths. Comments outside quoted values, unlocalized
+    text (no #str_ prefix), and unrelated prefixes are ignored.
     """
     errors = []
     folded = {key.casefold() for key in csv_keys}
@@ -114,7 +167,10 @@ def check_layout_locs(layout_files, csv_keys):
 
 def check_translate_string_literals(text, location, csv_keys):
     """Check direct own-key literal calls; do not evaluate Enforce expressions."""
-    tokens = []
+    # Six call tokens plus the preceding token, if any.
+    tokens = collections.deque(maxlen=7)
+    found = []
+    casefolded = {k.casefold() for k in csv_keys}
     for m in re.finditer(
         r'(//[^\n]*)|(/\*.*?\*/)|("(?:\\.|[^"\\])*")|([A-Za-z_][A-Za-z0-9_]*)|(\S)',
         text,
@@ -122,27 +178,24 @@ def check_translate_string_literals(text, location, csv_keys):
     ):
         if m.group(1) or m.group(2):
             continue
-        tokens.append((m.group(0), m.start()))
-    found = []
-    casefolded = {k.casefold() for k in csv_keys}
-    for i in range(len(tokens) - 5):
-        if tokens[i][0] != "Widget":
+        spelling = m.group(0)
+        tokens.append((spelling, m.start()))
+        if spelling != ")" or len(tokens) < 6 or tokens[-6][0] != "Widget":
             continue
-        window = tokens[i:i + 6]
-        spellings = [t[0] for t in window]
-        if (spellings[:4] != ["Widget", ".", "TranslateString", "("]
-                or spellings[5] != ")" or len(spellings[4]) < 2
-                or not spellings[4].startswith('"') or not spellings[4].endswith('"')):
+        if len(tokens) == 7 and tokens[0][0] == ".":
             continue
-        if i > 0 and tokens[i - 1][0] == '.':
+        if tokens[-5][0] != "." or tokens[-4][0] != "TranslateString" or tokens[-3][0] != "(":
             continue
-        value = window[4][0][1:-1]
+        literal = tokens[-2][0]
+        if len(literal) < 2 or not literal.startswith('"') or not literal.endswith('"'):
+            continue
+        value = literal[1:-1]
         if not _OWN_LOC_RE.fullmatch(value):
             continue
         key = value[1:]
         if key in csv_keys:
             continue
-        line = text.count('\n', 0, window[0][1]) + 1
+        line = text.count('\n', 0, tokens[-6][1]) + 1
         if key.casefold() in casefolded:
             problem = 'resolved only case-insensitively; CSV key must match exactly'
         else:
@@ -333,6 +386,29 @@ class StringTableFixtureTest(unittest.TestCase):
             "y.c:2: 'str_nexodm_b': missing CSV key",
         ])
 
+    def test_literal_window_includes_start_and_end_of_file(self):
+        text = (
+            'Widget . TranslateString("#STR_NEXODM_FIRST")\n'
+            'object . /* comment */ Widget.TranslateString("#STR_NEXODM_IGNORED")\n'
+            'Widget.TranslateString("#STR_NEXODM_LAST")'
+        )
+        self.assertEqual(check_translate_string_literals(text, "span.c", set()), [
+            "span.c:1: 'STR_NEXODM_FIRST': missing CSV key",
+            "span.c:3: 'STR_NEXODM_LAST': missing CSV key",
+        ])
+
+    def test_literal_window_does_not_consume_a_failed_outer_call(self):
+        text = (
+            'Widget.TranslateString(\n'
+            '  Widget . /* gap */ TranslateString("#STR_NEXODM_INNER")\n'
+            '); // Widget.TranslateString("#STR_NEXODM_IGNORED")\n'
+            'Widget.TranslateString("#STR_NEXODM_INNER")'
+        )
+        self.assertEqual(check_translate_string_literals(text, "nest.c", set()), [
+            "nest.c:2: 'STR_NEXODM_INNER': missing CSV key",
+            "nest.c:4: 'STR_NEXODM_INNER': missing CSV key",
+        ])
+
     def test_layout_loc_fixture_case_and_ignored_rows(self):
         import tempfile
         csv_keys = {"STR_NEXODM_VOTE_TITLE"}
@@ -354,6 +430,29 @@ class StringTableFixtureTest(unittest.TestCase):
         self.assertIn("case-insensitively", errs[0])
         self.assertIn("fixture.layout:5", errs[1])
         self.assertIn("missing CSV key", errs[1])
+
+    def test_layout_loc_ignores_comments_but_keeps_physical_locations(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            first = pathlib.Path(d) / "first.layout"
+            first.write_text(
+                '  /* disabled old controls\n'
+                '  text "#str_nexodm_disabled"\n'
+                '  */ text "#str_nexodm_active" // ordinary trailing comment\n'
+                '  text "URL https://example.test/ /* marker \\"quoted\\""\n'
+                '  text "#str_nexodm_after_url"\n'
+                '  /* quote " inside a real comment */\n'
+                '  text "#STR_NEXODM_KNOWN"\n'
+                '  /* open at end of file\n',
+                encoding="utf-8-sig",
+            )
+            second = pathlib.Path(d) / "second.layout"
+            second.write_text('text "#str_nexodm_nextfile"\n', encoding="utf-8")
+            self.assertEqual(check_layout_locs([first, second], {"STR_NEXODM_KNOWN"}), [
+                "first.layout:3: missing CSV key 'str_nexodm_active'",
+                "first.layout:5: missing CSV key 'str_nexodm_after_url'",
+                "second.layout:1: missing CSV key 'str_nexodm_nextfile'",
+            ])
 
     def _parse(self, text):
         return read_rows(io.StringIO(text))
@@ -472,6 +571,27 @@ class StringTableFixtureTest(unittest.TestCase):
     def test_placeholder_equal_multiplicity_accepted(self):
         row = ["key_repeat", "%1 and %1 and %2"] + ["%2, %1, %1"] * 13
         self.assertEqual(check_stringtable([EXPECTED_HEADER, row]), [])
+
+    def test_input_loc_rejects_missing_or_unrecognized_action_structure(self):
+        for xml in (
+            '<modded_inputs><preset><input name="OnlyPreset" '
+            'loc="#STR_NEXODM_PRESET_ONLY"/></preset></modded_inputs>',
+            '<modded_inputs><inputs><actions/></inputs></modded_inputs>',
+            '<other><inputs><actions><input name="Misplaced"/>'
+            '</actions></inputs></other>',
+        ):
+            with self.subTest(xml=xml):
+                self.assertEqual(check_input_locs(xml, set()), [
+                    "expected <modded_inputs> with declarations at inputs/actions/input"
+                ])
+
+    def test_input_loc_accepts_declared_non_nexo_actions(self):
+        xml = (
+            '<modded_inputs><inputs><actions>'
+            '<input name="UAEngineThing" loc="#STR_ENGINE_ACTION"/>'
+            '</actions></inputs></modded_inputs>'
+        )
+        self.assertEqual(check_input_locs(xml, set()), [])
 
     def test_input_loc_missing_key_rejected(self):
         xml = (
