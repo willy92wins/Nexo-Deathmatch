@@ -25,8 +25,12 @@ def _walk_error(err):
 
 def _read(path):
     try:
-        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+        with open(path, encoding="utf-8-sig") as fh:
             return fh.read()
+    except UnicodeDecodeError as exc:
+        raise InputError(
+            f"cannot decode file {path} as UTF-8: {exc.reason}"
+        ) from exc
     except OSError as exc:
         raise InputError(f"cannot read file {path}: {exc.strerror or exc}")
 
@@ -72,7 +76,7 @@ def main():
         "3_Game": (van["4_world"] | van["5_mission"] | mod["4_World"] | mod["5_Mission"]) - van["3_game"] - mod["3_Game"],
         "4_World": (van["5_mission"] | mod["5_Mission"]) - van["3_game"] - van["4_world"] - mod["3_Game"] - mod["4_World"],
     }
-    hits = 0
+    findings = []
     for layer, forbidden in higher.items():
         for base, _, files in os.walk(os.path.join(MOD, layer), onerror=_walk_error):
             for f in files:
@@ -90,10 +94,11 @@ def main():
                         occurrences.setdefault(token, []).append(line)
                 for name in sorted(occurrences):
                     for line in occurrences[name]:
-                        print(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
-                        hits += 1
-    print(f"layer_check: {hits} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
-    return 1 if hits else 0
+                        findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
+    for finding in findings:
+        print(finding)
+    print(f"layer_check: {len(findings)} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
+    return 1 if findings else 0
 
 
 if __name__ == "__main__":

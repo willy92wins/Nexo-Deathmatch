@@ -218,7 +218,7 @@ def assign_farthest_first(candidates, groups):
 
 
 def load_roads(path):
-    """Validate every row, then retain it only in its matching zone strips."""
+    """Validate every row, then retain it only within matching zone radii."""
     def unique_keys(pairs):
         # Keep the normal path in dict construction; find the name only on error.
         result = dict(pairs)
@@ -230,11 +230,16 @@ def load_roads(path):
                 seen.add(key)
         return result
 
-    with open(path, encoding="utf-8") as road_file:
-        try:
-            report = json.load(road_file, object_pairs_hook=unique_keys)
-        except ValueError as exc:
-            die("roads.json: invalid JSON: %s" % exc)
+    try:
+        with open(path, encoding="utf-8") as road_file:
+            try:
+                report = json.load(road_file, object_pairs_hook=unique_keys)
+            except ValueError as exc:
+                die("roads.json: invalid JSON: %s" % exc)
+    except FileNotFoundError:
+        die("roads.json not found: %s" % path)
+    except OSError as exc:
+        die("roads.json unreadable: %s: %s" % (path, exc.strerror or type(exc).__name__))
     if not isinstance(report, dict):
         die("roads.json: expected an object at the root")
     objects = report.get("objects")
@@ -242,7 +247,7 @@ def load_roads(path):
         die("roads.json: 'objects' must be a list, got %s" % type(objects).__name__)
     # Reject malformed exports before replacing the destination. True bridges still need no position.
     roads_by_zone = [[] for _ in ZONES]
-    strips = tuple((zone[1], rows) for zone, rows in zip(ZONES, roads_by_zone))
+    strips = tuple((zone[1], zone[2], rows) for zone, rows in zip(ZONES, roads_by_zone))
     for idx, road in enumerate(objects):
         if not isinstance(road, dict):
             die("roads.json object #%d is not an object (got %r)" % (idx, road))
@@ -273,9 +278,12 @@ def load_roads(path):
                     % (idx, p3d, axis, coord))
         x = pos[0]
         retained = None
-        for cx, rows in strips:
+        for cx, cz, rows in strips:
             dx = x - cx
             if dx < -R_MAX or dx > R_MAX:
+                continue
+            r = math.hypot(dx, pos[2] - cz)
+            if not (R_MIN <= r <= R_MAX):
                 continue
             if retained is None:
                 retained = (x, pos[1], pos[2], p3d)
@@ -298,10 +306,6 @@ for (name, cx, cz, cls), near_b, roads in zip(ZONES, buildings_by_zone, roads_by
         xs = [b[1] for b in near_b]
     cand = []
     for x, y, z, p3d in roads:
-        dx = x - cx
-        r = math.hypot(dx, z - cz)
-        if not (R_MIN <= r <= R_MAX):
-            continue
         dmin = nearest_building(near_b, xs, x, z)
         if dmin < CLEAR_BLD:
             continue
@@ -358,20 +362,23 @@ if not out:
     sys.exit("no spawn candidates in any zone; %s left untouched" % OUT)
 
 dest = OUT
-tmp_f = tempfile.NamedTemporaryFile(
-    "w", encoding="utf-8", delete=False,
-    dir=os.path.dirname(os.path.abspath(dest)),
-    prefix=os.path.basename(dest) + ".", suffix=".tmp",
-)
 try:
+    tmp_f = tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", delete=False,
+        dir=os.path.dirname(os.path.abspath(dest)),
+        prefix=os.path.basename(dest) + ".", suffix=".tmp",
+    )
     try:
-        json.dump(out, tmp_f, indent=2)
-    finally:
-        tmp_f.close()
-    os.replace(tmp_f.name, dest)
-except BaseException:
-    try:
-        os.unlink(tmp_f.name)
-    except FileNotFoundError:
-        pass
-    raise
+        try:
+            json.dump(out, tmp_f, indent=2)
+        finally:
+            tmp_f.close()
+        os.replace(tmp_f.name, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp_f.name)
+        except FileNotFoundError:
+            pass
+        raise
+except OSError as exc:
+    die("could not write spawn report %s: %s" % (dest, exc.strerror or str(exc)))
