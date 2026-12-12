@@ -1,5 +1,5 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
-import argparse, re, subprocess, sys, pathlib
+import argparse, os, re, subprocess, sys, pathlib
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
@@ -18,9 +18,8 @@ try:
     p = subprocess.run(
         [sys.executable, validator, ROOT],
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
+        # A Windows pipe may otherwise inherit a legacy code page.
+        env=dict(os.environ, PYTHONIOENCODING="utf-8"),
         timeout=VALIDATOR_TIMEOUT_SECONDS,
     )
 except subprocess.TimeoutExpired:
@@ -30,9 +29,27 @@ except subprocess.TimeoutExpired:
         file=sys.stderr,
     )
     sys.exit(1)
+
+
+def die(msg):
+    sys.stderr.write("ui_classify: cannot trust ui_reconcile report: %s\n" % msg)
+    stderr = p.stderr.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    if stderr.strip():
+        sys.stderr.write("--- ui_reconcile stderr ---\n%s\n" % stderr.rstrip("\n"))
+    else:
+        sys.stderr.write("ui_reconcile stderr: <empty>\n")
+    sys.stderr.write("ui_reconcile exit code: %r\n" % p.returncode)
+    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, validator))
+    sys.exit(1)
+
+try:
+    stdout = p.stdout.decode("utf-8")
+except UnicodeDecodeError as exc:
+    die("invalid UTF-8 in stdout at byte offset %d" % exc.start)
+
 addon = ROOT
 footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
-lines = p.stdout.rstrip().splitlines()
+lines = stdout.rstrip().splitlines()
 begin = None
 foot = None
 for i, line in enumerate(lines):
@@ -41,15 +58,7 @@ for i, line in enumerate(lines):
     m = footer.match(line)
     if m:
         foot = (i, int(m.group(1)), int(m.group(2)))
-def die(msg):
-    sys.stderr.write("ui_classify: cannot trust ui_reconcile report: %s\n" % msg)
-    if p.stderr and p.stderr.strip():
-        sys.stderr.write("--- ui_reconcile stderr ---\n%s\n" % p.stderr.rstrip("\n"))
-    else:
-        sys.stderr.write("ui_reconcile stderr: <empty>\n")
-    sys.stderr.write("ui_reconcile exit code: %r\n" % p.returncode)
-    sys.stderr.write("Fix the ui_reconcile invocation (python: %s, script: %s) and re-run.\n" % (sys.executable, validator))
-    sys.exit(1)
+
 if begin is None:
     die("no report header '%s' for addon %r in stdout" % ("== ...", addon))
 if foot is None:

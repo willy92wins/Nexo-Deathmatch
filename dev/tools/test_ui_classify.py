@@ -1,6 +1,7 @@
 """Exercise the UI classifier's subprocess contract without DayZ assets."""
 from contextlib import redirect_stderr, redirect_stdout
 import io
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -28,7 +29,7 @@ class UIClassifyTests(unittest.TestCase):
     def run_classifier(self, code, stdout, stderr="", allow_layout=False, argv=()):
         addon = self.root / "NexoDM"
         stdout = stdout.replace("== NexoDM\n", f"== {addon}\n")
-        result = subprocess.CompletedProcess([], code, stdout, stderr)
+        result = subprocess.CompletedProcess([], code, stdout.encode("utf-8"), stderr.encode("utf-8"))
         real_read_text = Path.read_text
         self.source_reads = []
 
@@ -53,6 +54,57 @@ class UIClassifyTests(unittest.TestCase):
             except SystemExit as exc:
                 return exc.code, out.getvalue(), err.getvalue()
         return 0, out.getvalue(), err.getvalue()
+
+    def test_validator_report_requires_valid_utf8(self):
+        validator = self.root / "validator.py"
+        for label, body, expected in (
+            ("accented", "sección de control".encode("utf-8"), 0),
+            ("damaged", b"non-finding body\xff", 1),
+        ):
+            with self.subTest(label=label):
+                report = f"== {self.root / 'NexoDM'}\r\n".encode("utf-8")
+                report += body + b"\r\n   -> 0 FAIL, 0 WARN\r\n"
+                diagnostics = b"child diagnostic \xfe\r\nfollow-up\r\n"
+                validator.write_text(
+                    "import sys\n"
+                    f"sys.stdout.buffer.write({report!r})\n"
+                    f"sys.stderr.buffer.write({diagnostics!r})\n",
+                    encoding="utf-8",
+                )
+                p = subprocess.run(
+                    [sys.executable, "-X", "utf8", str(self.script),
+                     "--reconcile-script", str(validator)],
+                    capture_output=True, encoding="utf-8",
+                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+                )
+                self.assertEqual(p.returncode, expected, p.stderr)
+                self.assertEqual(p.stdout, "")
+                if expected:
+                    offset = report.index(bytes([255]))
+                    self.assertIn(
+                        f"invalid UTF-8 in stdout at byte offset {offset}",
+                        p.stderr,
+                    )
+                    self.assertIn("child diagnostic \ufffd\nfollow-up\n", p.stderr)
+                    self.assertNotIn("Traceback", p.stderr)
+                else:
+                    self.assertEqual(p.stderr, "")
+
+    def test_validator_uses_utf8_with_legacy_parent_encoding(self):
+        validator = self.root / "text_validator.py"
+        validator.write_text(
+            "import sys\n"
+            "print(f'== {sys.argv[1]}')\n"
+            "print('Décor')\n"
+            "print('   -> 0 FAIL, 0 WARN')\n",
+            encoding="utf-8",
+        )
+        p = subprocess.run(
+            [sys.executable, str(self.script), "--reconcile-script", str(validator)],
+            env=dict(os.environ, PYTHONUTF8="0", PYTHONIOENCODING="cp1252:strict"),
+            capture_output=True,
+        )
+        self.assertEqual((p.returncode, p.stdout, p.stderr), (0, b"", b""))
 
     def test_validator_timeout_discards_partial_output(self):
         chosen = self.root / "Pinned Pack" / "ui_reconcile.py"
@@ -183,7 +235,7 @@ class UIClassifyTests(unittest.TestCase):
         self.assertEqual(self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n"), (0, "", ""))
         self.validator_run.assert_called_once_with(
             [sys.executable, str(default), str(self.root / "NexoDM")],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+            capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"), timeout=120,
         )
 
     def test_explicit_validator_path_with_spaces_is_one_argument(self):
@@ -192,7 +244,7 @@ class UIClassifyTests(unittest.TestCase):
         self.assertEqual(result, (0, "", ""))
         self.validator_run.assert_called_once_with(
             [sys.executable, str(chosen), str(self.root / "NexoDM")],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+            capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8"), timeout=120,
         )
 
     def test_relative_validator_is_an_absolute_script_argument(self):
