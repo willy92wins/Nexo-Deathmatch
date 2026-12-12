@@ -448,16 +448,16 @@ class SpawnToolTests(unittest.TestCase):
             raise OSError("simulated disk failure")
 
         with patch("json.dump", fake_dump):
-            with self.assertRaisesRegex(OSError, "simulated disk failure"):
-                self.run_tool(self.fixture_objects())
+            status, _ = self.run_tool(self.fixture_objects())
+        self.assertEqual(status, "could not write spawn report %s: simulated disk failure" % self.dest)
         self.assertEqual(self.dest.read_bytes(), old)
         self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
 
     def test_replace_failure_preserves_previous_destination(self):
         old = b"previous output"
         with patch("os.replace", side_effect=OSError("replace failed")) as replace_mock:
-            with self.assertRaisesRegex(OSError, "replace failed"):
-                self.run_tool(self.fixture_objects())
+            status, _ = self.run_tool(self.fixture_objects())
+        self.assertEqual(status, "could not write spawn report %s: replace failed" % self.dest)
         replace_mock.assert_called_once()
         self.assertEqual(self.dest.read_bytes(), old)
         self.assertEqual(sorted(p.name for p in self.tmpdir.iterdir()), ["report.json", "roads.json"])
@@ -679,6 +679,25 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertIn(detail, result.stderr)
         self.assertEqual(self.dest.read_bytes(), b"previous output")
         self.assertEqual(set(self.roads.parent.iterdir()), {self.roads, self.map, self.dest})
+
+    def test_output_write_failures_report_cleanly(self):
+        root = self.dest.parent
+        missing = root / "missing" / "report.json"
+        directory = root / "output directory"
+        directory.mkdir()
+        control = directory / "keep.txt"
+        control.write_bytes(b"keep")
+        files = (self.roads, self.map, self.dest, control)
+        before = {path: path.read_bytes() for path in files}
+        for output in (missing, directory):
+            with self.subTest(output=output):
+                result = self.invoke("--mapgrouppos", str(self.map), output=output)
+                self.assertEqual(result.returncode, 1, result)
+                self.assertIn("could not write spawn report", result.stderr)
+                self.assertIn(str(output), result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual({path: path.read_bytes() for path in files}, before)
+                self.assertEqual(set(root.rglob("*")), set(files) | {directory})
 
     def test_cli_will_not_overwrite_either_input(self):
         before = {p: p.read_bytes() for p in (self.roads, self.map, self.dest)}
