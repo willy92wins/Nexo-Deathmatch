@@ -767,6 +767,33 @@ class ExplicitMapSubprocessTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(json.loads(self.dest.read_bytes())), 4)
 
+    def test_legacy_stdout_cannot_abort_a_valid_spawn_export(self):
+        road = {"pos": [12170, 0, 3508], "is_bridge": False,
+                "p3d": "caf\u00e9-\u751f.p3d"}
+        self.roads.write_text(json.dumps({"objects": [road]}), encoding="utf-8")
+        reports = {}
+        for encoding in ("utf-8", "cp1252"):
+            with self.subTest(encoding=encoding):
+                self.dest.write_bytes(b"previous output")
+                result = subprocess.run(
+                    [sys.executable, "-B", str(SCRIPT), str(self.roads), str(self.dest),
+                     "--mapgrouppos", str(self.map)],
+                    cwd=self.roads.parent, capture_output=True, timeout=30,
+                    env={**os.environ, "PYTHONIOENCODING": encoding + ":strict"},
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stderr, b"")
+                self.assertIn("caf\u00e9-", result.stdout.decode(encoding))
+                if encoding == "utf-8":
+                    self.assertIn("\u751f.p3d", result.stdout.decode(encoding))
+                else:
+                    self.assertIn(r"\u751f.p3d", result.stdout.decode(encoding))
+                reports[encoding] = self.dest.read_bytes()
+                self.assertEqual(json.loads(reports[encoding])[0]["SpawnGroups"][0]["Points"],
+                                 ["12170.0,0.0,3508.0"])
+        if len(reports) == 2:
+            self.assertEqual(reports["utf-8"], reports["cp1252"])
+
     def test_explicit_map_with_spaces_both_flag_orders(self):
         option = ("--mapgrouppos", str(self.map))
         self.assertEqual(self.invoke(*option).returncode, 0)
