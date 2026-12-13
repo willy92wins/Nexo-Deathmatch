@@ -72,7 +72,7 @@ expect = 1 if fails else (2 if warns else 0)
 if p.returncode != expect:
     die("exit code %r incoherent with footer (%d FAIL, %d WARN -> expected %d)"
         % (p.returncode, fails, warns, expect))
-finding_header = re.compile(r"   \[(FAIL|WARN)\] \S+  \S.*")
+finding_header = re.compile(r"   \[(FAIL|WARN)\] (\S+)  \S.*")
 observed = {"FAIL": 0, "WARN": 0}
 for line in lines[begin + 1:foot[0]]:
     match = finding_header.fullmatch(line)
@@ -158,6 +158,9 @@ def _preflight_locations(report):
     for line in report.splitlines():
         m = LOC_RE.fullmatch(line)
         if not m:
+            header = finding_header.fullmatch(line)
+            if header and header[2] in ("UI-FINDANYWIDGET-CASE", "UI-FINDANYWIDGET-UNRESOLVED"):
+                die(f"{header[2]} finding has no valid source line: {line.strip()}")
             continue
         sev, rule, location = m.groups()
         f, ln = location.rsplit(":", 1)
