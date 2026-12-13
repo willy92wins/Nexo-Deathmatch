@@ -578,6 +578,8 @@ class SpawnToolTests(unittest.TestCase):
             ({"pos": [12170, True, 3520]}, "invalid pos[1]"),
             ({"pos": [12170, 10**500, 3520]}, "non-finite pos[1]"),
             ({"p3d": ""}, "invalid p3d"),
+            ({"p3d": None}, "invalid p3d"),
+            ({"p3d": " \t "}, "invalid p3d"),
         ):
             with self.subTest(changes=changes):
                 self.dest.write_bytes(b"previous output")
@@ -585,6 +587,25 @@ class SpawnToolTests(unittest.TestCase):
                 self.assertIn("roads.json object #1", str(code))
                 self.assertIn(diagnostic, str(code))
                 self.assertEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_road_model_validation_does_not_trim_nonblank_models_or_check_bridges(self):
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": " road "},
+            {"is_bridge": True, "p3d": " \t "},
+        ]
+        status, report = self.run_tool(roads)
+        self.assertEqual(status, 0)
+        self.assertIn("p3d [' road ']", report)
+        self.assertNotEqual(self.dest.read_bytes(), b"previous output")
+
+    def test_blank_road_model_outside_all_strips_still_fails_closed(self):
+        roads = [
+            {"pos": [12205, 0, 3458], "is_bridge": False, "p3d": "road"},
+            {"pos": [0, 0, 0], "is_bridge": False, "p3d": "   "},
+        ]
+        status, report = self.run_tool(roads)
+        self.assert_failed_closed(status, report)
+        self.assertIn("roads.json object #1 has invalid p3d", str(status))
 
     def test_malformed_road_outside_all_strips_still_fails_closed(self):
         good = {"pos": [12170, 0, 3520], "is_bridge": False, "p3d": "road"}

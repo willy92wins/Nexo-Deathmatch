@@ -262,7 +262,7 @@ def load_roads(path):
         if is_bridge:
             continue
         p3d = road.get("p3d")
-        if not isinstance(p3d, str) or not p3d:
+        if not isinstance(p3d, str) or not p3d.strip():
             die("roads.json object #%d has invalid p3d=%r (must be a nonempty string)"
                 % (idx, p3d))
         pos = road.get("pos")
