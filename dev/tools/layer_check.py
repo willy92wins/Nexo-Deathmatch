@@ -37,8 +37,10 @@ def _read(path):
 
 def classes_in(folder, snapshot=None):
     names = set()
-    for base, _, files in os.walk(folder, onerror=_walk_error):
-        for f in files:
+    for base, dirs, files in os.walk(folder, onerror=_walk_error):
+        # os.walk uses this list in place to choose its next directories.
+        dirs.sort()
+        for f in sorted(files):
             if f.lower().endswith(".c"):
                 path = os.path.join(base, f)
                 code = strip(_read(path))

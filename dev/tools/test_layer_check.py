@@ -198,6 +198,44 @@ class LayerCheckTests(unittest.TestCase):
 
         self.run_with_mock_error("builtins.open", fail_open, "Vanilla.c")
 
+    def test_report_order_is_independent_of_directory_enumeration(self):
+        lower = self.mod / "3_Game"
+        expected = ["a.C", "z.c", "alpha/c.c", "omega/a.c", "omega/z.c"]
+        for name in expected:
+            target = lower / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("Van5Mission entry;\n", encoding="utf-8")
+        (lower / "ignore.txt").write_text("Van5Mission ignored;", encoding="utf-8")
+        real_walk = os.walk
+        snapshots = []
+        for reverse in (True, False):
+            with self.subTest(reverse=reverse):
+                def ordered_walk(folder, *args, **kwargs):
+                    for base, dirs, files in real_walk(folder, *args, **kwargs):
+                        # os.walk resumes with the same mutable dirs list.
+                        dirs.sort(reverse=reverse)
+                        yield base, dirs, sorted(files, reverse=reverse)
+
+                out = io.StringIO()
+                with (
+                    patch("os.walk", ordered_walk),
+                    patch.object(sys, "argv", [str(self.script), str(self.vanilla)]),
+                    redirect_stdout(out),
+                ):
+                    with self.assertRaises(SystemExit) as result:
+                        runpy.run_path(str(self.script), run_name="__main__")
+                self.assertEqual(result.exception.code, 1)
+                snapshots.append(out.getvalue())
+
+        prefix = Path("NexoDM", "scripts", "3_Game")
+        lines = [
+            f"LAYER 3_Game uses Van5Mission: {prefix / name}:1"
+            for name in expected
+        ]
+        for report in snapshots:
+            self.assertEqual(report.splitlines()[:-1], lines)
+        self.assertEqual(*snapshots)
+
     def test_reads_each_mod_source_once(self):
         low = self.mod / "3_Game" / "Lower.c"
         world = self.mod / "4_World" / "World.c"
