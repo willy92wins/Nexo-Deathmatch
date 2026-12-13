@@ -198,7 +198,41 @@ class LayerCheckTests(unittest.TestCase):
 
         self.run_with_mock_error("builtins.open", fail_open, "Vanilla.c")
 
-    def test_late_file_read_error_discards_earlier_findings(self):
+    def test_reads_each_mod_source_once(self):
+        low = self.mod / "3_Game" / "Lower.c"
+        world = self.mod / "4_World" / "World.c"
+        high = self.mod / "5_Mission" / "Higher.c"
+        low.write_text("ModWorld a; ModMission b;\n", encoding="utf-8")
+        world.write_text("class ModWorld {}\nModMission c;\n", encoding="utf-8")
+        high.write_text("class ModMission {}\n", encoding="utf-8")
+        real_open = open
+        reads = {path: 0 for path in (low, world, high)}
+        out = io.StringIO()
+
+        def count_open(path, *args, **kwargs):
+            target = Path(path)
+            if target in reads:
+                reads[target] += 1
+            return real_open(path, *args, **kwargs)
+
+        with (
+            patch("builtins.open", count_open),
+            patch.object(sys, "argv", [str(self.script), str(self.vanilla)]),
+            redirect_stdout(out),
+        ):
+            with self.assertRaises(SystemExit) as result:
+                runpy.run_path(str(self.script), run_name="__main__")
+        self.assertEqual(result.exception.code, 1)
+        self.assertEqual(reads, {low: 1, world: 1, high: 1})
+        lower_path = Path("NexoDM", "scripts", "3_Game", "Lower.c")
+        world_path = Path("NexoDM", "scripts", "4_World", "World.c")
+        self.assertEqual(out.getvalue().splitlines()[:3], [
+            f"LAYER 3_Game uses ModMission: {lower_path}:1",
+            f"LAYER 3_Game uses ModWorld: {lower_path}:1",
+            f"LAYER 4_World uses ModMission: {world_path}:2",
+        ])
+
+    def test_late_file_read_error_never_emits_partial_results(self):
         early = self.mod / "3_Game" / "Local.c"
         early.write_text("Van5Mission entry;\n", encoding="utf-8")
         late = self.mod / "4_World" / "Unavailable.c"
@@ -206,17 +240,17 @@ class LayerCheckTests(unittest.TestCase):
         real_open = open
         scans = {early: 0, late: 0}
 
-        def fail_on_second_read(path, *args, **kwargs):
+        def fail_read(path, *args, **kwargs):
             source = Path(path)
             if source in scans:
                 scans[source] += 1
-            if source == late and scans[late] == 2:
-                self.assertEqual(scans[early], 2)
+            if source == late:
+                self.assertEqual(scans[early], 1)
                 raise PermissionError(errno.EACCES, "test late read error", str(late))
             return real_open(path, *args, **kwargs)
 
-        self.run_with_mock_error("builtins.open", fail_on_second_read, late.name)
-        self.assertEqual(scans, {early: 2, late: 2})
+        self.run_with_mock_error("builtins.open", fail_read, late.name)
+        self.assertEqual(scans, {early: 1, late: 1})
 
     def test_invalid_utf8_in_vanilla_declaration(self):
         layer_dir = self.vanilla / "5_mission"

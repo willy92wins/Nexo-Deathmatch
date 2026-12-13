@@ -35,12 +35,16 @@ def _read(path):
         raise InputError(f"cannot read file {path}: {exc.strerror or exc}")
 
 
-def classes_in(folder):
+def classes_in(folder, snapshot=None):
     names = set()
     for base, _, files in os.walk(folder, onerror=_walk_error):
         for f in files:
             if f.lower().endswith(".c"):
-                names |= set(CLASS.findall(strip(_read(os.path.join(base, f)))))
+                path = os.path.join(base, f)
+                code = strip(_read(path))
+                names.update(CLASS.findall(code))
+                if snapshot is not None:
+                    snapshot.append((path, code))
     return names
 
 
@@ -55,11 +59,11 @@ def strip(txt):
     )
 
 
-def check_layer(root, layer, label):
+def check_layer(root, layer, label, snapshot=None):
     path = os.path.join(root, layer)
     if not os.path.isdir(path):
         raise InputError(f"missing {label} layer directory: {path}")
-    return classes_in(path)
+    return classes_in(path, snapshot)
 
 
 def main():
@@ -69,8 +73,11 @@ def main():
         if not van[layer]:
             raise InputError(f"no vanilla classes in layer: {os.path.join(VAN, layer)}")
     mod = {}
+    # Reuse the same source text for declarations and uses in the two
+    # lower layers; higher and vanilla layers only need class names.
+    snapshots = {"3_Game": [], "4_World": []}
     for layer, label in (("3_Game", "mod 3_Game"), ("4_World", "mod 4_World"), ("5_Mission", "mod 5_Mission")):
-        mod[layer] = check_layer(MOD, layer, label)
+        mod[layer] = check_layer(MOD, layer, label, snapshots.get(layer))
 
     higher = {
         "3_Game": (van["4_world"] | van["5_mission"] | mod["4_World"] | mod["5_Mission"]) - van["3_game"] - mod["3_Game"],
@@ -78,23 +85,18 @@ def main():
     }
     findings = []
     for layer, forbidden in higher.items():
-        for base, _, files in os.walk(os.path.join(MOD, layer), onerror=_walk_error):
-            for f in files:
-                if not f.lower().endswith(".c"):
-                    continue
-                path = os.path.join(base, f)
-                code = strip(_read(path))
-                occurrences = {}
-                line = 1
-                for m in TOKEN_OR_NEWLINE.finditer(code):
-                    token = m.group()
-                    if token == "\n":
-                        line += 1
-                    elif token in forbidden:
-                        occurrences.setdefault(token, []).append(line)
-                for name in sorted(occurrences):
-                    for line in occurrences[name]:
-                        findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
+        for path, code in snapshots[layer]:
+            occurrences = {}
+            line = 1
+            for m in TOKEN_OR_NEWLINE.finditer(code):
+                token = m.group()
+                if token == "\n":
+                    line += 1
+                elif token in forbidden:
+                    occurrences.setdefault(token, []).append(line)
+            for name in sorted(occurrences):
+                for line in occurrences[name]:
+                    findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
     for finding in findings:
         print(finding)
     print(f"layer_check: {len(findings)} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
