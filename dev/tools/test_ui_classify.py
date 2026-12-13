@@ -90,6 +90,45 @@ class UIClassifyTests(unittest.TestCase):
                 else:
                     self.assertEqual(p.stderr, "")
 
+    def test_widget_findings_require_a_source_line_in_cli_reports(self):
+        validator = self.root / "widget_validator.py"
+        vanilla = self.root / "vanilla.layout"
+        vanilla.write_text("PanelWidgetClass VanillaWidget { }\n", encoding="utf-8")
+        for rule, location, severity, code, totals in (
+            ("UI-FINDANYWIDGET-UNRESOLVED", "scripts/Example.c", "WARN", 2, "0 FAIL, 2 WARN"),
+            ("UI-FINDANYWIDGET-CASE", "scripts/Example.c:unknown", "FAIL", 1, "1 FAIL, 1 WARN"),
+            ("UI-STR-NO-STRINGTABLE", "(addon)", "WARN", 2, "0 FAIL, 2 WARN"),
+        ):
+            with self.subTest(rule=rule):
+                body = (
+                    "   [WARN] UI-FINDANYWIDGET-UNRESOLVED  scripts/Example.c:1\n"
+                    "         A valid sibling finding.\n"
+                    f"   [{severity}] {rule}  {location}\n"
+                    "         A finding from the trusted validator.\n"
+                    f"   -> {totals}\n"
+                )
+                validator.write_text(
+                    "import sys\n"
+                    "print(f'== {sys.argv[1]}')\n"
+                    f"sys.stdout.write({body!r})\n"
+                    f"raise SystemExit({code})\n",
+                    encoding="utf-8",
+                )
+                result = subprocess.run(
+                    [sys.executable, "-X", "utf8", str(self.script),
+                     "--reconcile-script", str(validator),
+                     "--vanilla-layout", str(vanilla)],
+                    capture_output=True, encoding="utf-8",
+                )
+                if rule == "UI-STR-NO-STRINGTABLE":
+                    self.assertEqual((result.returncode, result.stderr), (0, ""))
+                    self.assertIn("VanillaWidget VANILLA day_z_hud.layout", result.stdout)
+                    self.assertNotIn(rule, result.stdout)
+                else:
+                    self.assertEqual((result.returncode, result.stdout), (1, ""))
+                    self.assertIn(f"{rule} finding has no valid source line", result.stderr)
+                    self.assertIn(location, result.stderr)
+
     def test_validator_uses_utf8_with_legacy_parent_encoding(self):
         validator = self.root / "text_validator.py"
         validator.write_text(
