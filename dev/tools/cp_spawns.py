@@ -354,8 +354,13 @@ for (name, cx, cz, cls), near_b, roads in zip(ZONES, buildings_by_zone, roads_by
     print(f"== {name} ({cls} {cx},{cz}) buildings={len(near_b)} candidates={len(cand)} "
           f"Y {min(ys):.1f}-{max(ys):.1f}")
     for gi, gp in groups:
+        models = repr(sorted({p[4] for p in gp}))
+        # A legacy console must not abort an otherwise valid spawn report.
+        encoding = getattr(sys.stdout, "encoding", None)
+        if encoding:
+            models = models.encode(encoding, errors="backslashreplace").decode(encoding)
         print(f"  group {gi+1} ({len(gp)}):", [p[7] for p in gp],
-              "clear", [round(p[3], 1) for p in gp], "p3d", sorted({p[4] for p in gp}))
+              "clear", [round(p[3], 1) for p in gp], "p3d", models)
     out.append({"Name": name, world_key: "ChernarusPlus", "SpawnRadius": 3,
                 "SpawnGroups": [{"Name": f"{name}_{gi+1}",
                                  "Points": [p[7] for p in gp]}
