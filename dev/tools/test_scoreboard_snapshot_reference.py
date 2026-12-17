@@ -2,6 +2,7 @@
 """Offline behavior reference for NexoDM_Scoreboard. Not an engine test."""
 
 import unittest
+from pathlib import Path
 
 class Data:
     __slots__ = ("name","kills","assists","deaths","points","isMe")
@@ -32,6 +33,7 @@ class Board:
         self.last = None               # m_LastSnapshot
         self.unlinks = 0
         self.render_incomplete = False
+        self.detached = set()
     def invalidate(self):
         self.last = None
     def init(self):
@@ -45,6 +47,7 @@ class Board:
             if w is not None:
                 self.unlinks += 1
         self.rows = []
+        self.detached.clear()
         self.invalidate()
     def snapshot_equals(self, rows):
         if rows is None or self.last is None:
@@ -67,8 +70,24 @@ class Board:
             else:
                 out.append(Data(r.name, r.kills, r.assists, r.deaths, r.points, r.isMe))
         self.last = out
+    def can_reuse(self, rows):
+        if rows is None or self.last is None or len(rows) != len(self.last):
+            return False
+        positions = [i + 1 for i, row in enumerate(rows) if row is not None]
+        if len(positions) != len(self.rows) or self.detached:
+            return False
+        for old, new in zip(self.last, rows):
+            if (old is None) != (new is None):
+                return False
+            if old is not None and old.isMe != new.isMe:
+                return False
+        return True
     def set_data(self, rows):
         if self.snapshot_equals(rows):
+            return
+        if self.container and self.can_reuse(rows):
+            self.rows = [(i + 1, row.key()) for i, row in enumerate(rows) if row is not None]
+            self.commit(rows)
             return
         self.invalidate()
         if not self.container:
@@ -152,6 +171,47 @@ def test_handle_reopen_and_null():
 
 
 class ScoreboardSnapshotReferenceTests(unittest.TestCase):
+    def test_changed_text_keeps_compatible_rows_and_original_rank_positions(self):
+        ws = Workspace()
+        b = Board(ws)
+        base = [Data("A",1,2,3,4,True), None, Data("C",4,3,2,1,False)]
+        b.set_data(base)
+        new = [Data("A new",2,4,6,8,True), None, Data("D",9,7,5,3,False)]
+        b.set_data(new)
+        self.assertEqual((ws.creations, b.unlinks), (2, 0))
+        self.assertEqual(b.rows, [(1, new[0].key()), (3, new[2].key())])
+        new[0].name = "mutated later"
+        self.assertEqual(b.last[0].name, "A new")
+
+    def test_highlight_hole_count_and_detached_frames_use_original_rebuild(self):
+        old = [Data("A",1,2,3,4,True), None, Data("C",4,3,2,1,False)]
+        for label, next_rows, detached in [
+            ("highlight", [Data("A",1,2,3,4,False), None, old[2]], set()),
+            ("hole", [None, old[0], old[2]], set()),
+            ("count", [old[0], old[2]], set()),
+            ("ownership", [Data("A updated",2,2,3,4,True), None, old[2]], {3}),
+            ("clear", None, set()),
+        ]:
+            with self.subTest(label=label):
+                ws = Workspace()
+                b = Board(ws)
+                b.set_data(old)
+                b.detached = detached
+                b.set_data(next_rows)
+                self.assertEqual(b.unlinks, 2)
+                self.assertEqual(b.rows, [(i + 1, row.key()) for i, row in enumerate(next_rows or ()) if row is not None])
+
+    def test_source_checks_existing_rows_before_in_place_updates(self):
+        source = (Path(__file__).resolve().parents[2] /
+                  "NexoDM/scripts/4_World/NexoDM/NexoDM_Scoreboard.c").read_text(encoding="utf-8-sig")
+        self.assertIn("if (TryRefreshRows(rows))", source)
+        body = source.split("protected bool TryRefreshRows(", 1)[1].split(
+            "protected void ClearRows()", 1)[0]
+        self.assertIn("widget.GetParent() != m_RowsContainer", body)
+        self.assertLess(body.index("rowIndex != m_Rows.Count()"),
+                        body.index("SetRowText("))
+        self.assertIn("if (before.isMe != after.isMe", body)
+
     def test_idle_40_rows(self):
         test_counts()
 
