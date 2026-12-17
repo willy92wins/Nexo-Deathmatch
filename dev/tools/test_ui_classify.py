@@ -311,6 +311,27 @@ class UIClassifyTests(unittest.TestCase):
                 result = self.run_classifier(2, report, argv=(flag, str(chosen)))
                 self.assertEqual(result, (0, "WARN UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout\n", ""))
 
+    def test_multiple_report_frames_rejected_without_classifying(self):
+        clean = "== NexoDM\n   -> 0 FAIL, 0 WARN\n"
+        for label, report in (
+            ("same addon twice", clean + clean),
+            ("foreign addon after", clean + "== unrelated\n   -> 0 FAIL, 0 WARN\n"),
+            ("foreign addon before", "== unrelated\n   -> 0 FAIL, 0 WARN\n" + clean),
+            ("footer twice", clean + "   -> 0 FAIL, 0 WARN\n"),
+        ):
+            with self.subTest(label=label):
+                code, out, err = self.run_classifier(0, report)
+                self.assertEqual(code, 1)
+                self.assertEqual(out, "")
+                self.assertIn("cannot trust ui_reconcile report", err)
+                self.assertEqual(self.source_reads, [])
+
+    def test_plain_wrapper_and_indented_detail_are_not_report_frames(self):
+        code, out, err = self.run_classifier(
+            0, "wrapper information\n== NexoDM\n         == detail line\n   -> 0 FAIL, 0 WARN\n"
+        )
+        self.assertEqual((code, out, err), (0, "", ""))
+
     def test_completed_clean_report_preserves_output(self):
         status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=True)
         self.assertEqual((status, out, err), (0, "", ""))

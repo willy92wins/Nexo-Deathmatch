@@ -52,17 +52,26 @@ footer = re.compile(r"^\s*->\s*(\d+)\s+FAIL,\s*(\d+)\s+WARN\s*$", re.M)
 lines = stdout.rstrip().splitlines()
 begin = None
 foot = None
+head_count = 0
+foot_count = 0
 for i, line in enumerate(lines):
-    if begin is None and line == f"== {addon}":
-        begin = i
+    if line.startswith("== "):
+        head_count += 1
+        if line == f"== {addon}":
+            begin = i
     m = footer.match(line)
     if m:
+        foot_count += 1
         foot = (i, int(m.group(1)), int(m.group(2)))
 
+if head_count > 1:
+    die("multiple top-level report headers (%d) for addon %r in stdout" % (head_count, addon))
 if begin is None:
     die("no report header '%s' for addon %r in stdout" % ("== ...", addon))
 if foot is None:
     die("no anchored footer '-> N FAIL, N WARN' for addon %r" % addon)
+if foot_count > 1:
+    die("multiple anchored footers (%d) in stdout" % foot_count)
 if foot[0] < begin:
     die("footer at line %d precedes header at line %d" % (foot[0] + 1, begin + 1))
 if foot[0] != len(lines) - 1:
