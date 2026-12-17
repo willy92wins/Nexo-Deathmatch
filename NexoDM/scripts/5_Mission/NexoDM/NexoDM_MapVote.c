@@ -37,6 +37,7 @@ class NexoDM_MapVote extends UIScriptedMenu
     protected ref array<ref NexoDM_VoteMapFitState> m_MapFits;
     protected int m_FramedSerial;
     protected int m_HoverIndex;
+    protected ref array<int> m_RowLayoutMode;
 
     void NexoDM_MapVote()
     {
@@ -48,6 +49,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         m_RowNames = new array<TextWidget>;
         m_RowCounts = new array<TextWidget>;
         m_MapFramed = new array<int>;
+        m_RowLayoutMode = new array<int>;
         m_MapFits = new array<ref NexoDM_VoteMapFitState>;
         m_FramedSerial = -1;
 
@@ -55,6 +57,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         for (index = 0; index < MAX_ROWS; index = index + 1)
         {
             m_MapFramed.Insert(0);
+            m_RowLayoutMode.Insert(0);
             NexoDM_VoteMapFitState fit = new NexoDM_VoteMapFitState();
             m_MapFits.Insert(fit);
         }
@@ -119,6 +122,7 @@ class NexoDM_MapVote extends UIScriptedMenu
         int index = 0;
         for (index = 0; index < MAX_ROWS; index = index + 1)
         {
+            m_RowLayoutMode.Set(index, 0);
             string suffix = index.ToString();
             m_RowButtons.Insert(ButtonWidget.Cast(layoutRoot.FindAnyWidget("MapVoteBtn" + suffix)));
             m_RowBgs.Insert(layoutRoot.FindAnyWidget("MapVoteRowBg" + suffix));
@@ -172,6 +176,8 @@ class NexoDM_MapVote extends UIScriptedMenu
     {
         m_HoverIndex = -1;
         int index = 0;
+        for (index = 0; index < MAX_ROWS; index = index + 1)
+            m_RowLayoutMode.Set(index, 0);
         for (index = 0; index < MAX_ROWS; index = index + 1)
             InvalidateMapFit(index);
         super.OnHide();
@@ -282,6 +288,7 @@ class NexoDM_MapVote extends UIScriptedMenu
             {
                 m_MapFramed.Set(resetIndex, 0);
                 InvalidateMapFit(resetIndex);
+                m_RowLayoutMode.Set(resetIndex, 0);
             }
         }
 
@@ -299,6 +306,7 @@ class NexoDM_MapVote extends UIScriptedMenu
             if (!activeRow)
             {
                 InvalidateMapFit(index);
+                m_RowLayoutMode.Set(index, 0);
                 continue;
             }
 
@@ -350,6 +358,13 @@ class NexoDM_MapVote extends UIScriptedMenu
     // (UpdateRowMap); without one the thumbnail stays hidden and the name starts at the left margin.
     protected void PlaceRow(int index, int count, ButtonWidget rowButton, MapWidget rowMap)
     {
+        // 0 is dirty; 1 and 2 are the two proportional layout modes.
+        int layoutMode = 1;
+        if (count > ROOMY_ROWS)
+            layoutMode = 2;
+        if (m_RowLayoutMode.Get(index) == layoutMode)
+            return;
+
         float pitch = 60.0;
         float rowH = 56.0;
         float thumbW = 80.0;
@@ -371,6 +386,7 @@ class NexoDM_MapVote extends UIScriptedMenu
             rowMap.SetPos(16.0 / GROUP_W, ((rowH - thumbH) * 0.5) / rowH);
             rowMap.SetSize(thumbW / GROUP_W, thumbH / rowH);
         }
+        m_RowLayoutMode.Set(index, layoutMode);
     }
 
     protected void InvalidateMapFit(int index)
