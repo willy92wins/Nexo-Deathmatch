@@ -127,6 +127,11 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
         if (SnapshotEquals(rows))
             return;
+        if (TryRefreshRows(rows))
+        {
+            CommitSnapshot(rows);
+            return;
+        }
 
         ClearRows();
 
@@ -206,6 +211,62 @@ class NexoDM_Scoreboard extends UIScriptedMenu
 
         if (!bIncomplete)
             CommitSnapshot(rows);
+    }
+
+    // Keep geometry and highlight only when every existing row still belongs
+    // to the current container and the new snapshot has the same row shape.
+    protected bool TryRefreshRows(array<ref NexoDM_ScoreRow> rows)
+    {
+        if (!rows || !m_LastSnapshot || !m_Rows || !m_RowsContainer)
+            return false;
+        int count = rows.Count();
+        if (m_LastSnapshot.Count() != count)
+            return false;
+
+        int rowIndex = 0;
+        int index = 0;
+        for (index = 0; index < count; index = index + 1)
+        {
+            NexoDM_ScoreRow before = m_LastSnapshot.Get(index);
+            NexoDM_ScoreRow after = rows.Get(index);
+            if (!before && !after)
+                continue;
+            if (!before || !after)
+                return false;
+            if (before.isMe != after.isMe || rowIndex >= m_Rows.Count())
+                return false;
+            Widget widget = m_Rows.Get(rowIndex);
+            if (!widget || widget.GetParent() != m_RowsContainer)
+                return false;
+            rowIndex = rowIndex + 1;
+        }
+        if (rowIndex != m_Rows.Count())
+            return false;
+
+        // Validate the entire compact widget list before changing any text.
+        int nextWidget = 0;
+        int updateIndex = 0;
+        for (updateIndex = 0; updateIndex < count; updateIndex = updateIndex + 1)
+        {
+            NexoDM_ScoreRow oldData = m_LastSnapshot.Get(updateIndex);
+            NexoDM_ScoreRow newData = rows.Get(updateIndex);
+            if (!newData)
+                continue;
+            Widget row = m_Rows.Get(nextWidget);
+            nextWidget = nextWidget + 1;
+
+            if (oldData.name != newData.name)
+                SetRowText(row, "NameText", newData.name);
+            if (oldData.kills != newData.kills)
+                SetRowText(row, "KText", newData.kills.ToString());
+            if (oldData.assists != newData.assists)
+                SetRowText(row, "AText", newData.assists.ToString());
+            if (oldData.deaths != newData.deaths)
+                SetRowText(row, "DText", newData.deaths.ToString());
+            if (oldData.points != newData.points)
+                SetRowText(row, "PText", newData.points.ToString());
+        }
+        return true;
     }
 
     protected void ClearRows()
