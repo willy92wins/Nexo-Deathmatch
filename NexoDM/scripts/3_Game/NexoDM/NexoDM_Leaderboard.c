@@ -296,6 +296,9 @@ class NexoDM_Leaderboard
     protected void AcceptEntries(NexoDM_LeaderboardFile document, bool logRejects)
     {
         m_Entries = new array<ref NexoDM_LeaderboardEntry>();
+        map<string, int> seen = new map<string, int>;
+        NexoDM_LeaderboardEntry previous = null;
+        bool ordered = true;
         int index = 0;
         for (index = 0; index < document.entries.Count(); index = index + 1)
         {
@@ -314,15 +317,22 @@ class NexoDM_Leaderboard
                     LogBoard("entrada descartada: numeros negativos " + row.steamId);
                 continue;
             }
-            if (FindEntry(row.steamId))
+            if (seen.Contains(row.steamId))
             {
                 if (logRejects)
                     LogBoard("entrada descartada: steamId duplicado " + row.steamId);
                 continue;
             }
+            // Mark only accepted IDs; invalid rows must not shadow a later valid row.
+            seen.Insert(row.steamId, 0);
+            if (ordered && previous && IsBetterGlobal(row, previous))
+                ordered = false;
+            previous = row;
             m_Entries.Insert(row);
         }
-        SortEntries();
+        // Selection sort does nothing on a nonincreasing snapshot, including ties.
+        if (!ordered)
+            SortEntries();
     }
 
     // Copies a recovered file onto the live path. Never deletes or overwrites .bak.
