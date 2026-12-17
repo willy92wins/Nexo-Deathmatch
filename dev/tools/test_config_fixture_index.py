@@ -14,6 +14,7 @@ prose, log lines or later columns are not index entries.
 from __future__ import annotations
 
 import json
+import math
 import re
 import tempfile
 import unittest
@@ -112,6 +113,13 @@ def _catalogue_reject_constant(name):
     raise ValueError(f"non-standard JSON constant {name!r}")
 
 
+def _catalogue_finite_float(literal: str) -> float:
+    value = float(literal)
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite JSON number {literal!r}")
+    return value
+
+
 def _catalogue_object_pairs(pairs):
     seen = {}
     for key, value in pairs:
@@ -128,6 +136,7 @@ def _catalogue_load_object(path: Path) -> dict:
             path.read_text(encoding="utf-8"),
             object_pairs_hook=_catalogue_object_pairs,
             parse_constant=_catalogue_reject_constant,
+            parse_float=_catalogue_finite_float,
         )
     except json.JSONDecodeError as exc:
         raise CatalogueError(f"{path.name}: invalid JSON: {exc}") from exc
@@ -263,6 +272,32 @@ class TemporaryCatalogueTest(unittest.TestCase):
                         check_catalogue(root)
                     self.assertTrue(str(raised.exception).startswith("case.json: "))
                     self.assertIn(reason, str(raised.exception))
+
+    def test_strict_json_rejects_float_overflow_in_nested_values(self):
+        for literal in ("1e309", "-1e309"):
+            with self.subTest(literal=literal):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    make_tree(root, TABLE + "| `case.json` | - |\n",
+                              {"case.json": '{"nested":[{"limit":' + literal + '}]}'})
+                    with self.assertRaises(CatalogueError) as raised:
+                        check_catalogue(root)
+                    self.assertEqual(str(raised.exception),
+                                     f"case.json: non-finite JSON number {literal!r}")
+
+    def test_strict_json_keeps_representable_exponents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_tree(
+                root, TABLE + "| `case.json` | - |\n",
+                {"case.json": '{"large":1.79e308,"signed":-0.0,"integer":3,"text":"1e309"}'},
+            )
+            check_catalogue(root)
+            value = _catalogue_load_object(root / "case.json")
+            self.assertEqual(value["large"], 1.79e308)
+            self.assertEqual(math.copysign(1, value["signed"]), -1)
+            self.assertIs(type(value["integer"]), int)
+            self.assertEqual(value["text"], "1e309")
 
     def test_strict_json_keeps_normal_keys_strings_and_numbers(self):
         self.assert_tree_passes(
