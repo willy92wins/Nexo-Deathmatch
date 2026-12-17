@@ -96,18 +96,21 @@ class NexoDM_ZoneWall : Managed
             count = NexoDM_Constants.ZONE_PANEL_MIN_COUNT;
         float step = Math.PI2 / count;
 
+        // Adjacent chords share a terrain sample. Still compute the final
+        // endpoint at step * count; do not snap it back to the first point.
+        float angle0 = step * 0;
+        // R2: Math.Cos/Math.Sin (radians) in scripts/1_core/proto/enmath.c:343/:331.
+        float x0 = m_CenterX + m_Radius * Math.Cos(angle0);
+        float z0 = m_CenterZ + m_Radius * Math.Sin(angle0);
+        // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1176.
+        float y0 = game.SurfaceY(x0, z0);
+
         int index = 0;
         for (index = 0; index < count; index = index + 1)
         {
-            float angle0 = step * index;
             float angle1 = step * (index + 1);
-            // R2: Math.Cos/Math.Sin (radians) in scripts/1_core/proto/enmath.c:343/:331.
-            float x0 = m_CenterX + m_Radius * Math.Cos(angle0);
-            float z0 = m_CenterZ + m_Radius * Math.Sin(angle0);
             float x1 = m_CenterX + m_Radius * Math.Cos(angle1);
             float z1 = m_CenterZ + m_Radius * Math.Sin(angle1);
-            // R2: CGame.SurfaceY(float,float) in scripts/3_game/global/game.c:1176.
-            float y0 = game.SurfaceY(x0, z0);
             float y1 = game.SurfaceY(x1, z1);
 
             // Horizontal unit normal of the chord, pointing at the centre.
@@ -122,6 +125,10 @@ class NexoDM_ZoneWall : Managed
 #ifndef SERVER
             AddPanel(game, Vector(x0, y0, z0), Vector(x1, y1, z1), inward);
 #endif
+
+            x0 = x1;
+            z0 = z1;
+            y0 = y1;
         }
     }
 
