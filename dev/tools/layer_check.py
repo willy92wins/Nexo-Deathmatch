@@ -14,6 +14,9 @@ CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
 WORD = re.compile(r"\w+")
 _NONNL_RUN = re.compile(r"[^\r\n]+")
 
+# Keep list allocations bounded while retaining the fast common path.
+_FINDALL_SPAN = 4096
+
 
 class InputError(Exception):
     pass
@@ -95,10 +98,18 @@ def main():
             line = 1
             while True:
                 end = code.find("\n", start)
-                for token in WORD.findall(code, start, len(code) if end < 0 else end):
-                    if token in forbidden:
-                        occurrences.setdefault(token, []).append(line)
-                if end < 0:
+                if end == -1:
+                    end = len(code)
+                span = end - start
+                if span:
+                    if span <= _FINDALL_SPAN:
+                        tokens = WORD.findall(code, start, end)
+                    else:
+                        tokens = (m.group() for m in WORD.finditer(code, start, end))
+                    for token in tokens:
+                        if token in forbidden:
+                            occurrences.setdefault(token, []).append(line)
+                if end == len(code):
                     break
                 start = end + 1
                 line += 1
