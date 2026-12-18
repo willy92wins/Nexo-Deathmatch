@@ -39,6 +39,36 @@ def normal_map_xml():
     return xml_map([FAR_GROUP])
 
 
+class PairSpacingTests(unittest.TestCase):
+    def test_rounding_still_matters_near_the_spacing_limit(self):
+        tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+        # Exercise the actual pick predicate without starting the exporter.
+        node = next(n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Name) and n.func.id == "all"
+                    and len(n.args) == 1 and isinstance(n.args[0], ast.GeneratorExp)
+                    and isinstance(n.args[0].generators[0].iter, ast.Name)
+                    and n.args[0].generators[0].iter.id == "pick")
+        predicate = compile(ast.Expression(body=node), str(SCRIPT), "eval")
+
+        def point(x, z):
+            fx, fz = (float("%.1f" % a) for a in (x, z))
+            return x, 0, z, 0, None, fx, fz
+
+        a = point(12169.951, 3507.951)
+        for coords, selected, calls in (
+            ((12179.949, 3508.249), False, 2),  # Raw passes; rounded fails.
+            ((12180.000, 3507.951), True, 2),   # Rounded equals the limit.
+            ((12179.949, 3507.951), False, 1),  # Raw below the limit.
+            ((12182.000, 3507.951), True, 1),   # Short-circuit only when safe.
+        ):
+            with self.subTest(coords=coords):
+                with patch.object(math, "hypot", wraps=math.hypot) as measure:
+                    chosen = eval(predicate, {"math": math, "SPREAD": 10.0,
+                                              "c": point(*coords), "pick": [a]})
+                self.assertIs(chosen, selected)
+                self.assertEqual(measure.call_count, calls)
+
+
 class RoadStripTests(unittest.TestCase):
     def test_inclusive_shared_tangent_preserves_order_and_duplicates(self):
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
