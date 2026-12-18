@@ -340,9 +340,12 @@ for (name, cx, cz, cls), near_b, roads in zip(ZONES, buildings_by_zone, roads_by
         sec = sorted(buckets[g], key=lambda c: -c[3])
         pick = []
         for c in sec:
+            # The four coordinate roundings can shrink separation by at
+            # most 0.20 (L1); keep slack for floating point at map scale.
             if all(
-                math.hypot(c[0] - p[0], c[2] - p[2]) >= SPREAD
-                and math.hypot(c[5] - p[5], c[6] - p[6]) >= SPREAD
+                (raw_spread := math.hypot(c[0] - p[0], c[2] - p[2])) >= SPREAD
+                and (raw_spread > SPREAD + 0.21
+                     or math.hypot(c[5] - p[5], c[6] - p[6]) >= SPREAD)
                 for p in pick
             ):
                 pick.append(c)
