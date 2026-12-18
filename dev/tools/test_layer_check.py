@@ -323,3 +323,48 @@ class LayerCheckTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("UTF-8", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_unicode_and_separator_characters_do_not_break_physical_lines(self):
+        (self.vanilla / "5_mission" / "Lines.c").write_text(
+            "class AName {}\nclass ZName {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Local.c").write_bytes(
+            ("ZName a; AName b; AName c;\n"
+             "AName\u2028ZName\u2029AName;\r"
+             "AName \u0085ZName\u200bAName AName\u00e9tudiant;\n").encode("utf-8")
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.c")
+        diagnostics = [line for line in result.stdout.splitlines() if line.startswith("LAYER ")]
+        # CR is normalized by text-mode input; Unicode separators do not
+        # advance the physical line.
+        self.assertEqual(
+            diagnostics,
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("AName", 1), ("AName", 1), ("AName", 2), ("AName", 2),
+                                ("AName", 3), ("AName", 3), ("ZName", 1),
+                                ("ZName", 2), ("ZName", 3)]],
+        )
+
+    def test_empty_lines_and_unterminated_final_line_are_counted(self):
+        (self.vanilla / "5_mission" / "Extra.c").write_text(
+            "class AName {}\nclass ZName {}\nclass \u00c9tat {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Local.c").write_bytes(
+            ("\n\n\n"
+             "/*opener*/AName \u00c9tat \u00c9tat ZName /not-code/;\n"
+             "\n"
+             "// tail\n"
+             "AName").encode("utf-8")
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.c")
+        diagnostics = [line for line in result.stdout.splitlines() if line.startswith("LAYER ")]
+        self.assertEqual(
+            diagnostics,
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("AName", 4), ("AName", 7), ("ZName", 4),
+                                ("\u00c9tat", 4), ("\u00c9tat", 4)]],
+        )

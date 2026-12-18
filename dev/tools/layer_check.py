@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
 CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
-TOKEN_OR_NEWLINE = re.compile(r"\w+|\n")
+WORD = re.compile(r"\w+")
 _NONNL_RUN = re.compile(r"[^\r\n]+")
 
 
@@ -89,13 +89,19 @@ def main():
     for layer, forbidden in higher.items():
         for path, code in snapshots[layer]:
             occurrences = {}
+            # Text mode already normalized CR and CRLF. Count only LF
+            # here, retaining Unicode separators and exact physical lines.
+            start = 0
             line = 1
-            for m in TOKEN_OR_NEWLINE.finditer(code):
-                token = m.group()
-                if token == "\n":
-                    line += 1
-                elif token in forbidden:
-                    occurrences.setdefault(token, []).append(line)
+            while True:
+                end = code.find("\n", start)
+                for token in WORD.findall(code, start, len(code) if end < 0 else end):
+                    if token in forbidden:
+                        occurrences.setdefault(token, []).append(line)
+                if end < 0:
+                    break
+                start = end + 1
+                line += 1
             for name in sorted(occurrences):
                 for line in occurrences[name]:
                     findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
