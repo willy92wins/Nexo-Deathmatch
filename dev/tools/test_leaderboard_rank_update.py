@@ -39,6 +39,94 @@ def ids(board):
     return [row[0] for row in board]
 
 
+def accept_rows(rows, fast=False, log_rejects=True):
+    """Model AcceptEntries in isolation, using non-player fixture identities."""
+    accepted, logs, seen = [], [], set()
+    counts = {"id_checks": 0, "rank_checks": 0, "slow_sort": False}
+    ordered = True
+    for row in rows:
+        if row is None:
+            continue
+        sid, points, kills, _name, rounds = row
+        reason = None
+        if not sid:
+            reason = "empty"
+        elif min(points, kills, rounds) < 0:
+            reason = "negative"
+        else:
+            if fast:
+                counts["id_checks"] += 1
+                duplicate = sid in seen
+            else:
+                duplicate = False
+                for other in accepted:
+                    counts["id_checks"] += 1
+                    if other[0] == sid:
+                        duplicate = True
+                        break
+            if duplicate:
+                reason = "duplicate"
+        if reason is not None:
+            if log_rejects:
+                logs.append((reason, sid))
+            continue
+        if fast and ordered and accepted:
+            counts["rank_checks"] += 1
+            ordered = row[1:3] <= accepted[-1][1:3]
+        seen.add(sid)
+        accepted.append(row)
+    if not fast or not ordered:
+        counts["slow_sort"] = True
+        counts["rank_checks"] += len(accepted) * (len(accepted) - 1) // 2
+        selection_sort(accepted)
+    return accepted, logs, counts
+
+
+class LeaderboardLoadTests(unittest.TestCase):
+    def test_reload_preserves_rejections_first_valid_row_and_old_tie_swaps(self):
+        rows = [None, ("", 1, 0, "Empty", 0), ("a", -1, 3, "Bad", 1),
+                ("a", 9, 2, "First valid A", 1), ("b", 9, 2, "B", 2),
+                ("b", 75, 4, "Duplicate B", 4), ("c", 30, 0, "C", 2)]
+        old, old_logs, _ = accept_rows(rows)
+        new, new_logs, counts = accept_rows(rows, fast=True)
+        self.assertEqual((new, new_logs), (old, old_logs))
+        self.assertEqual(ids(new), ["c", "b", "a"])
+        self.assertEqual(new[-1][3], "First valid A")
+        self.assertEqual(new_logs, [("empty", ""), ("negative", "a"), ("duplicate", "b")])
+        self.assertTrue(counts["slow_sort"])
+        self.assertEqual(accept_rows(rows, fast=True, log_rejects=False)[1], [])
+
+    def test_seeded_reload_sequences_match_all_fields_and_log_order(self):
+        rng = random.Random(57061)
+        for _ in range(2500):
+            rows = [
+                None if rng.randrange(7) == 0 else
+                (rng.choice(["", "a", "b", "c", "D", "d"]), rng.randrange(-1, 6),
+                 rng.randrange(-1, 5), f"name-{i}", rng.randrange(-1, 5))
+                for i in range(rng.randrange(20))
+            ]
+            self.assertEqual(accept_rows(rows)[:2], accept_rows(rows, fast=True)[:2], rows)
+
+    def test_ordered_thousand_row_reload_operation_counts(self):
+        rows = [(str(i), (999-i)//2, 0, "synthetic", 4) for i in range(1000)]
+        old, _, slow = accept_rows(rows)
+        new, _, fast = accept_rows(rows, fast=True)
+        self.assertEqual(old, rows)
+        self.assertEqual(new, rows)
+        self.assertEqual(slow, {"id_checks": 499500, "rank_checks": 499500, "slow_sort": True})
+        self.assertEqual(fast, {"id_checks": 1000, "rank_checks": 999, "slow_sort": False})
+
+    def test_source_has_local_seen_index_and_strict_order_check(self):
+        src = SOURCE.read_text(encoding="utf-8-sig")
+        block = src.split("protected void AcceptEntries(", 1)[1].split(
+            "protected void InstallRecovered(", 1)[0]
+        self.assertNotIn("FindEntry(row.steamId)", block)
+        self.assertIn("seen.Contains(row.steamId)", block)
+        self.assertIn("seen.Insert(row.steamId, 0);", block)
+        self.assertIn("IsBetterGlobal(row, previous)", block)
+        self.assertRegex(block, r"if \(!ordered\)\s+SortEntries\(\);")
+
+
 class LeaderboardUpdateTests(unittest.TestCase):
     def test_equal_keys_repeat_historical_selection_swaps(self):
         board = [("a", 9, 2, "A", 4), ("b", 9, 2, "B", 3), ("c", 2, 0, "C", 1)]
@@ -112,7 +200,7 @@ class LeaderboardUpdateTests(unittest.TestCase):
             r"\s*index\s*=\s*index\s*\+\s*1\)\s*\{\s*"
             r"NexoDM_LeaderboardEntry row\s*=\s*document\.entries\.Get\(index\);"
         )
-        self.assertRegex(accept, r"m_Entries\.Insert\(row\);\s*\}\s*SortEntries\(\);")
+        self.assertRegex(accept, r"m_Entries\.Insert\(row\);\s*\}\s*(?://[^\n]*\n\s*)?if \(!ordered\)\s+SortEntries\(\);")
         sort = src.split("protected void SortEntries()", 1)[1].split("protected bool IsBetterGlobal(", 1)[0]
         self.assertIn("if (IsBetterGlobal(m_Entries.Get(b), m_Entries.Get(best)))", sort)
         compare = src.split("protected bool IsBetterGlobal(", 1)[1].split("protected void LogBoard(", 1)[0]
