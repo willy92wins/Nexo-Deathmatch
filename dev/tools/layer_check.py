@@ -11,8 +11,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
 CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
-TOKEN_OR_NEWLINE = re.compile(r"\w+|\n")
+WORD = re.compile(r"\w+")
 _NONNL_RUN = re.compile(r"[^\r\n]+")
+
+# Keep list allocations bounded while retaining the fast common path.
+_FINDALL_SPAN = 4096
 
 
 class InputError(Exception):
@@ -89,13 +92,27 @@ def main():
     for layer, forbidden in higher.items():
         for path, code in snapshots[layer]:
             occurrences = {}
+            # Text mode already normalized CR and CRLF. Count only LF
+            # here, retaining Unicode separators and exact physical lines.
+            start = 0
             line = 1
-            for m in TOKEN_OR_NEWLINE.finditer(code):
-                token = m.group()
-                if token == "\n":
-                    line += 1
-                elif token in forbidden:
-                    occurrences.setdefault(token, []).append(line)
+            while True:
+                end = code.find("\n", start)
+                if end == -1:
+                    end = len(code)
+                span = end - start
+                if span:
+                    if span <= _FINDALL_SPAN:
+                        tokens = WORD.findall(code, start, end)
+                    else:
+                        tokens = (m.group() for m in WORD.finditer(code, start, end))
+                    for token in tokens:
+                        if token in forbidden:
+                            occurrences.setdefault(token, []).append(line)
+                if end == len(code):
+                    break
+                start = end + 1
+                line += 1
             for name in sorted(occurrences):
                 for line in occurrences[name]:
                     findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")

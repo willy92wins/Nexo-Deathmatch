@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from unittest.mock import patch
 
@@ -323,3 +324,86 @@ class LayerCheckTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("UTF-8", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_unicode_and_separator_characters_do_not_break_physical_lines(self):
+        (self.vanilla / "5_mission" / "Lines.c").write_text(
+            "class AName {}\nclass ZName {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Local.c").write_bytes(
+            ("ZName a; AName b; AName c;\n"
+             "AName\u2028ZName\u2029AName;\r"
+             "AName \u0085ZName\u200bAName AName\u00e9tudiant;\n").encode("utf-8")
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.c")
+        diagnostics = [line for line in result.stdout.splitlines() if line.startswith("LAYER ")]
+        # CR is normalized by text-mode input; Unicode separators do not
+        # advance the physical line.
+        self.assertEqual(
+            diagnostics,
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("AName", 1), ("AName", 1), ("AName", 2), ("AName", 2),
+                                ("AName", 3), ("AName", 3), ("ZName", 1),
+                                ("ZName", 2), ("ZName", 3)]],
+        )
+
+    def test_empty_lines_and_unterminated_final_line_are_counted(self):
+        (self.vanilla / "5_mission" / "Extra.c").write_text(
+            "class AName {}\nclass ZName {}\nclass \u00c9tat {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Local.c").write_bytes(
+            ("\n\n\n"
+             "/*opener*/AName \u00c9tat \u00c9tat ZName /not-code/;\n"
+             "\n"
+             "// tail\n"
+             "AName").encode("utf-8")
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.c")
+        diagnostics = [line for line in result.stdout.splitlines() if line.startswith("LAYER ")]
+        self.assertEqual(
+            diagnostics,
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("AName", 4), ("AName", 7), ("ZName", 4),
+                                ("\u00c9tat", 4), ("\u00c9tat", 4)]],
+        )
+
+    def test_long_line_without_findings_does_not_accumulate_tokens(self):
+        main = runpy.run_path(str(self.script))["main"]
+        code = "zz " * 60_000  # Allocate the input before tracing.
+        def fake_check(root, layer, label, snapshot=None):
+            if layer == "3_Game":
+                snapshot.append(("synthetic.c", code))
+            return {"Future"} if layer == "5_mission" else {"Known"}
+        out = io.StringIO()
+        with patch.dict(main.__globals__, {"check_layer": fake_check}):
+            tracemalloc.start()
+            try:
+                with redirect_stdout(out):
+                    status = main()
+                _, peak = tracemalloc.get_traced_memory()
+            finally:
+                tracemalloc.stop()
+        self.assertEqual(status, 0)
+        self.assertIn("0 cross-layer uses", out.getvalue())
+        # Leave ample interpreter headroom, but not a list of 60,000 tokens.
+        self.assertLess(peak, 1_000_000)
+
+    def test_long_unterminated_line_reports_order_and_duplicate_names(self):
+        (self.vanilla / "5_mission" / "Names.c").write_text(
+            "class Alpha {}\nclass \u00c9tat {}\n", encoding="utf-8"
+        )
+        (self.mod / "3_Game" / "Long.c").write_text(
+            "\n\u00c9tat " + "zz " * 6000 + "Alpha Alpha_\u00e9 Alpha \u00c9tat",
+            encoding="utf-8",
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Long.c")
+        self.assertEqual(
+            [x for x in result.stdout.splitlines() if x.startswith("LAYER ")],
+            [f"LAYER 3_Game uses {name}: {relative}:2"
+             for name in ("Alpha", "Alpha", "\u00c9tat", "\u00c9tat")],
+        )
