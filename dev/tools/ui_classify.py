@@ -98,7 +98,8 @@ _LAYOUT_DECL = re.compile(r"^[ \t]*\w*WidgetClass[ \t]+([A-Za-z_]\w*)\s*\{", re.
 
 def extract_widget_names(text):
     clean = _LAYOUT_NOISE.sub(
-        lambda m: re.sub(r"[^\n]", " ", m.group()), text.removeprefix("\ufeff")
+        lambda m: "\n".join(" " * len(s) for s in m.group().split("\n")),
+        text.removeprefix("\ufeff"),
     )
     return set(_LAYOUT_DECL.findall(clean))
 

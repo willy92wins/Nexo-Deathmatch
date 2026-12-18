@@ -555,3 +555,23 @@ class UIClassifyTests(unittest.TestCase):
         report = "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n   -> 0 FAIL, 1 WARN\n"
         status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
         self.assertEqual((status, out, err), (0, "WARN UI_TEST scripts/Example.c:1 Dyn CONCAT indices=\n", ""))
+
+    def test_multiline_layout_noise_does_not_add_concat_indices(self):
+        layout = self.root / "NexoDM" / "gui" / "layouts" / "widgets.layout"
+        layout.parent.mkdir(parents=True)
+        layout.write_bytes(
+            ("\ufeff/* caf\u00e9 \U0001f331\r\n"
+             "PanelWidgetClass Dyn2 { }\r\n"
+             "\r\n"
+             "*/ PanelWidgetClass Dyn01 { }\r\n"
+             'text "quoted \\" value\r\n'
+             "PanelWidgetClass Dyn3 { }\r\n"
+             '"\r\n'
+             "  // PanelWidgetClass Dyn4 { }\r\n"
+             "PanelWidgetClass Dyn10 { }").encode("utf-8")
+        )
+        src = self.root / "NexoDM" / "scripts" / "Example.c"
+        src.write_text('root.FindAnyWidget("Dyn" + i.ToString());\n', encoding="utf-8")
+        report = "== NexoDM\n   [WARN] UI_TEST  scripts/Example.c:1\n   -> 0 FAIL, 1 WARN\n"
+        self.assertEqual(self.run_classifier(2, report),
+                         (0, "WARN UI_TEST scripts/Example.c:1 Dyn CONCAT indices=01,10\n", ""))
