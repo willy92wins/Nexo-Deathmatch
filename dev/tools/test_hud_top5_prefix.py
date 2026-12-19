@@ -26,12 +26,12 @@ def rank(rows, limit=0):
 class HudTop5PrefixTests(unittest.TestCase):
     def test_only_top5_callers_use_bounded_sort(self):
         src = SOURCE.read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r"CollectRankedParticipants\(5\)", src)), 2)
-        for method in ("BroadcastHudTop5", "SendHudTop5To"):
+        self.assertEqual(len(re.findall(r"CollectRankedParticipants\(5\)", src)), 3)
+        for method in ("BroadcastHudTop5", "SendHudTop5To", "RequestHudTop5"):
             body = src.split(f"protected void {method}(", 1)[1].split("\n    }", 1)[0]
             self.assertIn("CollectRankedParticipants(5);", body)
             self.assertIn("if (rowCount > 5)", body)
-        self.assertEqual(src.count("= CollectRankedParticipants();"), 3)
+        self.assertEqual(src.count("= CollectRankedParticipants();"), 2)
         method = src.split("CollectRankedParticipants(int keep = 0)", 1)[1]
         method = method.split("protected bool IsBetterByTiebreak", 1)[0]
         self.assertIn("counted.role == NexoDM_Role.PARTICIPANT && IsEntryOnline(counted)", method)
@@ -43,6 +43,13 @@ class HudTop5PrefixTests(unittest.TestCase):
         rows = [("a", 0, 0, 0, True, True), ("b", 0, 0, 0, True, True),
                 ("winner", 1, 0, 0, True, True)]
         self.assertEqual(rank(rows, 5)[0], ["winner", "b", "a"])
+
+    def test_six_exact_ties_cutoff_omits_displaced_a(self):
+        rows = [(name, 0, 0, 0, True, True) for name in "abcdef"]
+        rows.append(("winner", 1, 0, 0, True, True))
+        expected = ["winner", "b", "c", "d", "e"]
+        self.assertEqual(rank(rows)[0][:5], expected)
+        self.assertEqual(rank(rows, 5)[0], expected)
 
     def test_generated_eligibility_and_ties_preserve_prefix(self):
         rng = random.Random(172)

@@ -4209,7 +4209,7 @@ class NexoDM_RoundManager : Managed
     protected void RequestHudTop5()
     {
 #ifdef SERVER
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants(5);
         int rowCount = ranked.Count();
         if (rowCount > 5)
             rowCount = 5;
