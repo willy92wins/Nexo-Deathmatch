@@ -39,6 +39,8 @@ class NexoDM_HUD : Managed
     // "Server restart after this round", under the clock, while the last round before a restart runs.
     protected Widget m_RestartGroup;
     protected TextWidget m_ClockTime;
+    protected bool m_ClockTextValid;
+    protected int m_LastClockSeconds;
     protected TextWidget m_ClockGoal;
     protected ImageWidget m_ClockFillMe;
     protected ImageWidget m_ClockMarkLead;
@@ -248,6 +250,7 @@ class NexoDM_HUD : Managed
         m_KdaAssists = null;
         m_ClockGroup = null;
         m_ClockTime = null;
+        m_ClockTextValid = false;
         m_ClockGoal = null;
         m_ClockFillMe = null;
         m_ClockMarkLead = null;
@@ -486,6 +489,7 @@ class NexoDM_HUD : Managed
             kdaAssistsLabel.SetText(Widget.TranslateString("#STR_NEXODM_HUD_ASSISTS"));
         m_ClockGroup = m_Root.FindAnyWidget("ClockGroup");
         m_ClockTime = TextWidget.Cast(m_Root.FindAnyWidget("ClockTime"));
+        m_ClockTextValid = false;
         m_ClockGoal = TextWidget.Cast(m_Root.FindAnyWidget("ClockGoal"));
         m_ClockFillMe = ImageWidget.Cast(m_Root.FindAnyWidget("ClockFillMe"));
         m_ClockMarkLead = ImageWidget.Cast(m_Root.FindAnyWidget("ClockMarkLead"));
@@ -832,16 +836,23 @@ class NexoDM_HUD : Managed
                 m_KdaAssists.SetText(data.GetAssists().ToString());
         }
         int secondsLeft = data.GetRoundSecondsLeft();
-        int minutes = secondsLeft / 60;
-        int seconds = secondsLeft - (minutes * 60);
-        string secText = seconds.ToString();
-        if (seconds < 10)
-            secText = "0" + secText;
-        string minText = minutes.ToString();
-        if (minutes < 10)
-            minText = "0" + minText;
         if (m_ClockTime)
-            m_ClockTime.SetText(minText + ":" + secText);
+        {
+            if (!m_ClockTextValid || secondsLeft != m_LastClockSeconds)
+            {
+                int minutes = secondsLeft / 60;
+                int seconds = secondsLeft - (minutes * 60);
+                string secText = seconds.ToString();
+                if (seconds < 10)
+                    secText = "0" + secText;
+                string minText = minutes.ToString();
+                if (minutes < 10)
+                    minText = "0" + minText;
+                m_ClockTime.SetText(minText + ":" + secText);
+                m_LastClockSeconds = secondsLeft;
+                m_ClockTextValid = true;
+            }
+        }
         int killsToWin = data.GetKillsToWin();
         if (m_ClockGoal)
         {
