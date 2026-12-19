@@ -4209,7 +4209,7 @@ class NexoDM_RoundManager : Managed
     protected void RequestHudTop5()
     {
 #ifdef SERVER
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants(5);
         int rowCount = ranked.Count();
         if (rowCount > 5)
             rowCount = 5;
@@ -4254,7 +4254,7 @@ class NexoDM_RoundManager : Managed
     protected void BroadcastHudTop5()
     {
 #ifdef SERVER
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants(5);
         int rowCount = ranked.Count();
         if (rowCount > 5)
             rowCount = 5;
@@ -4338,7 +4338,7 @@ class NexoDM_RoundManager : Managed
         if (!identity)
             return;
 
-        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants();
+        array<NexoDM_PlayerEntry> ranked = CollectRankedParticipants(5);
         int rowCount = ranked.Count();
         if (rowCount > 5)
             rowCount = 5;
@@ -4908,7 +4908,7 @@ class NexoDM_RoundManager : Managed
     }
 
     // Same order as OnScoreboardRequest: online participants, IsBetterByTiebreak, best first.
-    protected array<NexoDM_PlayerEntry> CollectRankedParticipants()
+    protected array<NexoDM_PlayerEntry> CollectRankedParticipants(int keep = 0)
     {
         array<NexoDM_PlayerEntry> ranked = new array<NexoDM_PlayerEntry>;
 #ifdef SERVER
@@ -4921,9 +4921,13 @@ class NexoDM_RoundManager : Managed
                 ranked.Insert(counted);
         }
 
+        int sortCount = ranked.Count();
+        if (keep > 0 && keep < sortCount)
+            sortCount = keep;
+
         int a = 0;
         int b = 0;
-        for (a = 0; a < ranked.Count(); a = a + 1)
+        for (a = 0; a < sortCount; a = a + 1)
         {
             int best = a;
             for (b = a + 1; b < ranked.Count(); b = b + 1)
