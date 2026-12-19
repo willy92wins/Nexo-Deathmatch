@@ -31,6 +31,30 @@ class LayerCheckTests(unittest.TestCase):
             name = "Van" + layer.replace("_", "")
             (folder / "Vanilla.c").write_text(f"class {name} {{}}\n", encoding="utf-8")
 
+    def test_relpath_computed_once_per_file_with_hits(self):
+        low = self.mod / "3_Game" / "Local.c"
+        low.write_text("Van5Mission a; Van5Mission b;\nVan5Mission c;\n", encoding="utf-8")
+        clean = self.mod / "3_Game" / "Clean.c"
+        clean.write_text("// Van5Mission is not a use\nint x;\n", encoding="utf-8")
+        real_relpath = os.path.relpath
+        calls = []
+        out = io.StringIO()
+
+        def counting_relpath(path, start):
+            calls.append(os.path.normcase(os.fspath(path)))
+            return real_relpath(path, start)
+
+        with (
+            patch("os.path.relpath", counting_relpath),
+            patch.object(sys, "argv", [str(self.script), str(self.vanilla)]),
+            redirect_stdout(out),
+        ):
+            with self.assertRaises(SystemExit) as result:
+                runpy.run_path(str(self.script), run_name="__main__")
+        self.assertEqual(result.exception.code, 1)
+        self.assertEqual(calls, [os.path.normcase(str(low))])
+        self.assertEqual(out.getvalue().count("Van5Mission:"), 3)
+
     def test_strip_preserves_exact_line_endings_and_masks_unicode(self):
         module = runpy.run_path(str(self.script))
         source = 'a/*x\r\ny\u2028z*/b"q\\"r\rs"//c\u00e9\r\nd\n/*'

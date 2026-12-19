@@ -88,7 +88,7 @@ def main():
         "3_Game": (van["4_world"] | van["5_mission"] | mod["4_World"] | mod["5_Mission"]) - van["3_game"] - mod["3_Game"],
         "4_World": (van["5_mission"] | mod["5_Mission"]) - van["3_game"] - van["4_world"] - mod["3_Game"] - mod["4_World"],
     }
-    findings = []
+    finding_count = 0
     for layer, forbidden in higher.items():
         for path, code in snapshots[layer]:
             occurrences = {}
@@ -113,13 +113,14 @@ def main():
                     break
                 start = end + 1
                 line += 1
-            for name in sorted(occurrences):
-                for line in occurrences[name]:
-                    findings.append(f"LAYER {layer} uses {name}: {os.path.relpath(path, ROOT)}:{line}")
-    for finding in findings:
-        print(finding)
-    print(f"layer_check: {len(findings)} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
-    return 1 if findings else 0
+            if occurrences:
+                relative = os.path.relpath(path, ROOT)
+                for name in sorted(occurrences):
+                    for line in occurrences[name]:
+                        print(f"LAYER {layer} uses {name}: {relative}:{line}")
+                        finding_count += 1
+    print(f"layer_check: {finding_count} cross-layer uses (vanilla classes: 3_game={len(van['3_game'])} 4_world={len(van['4_world'])} 5_mission={len(van['5_mission'])})")
+    return 1 if finding_count else 0
 
 
 if __name__ == "__main__":
