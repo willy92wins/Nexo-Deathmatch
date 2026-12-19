@@ -1,5 +1,6 @@
 """Classify ui_reconcile findings: concatenated names (all indices exist), vanilla HUD widgets, or really missing."""
 import argparse, os, re, subprocess, sys, pathlib
+from itertools import islice
 REPO = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_UI = str(pathlib.Path.home() / "DayZ-Modding-Knowledge-Pack" / "tools" / "dayz-script-validator" / "scripts" / "ui_reconcile.py")
 ROOT = str(REPO / "NexoDM")
@@ -83,14 +84,13 @@ if p.returncode != expect:
         % (p.returncode, fails, warns, expect))
 finding_header = re.compile(r"   \[(FAIL|WARN)\] (\S+)  \S.*")
 observed = {"FAIL": 0, "WARN": 0}
-for line in lines[begin + 1:foot[0]]:
+for line in islice(lines, begin + 1, foot[0]):
     match = finding_header.fullmatch(line)
     if match:
         observed[match[1]] += 1
 if (observed["FAIL"], observed["WARN"]) != (fails, warns):
     die("finding-header count (%d FAIL, %d WARN) disagrees with footer %d FAIL, %d WARN"
         % (observed["FAIL"], observed["WARN"], fails, warns))
-report = "\n".join(lines[begin:foot[0] + 1])
 # Widget declarations, not mentions in properties, strings or comments.
 _LAYOUT_NOISE = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"', re.S)
 _LAYOUT_DECL = re.compile(r"^[ \t]*\w*WidgetClass[ \t]+([A-Za-z_]\w*)\s*\{", re.M)
@@ -155,7 +155,7 @@ def get_vanilla():
 LOC_RE = re.compile(r"^   \[(FAIL|WARN)\] (\S+)  (\S+(?: +\S+)*:\d+)$")
 
 
-def _preflight_locations(report):
+def _preflight_locations(report_lines):
     """Parse every [FAIL]/[WARN] location and validate it before any output.
 
     Checks that the source file exists and is readable, the line number is
@@ -165,7 +165,7 @@ def _preflight_locations(report):
     """
     locations = []
     cache = {}
-    for line in report.splitlines():
+    for line in report_lines:
         m = LOC_RE.fullmatch(line)
         if not m:
             header = finding_header.fullmatch(line)
@@ -196,7 +196,7 @@ def _preflight_locations(report):
 
 
 buffered = []
-for sev, rule, f, ln, src in _preflight_locations(report):
+for sev, rule, f, ln, src in _preflight_locations(islice(lines, begin, foot[0] + 1)):
     nm = re.search(r'FindAnyWidget\(\s*"([^"]+)"\s*(\+)?', src)
     if not nm:
         buffered.append(" ".join((sev, rule, f"{f}:{ln}", "?", src.strip()[:100])))

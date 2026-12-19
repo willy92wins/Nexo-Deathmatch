@@ -332,6 +332,33 @@ class UIClassifyTests(unittest.TestCase):
         )
         self.assertEqual((code, out, err), (0, "", ""))
 
+    def test_mixed_report_lines_preserve_validation_order(self):
+        missing = self.root / "missing.layout"
+        location = "   [FAIL] UI_TEST  scripts/Example.c:1"
+        invalid = "   [FAIL] UI_TEST  scripts/Example.c:999"
+        preamble = f"wrapper information\r\n== {self.root / 'NexoDM'}\r\n"
+        for findings, fails, error, reads in (
+            (location + "\u2028" + invalid, 3, "disagrees with footer", 0),
+            (location + "\u2028" + invalid, 2, "beyond end", 1),
+            (location, 1, "cannot read vanilla layout", 1),
+        ):
+            with self.subTest(fails=fails):
+                report = preamble + findings + f"\r\n   -> {fails} FAIL, 0 WARN\r\n"
+                status, out, err = self.run_classifier(
+                    1, report, argv=("--vanilla-layout", str(missing)),
+                )
+                self.assertEqual((status, out), (1, ""))
+                self.assertIn(error, err)
+                self.assertEqual(len(self.source_reads), reads)
+
+        completed = preamble + location + "\u2028" + location + "\r\n   -> 2 FAIL, 0 WARN\r\n"
+        status, out, err = self.run_classifier(1, completed, allow_layout=True)
+        self.assertEqual((status, err), (0, ""))
+        self.assertEqual(
+            out, "FAIL UI_TEST scripts/Example.c:1 VanillaWidget VANILLA day_z_hud.layout\n" * 2,
+        )
+        self.assertEqual(len(self.source_reads), 1)
+
     def test_completed_clean_report_preserves_output(self):
         status, out, err = self.run_classifier(0, "== NexoDM\n   -> 0 FAIL, 0 WARN\n", allow_layout=True)
         self.assertEqual((status, out, err), (0, "", ""))
