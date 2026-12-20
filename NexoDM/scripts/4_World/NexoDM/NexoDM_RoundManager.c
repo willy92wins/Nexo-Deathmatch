@@ -4491,7 +4491,7 @@ class NexoDM_RoundManager : Managed
                 playerName = liveName;
                 entry.playerName = liveName;
             }
-            board.AddRound(entry.steamId, playerName, gained, entry.kills);
+            board.AddRound(entry.steamId, playerName, gained, entry.kills, entry.deaths);
         }
 
         if (!board.SaveSafe())
@@ -4867,6 +4867,31 @@ class NexoDM_RoundManager : Managed
             rpc.Write(rowPoints);
             rpc.Write(rowKills);
             rpc.Write(isReceiver);
+        }
+
+        // Receiver below the top rows: their own place goes under the last row. 0 = no extra row.
+        int selfIndex = -1;
+        if (board)
+            selfIndex = board.GetRankIndex(receiverId);
+        NexoDM_LeaderboardEntry selfRow = null;
+        if (selfIndex >= rowCount)
+            selfRow = board.GetEntry(selfIndex);
+        if (!selfRow)
+        {
+            rpc.Write(0);
+        }
+        else
+        {
+            string selfName = selfRow.name;
+            if (selfName == string.Empty)
+                selfName = identity.GetName();
+            if (selfName == string.Empty)
+                selfName = "?";
+            rpc.Write(selfIndex + 1);
+            rpc.Write(selfName);
+            rpc.Write(selfRow.points);
+            rpc.Write(selfRow.kills);
+            rpc.Write(selfRow.deaths);
         }
         rpc.Send(player, NexoDM_RPC.HUD_GLOBAL_TOP10, true, identity);
 #endif

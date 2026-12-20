@@ -2478,7 +2478,7 @@ FrameWidgetClass HudRoot {
         }
         FrameWidgetClass GlobalRow0 {
          position 0 0.254237
-         size 1 0.072034
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2562,8 +2562,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow1 {
-         position 0 0.326271
-         size 1 0.072034
+         position 0 0.319037
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2647,8 +2647,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow2 {
-         position 0 0.398305
-         size 1 0.072034
+         position 0 0.383837
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2732,8 +2732,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow3 {
-         position 0 0.470339
-         size 1 0.072034
+         position 0 0.448637
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2817,8 +2817,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow4 {
-         position 0 0.542373
-         size 1 0.072034
+         position 0 0.513437
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2902,8 +2902,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow5 {
-         position 0 0.614407
-         size 1 0.072034
+         position 0 0.578237
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -2987,8 +2987,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow6 {
-         position 0 0.686441
-         size 1 0.072034
+         position 0 0.643037
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -3072,8 +3072,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow7 {
-         position 0 0.758475
-         size 1 0.072034
+         position 0 0.707837
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -3157,8 +3157,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow8 {
-         position 0 0.830508
-         size 1 0.072034
+         position 0 0.772637
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -3242,8 +3242,8 @@ FrameWidgetClass HudRoot {
          }
         }
         FrameWidgetClass GlobalRow9 {
-         position 0 0.902542
-         size 1 0.072034
+         position 0 0.837437
+         size 1 0.0648
          hexactpos 0
          vexactpos 0
          hexactsize 0
@@ -3311,6 +3311,60 @@ FrameWidgetClass HudRoot {
           TextWidgetClass GlobalKills9 {
            position 0.8563 0
            size 0.1219 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text "0"
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" right
+           "text valign" center
+          }
+         }
+        }
+        FrameWidgetClass GlobalSelfRow {
+         visible 0
+         position 0 0.909437
+         size 1 0.0648
+         hexactpos 0
+         vexactpos 0
+         hexactsize 0
+         vexactsize 0
+         {
+          PanelWidgetClass GlobalSelfRowBg {
+           style rover_sim_colorable
+           position 0 0
+           size 1 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           color 0 0 0 0
+          }
+          TextWidgetClass GlobalSelfText {
+           position 0.0219 0
+           size 0.6531 1
+           hexactpos 0
+           vexactpos 0
+           hexactsize 0
+           vexactsize 0
+           ignorepointer 1
+           text ""
+           color 1 1 1 1
+           font "gui/fonts/sdf_MetronLight24"
+           "exact text" 1
+           "exact text size" 17
+           "text halign" left
+           "text valign" center
+          }
+          TextWidgetClass GlobalSelfPoints {
+           position 0.6875 0
+           size 0.1563 1
            hexactpos 0
            vexactpos 0
            hexactsize 0

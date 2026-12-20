@@ -5,6 +5,8 @@ class NexoDM_LeaderboardEntry
     int points;
     int kills;
     int rounds;
+    // Added after the first boards were written: rows from older files load as 0.
+    int deaths;
 }
 
 // JSON document. Kept off NexoDM_Leaderboard so SaveFile does not write the static cache.
@@ -44,7 +46,7 @@ class NexoDM_Leaderboard
 #endif
     }
 
-    void AddRound(string steamId, string playerName, int gainedPoints, int gainedKills)
+    void AddRound(string steamId, string playerName, int gainedPoints, int gainedKills, int gainedDeaths = 0)
     {
         if (steamId == string.Empty)
             return;
@@ -63,6 +65,7 @@ class NexoDM_Leaderboard
             row.points = 0;
             row.kills = 0;
             row.rounds = 0;
+            row.deaths = 0;
             m_Entries.Insert(row);
             index = m_Entries.Count() - 1;
         }
@@ -73,6 +76,9 @@ class NexoDM_Leaderboard
         row.points = row.points + gainedPoints;
         row.kills = row.kills + gainedKills;
         row.rounds = row.rounds + 1;
+        // Deaths do not change the order, so they never move the row.
+        if (gainedDeaths > 0)
+            row.deaths = row.deaths + gainedDeaths;
         if (playerName != string.Empty)
             row.name = playerName;
 
@@ -104,6 +110,16 @@ class NexoDM_Leaderboard
         if (!m_Entries)
             return 0;
         return m_Entries.Count();
+    }
+
+    // Position of steamId in the sorted board (0 = first), or -1 when it has no row.
+    int GetRankIndex(string steamId)
+    {
+        if (steamId == string.Empty)
+            return -1;
+        if (!m_Entries)
+            return -1;
+        return FindEntryIndex(steamId);
     }
 
     NexoDM_LeaderboardEntry GetEntry(int index)
@@ -314,6 +330,9 @@ class NexoDM_Leaderboard
                     LogBoard("entrada descartada: numeros negativos " + row.steamId);
                 continue;
             }
+            // Deaths are display only: a bad value is cleared instead of dropping the row.
+            if (row.deaths < 0)
+                row.deaths = 0;
             if (FindEntry(row.steamId))
             {
                 if (logRejects)

@@ -983,10 +983,61 @@ modded class PlayerBase
             rows.Insert(row);
         }
 
+        // Optional trailing block: the receiver's own place when it is below the sent rows. A
+        // missing or bad block only drops that row, never the top rows read above.
+        NexoDM_HudGlobalRow selfRow = null;
+        int selfRank = 0;
+        if (ctx.Read(selfRank))
+        {
+            if (selfRank > count)
+            {
+                string selfName;
+                int selfPoints;
+                int selfKills;
+                int selfDeaths;
+                bool selfOk = true;
+                if (!ctx.Read(selfName))
+                    selfOk = false;
+                if (selfOk)
+                {
+                    if (!ctx.Read(selfPoints))
+                        selfOk = false;
+                }
+                if (selfOk)
+                {
+                    if (!ctx.Read(selfKills))
+                        selfOk = false;
+                }
+                if (selfOk)
+                {
+                    if (!ctx.Read(selfDeaths))
+                        selfOk = false;
+                }
+                if (selfName == string.Empty)
+                    selfOk = false;
+                if (selfPoints < 0)
+                    selfOk = false;
+                if (selfKills < 0)
+                    selfOk = false;
+                if (selfDeaths < 0)
+                    selfOk = false;
+                if (selfOk)
+                {
+                    selfRow = new NexoDM_HudGlobalRow();
+                    selfRow.name = selfName;
+                    selfRow.points = selfPoints;
+                    selfRow.kills = selfKills;
+                    selfRow.deaths = selfDeaths;
+                    selfRow.isReceiver = 1;
+                    selfRow.rank = selfRank;
+                }
+            }
+        }
+
         NexoDM_HudData data = NexoDM_HudData.Get();
         if (!data)
             return;
-        data.SetGlobal(rows);
+        data.SetGlobal(rows, selfRow);
 #endif
     }
 
