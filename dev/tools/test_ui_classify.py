@@ -748,6 +748,8 @@ class UIClassifyTests(unittest.TestCase):
             self.assertEqual(calls, ["Other9", "Dyn1"])
 
     def test_matching_indices_releases_previous_match_when_prefix_prefilter_skips(self):
+        import gc
+
         matching_indices = self._matching_indices()
         deleted = []
 
@@ -758,6 +760,7 @@ class UIClassifyTests(unittest.TestCase):
         def names():
             yield TemporaryName("Dyn1")
             yield "Other9"
+            gc.collect()
             if deleted:
                 yield "Dyn2"
 
