@@ -633,6 +633,140 @@ class UIClassifyTests(unittest.TestCase):
             self.assertEqual(extract(text), expected)
         self.assertEqual(splits, ["/* Dyn95\r\nPanelWidgetClass Dyn94 { } */"])
 
+
+    def _matching_indices(self):
+        stdout = f"== {self.root / 'NexoDM'}\n   -> 0 FAIL, 0 WARN\n"
+        completed = subprocess.CompletedProcess([], 0, stdout.encode("utf-8"), b"")
+        with (
+            patch("subprocess.run", return_value=completed),
+            patch.object(sys, "argv", [str(self.script)]),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            return runpy.run_path(str(self.script), run_name="__main__")[
+                "matching_indices"
+            ]
+
+    def test_matching_indices_skips_only_impossible_exact_str_prefixes(self):
+        matching_indices = self._matching_indices()
+        from types import SimpleNamespace
+
+        re_module = matching_indices.__globals__["re"]
+        real_compile = re_module.compile
+        calls = []
+
+        class CountingPattern:
+            def __init__(self, pattern):
+                self.pattern = pattern
+
+            def fullmatch(self, name):
+                calls.append(name)
+                return self.pattern.fullmatch(name)
+
+        names = ["Dyn3", "Other9", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn\u0663"]
+        with patch.dict(
+            matching_indices.__globals__,
+            {
+                "re": SimpleNamespace(
+                    escape=re_module.escape,
+                    compile=lambda pattern: CountingPattern(real_compile(pattern)),
+                )
+            },
+        ):
+            result = matching_indices(names, "Dyn")
+
+        self.assertEqual(
+            calls,
+            ["Dyn3", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn\u0663"],
+        )
+        self.assertEqual(result, ["01", "2", "3", "\u0663"])
+
+    def test_matching_indices_preserves_unicode_digits_and_sorting(self):
+        matching_indices = self._matching_indices()
+        names = ["Dyn\u0662", "Dyn01", "Dyn1", "Dyn\u0660\u0661", "Dyn2", "Dyn02", "Dyn2"]
+        self.assertEqual(
+            matching_indices(names, "Dyn"),
+            ["01", "1", "\u0660\u0661", "02", "2", "2", "\u0662"],
+        )
+
+    def test_matching_indices_preserves_empty_and_escaped_prefixes(self):
+        matching_indices = self._matching_indices()
+        self.assertEqual(
+            matching_indices(["Z", "\u0661", "01", "0"], ""),
+            ["0", "01", "\u0661"],
+        )
+        prefix = r"A.B+[x]\?"
+        names = [prefix + "2", prefix + "01", "AXB+[x]\\?3", prefix]
+        self.assertEqual(matching_indices(names, prefix), ["01", "2"])
+
+    def test_matching_indices_runs_regex_for_nonexact_str_subclasses(self):
+        matching_indices = self._matching_indices()
+        from types import SimpleNamespace
+
+        re_module = matching_indices.__globals__["re"]
+        real_compile = re_module.compile
+        calls = []
+
+        class CountingPattern:
+            def __init__(self, pattern):
+                self.pattern = pattern
+
+            def fullmatch(self, name):
+                calls.append(name)
+                return self.pattern.fullmatch(name)
+
+        class RaisingStartswith(str):
+            def startswith(self, *args, **kwargs):
+                raise AssertionError("startswith must not be called")
+
+        class FalseStartswith(str):
+            def startswith(self, *args, **kwargs):
+                return False
+
+        class PrefixSubclass(str):
+            def startswith(self, *args, **kwargs):
+                raise AssertionError("prefix startswith must not be called")
+
+        names = [RaisingStartswith("Dyn03"), FalseStartswith("Dyn7")]
+        with patch.dict(
+            matching_indices.__globals__,
+            {
+                "re": SimpleNamespace(
+                    escape=re_module.escape,
+                    compile=lambda pattern: CountingPattern(real_compile(pattern)),
+                )
+            },
+        ):
+            self.assertEqual(matching_indices(names, "Dyn"), ["03", "7"])
+            self.assertEqual(calls, names)
+
+            calls.clear()
+            self.assertEqual(
+                matching_indices(["Other9", "Dyn1"], PrefixSubclass("Dyn")),
+                ["1"],
+            )
+            self.assertEqual(calls, ["Other9", "Dyn1"])
+
+    def test_matching_indices_releases_previous_match_when_prefix_prefilter_skips(self):
+        import gc
+
+        matching_indices = self._matching_indices()
+        deleted = []
+
+        class TemporaryName(str):
+            def __del__(self):
+                deleted.append(True)
+
+        def names():
+            yield TemporaryName("Dyn1")
+            yield "Other9"
+            gc.collect()
+            if deleted:
+                yield "Dyn2"
+
+        self.assertEqual(matching_indices(names(), "Dyn"), ["1", "2"])
+
+
     def test_multiline_layout_noise_does_not_add_concat_indices(self):
         layout = self.root / "NexoDM" / "gui" / "layouts" / "widgets.layout"
         layout.parent.mkdir(parents=True)
