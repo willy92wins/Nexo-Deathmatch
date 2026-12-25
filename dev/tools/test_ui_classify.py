@@ -663,7 +663,7 @@ class UIClassifyTests(unittest.TestCase):
                 calls.append(name)
                 return self.pattern.fullmatch(name)
 
-        names = ["Dyn3", "Other9", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn٣"]
+        names = ["Dyn3", "Other9", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn\u0663"]
         with patch.dict(
             matching_indices.__globals__,
             {
@@ -677,23 +677,23 @@ class UIClassifyTests(unittest.TestCase):
 
         self.assertEqual(
             calls,
-            ["Dyn3", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn٣"],
+            ["Dyn3", "Dyn01", "Dyn", "Dynx", "Dyn2", "Dyn4x", "Dyn\u0663"],
         )
-        self.assertEqual(result, ["01", "2", "3", "٣"])
+        self.assertEqual(result, ["01", "2", "3", "\u0663"])
 
     def test_matching_indices_preserves_unicode_digits_and_sorting(self):
         matching_indices = self._matching_indices()
-        names = ["Dyn٢", "Dyn01", "Dyn1", "Dyn٠١", "Dyn2", "Dyn02", "Dyn2"]
+        names = ["Dyn\u0662", "Dyn01", "Dyn1", "Dyn\u0660\u0661", "Dyn2", "Dyn02", "Dyn2"]
         self.assertEqual(
             matching_indices(names, "Dyn"),
-            ["01", "1", "٠١", "02", "2", "2", "٢"],
+            ["01", "1", "\u0660\u0661", "02", "2", "2", "\u0662"],
         )
 
     def test_matching_indices_preserves_empty_and_escaped_prefixes(self):
         matching_indices = self._matching_indices()
         self.assertEqual(
-            matching_indices(["Z", "١", "01", "0"], ""),
-            ["0", "01", "١"],
+            matching_indices(["Z", "\u0661", "01", "0"], ""),
+            ["0", "01", "\u0661"],
         )
         prefix = r"A.B+[x]\?"
         names = [prefix + "2", prefix + "01", "AXB+[x]\\?3", prefix]
@@ -746,6 +746,23 @@ class UIClassifyTests(unittest.TestCase):
                 ["1"],
             )
             self.assertEqual(calls, ["Other9", "Dyn1"])
+
+    def test_matching_indices_releases_previous_match_when_prefix_prefilter_skips(self):
+        matching_indices = self._matching_indices()
+        deleted = []
+
+        class TemporaryName(str):
+            def __del__(self):
+                deleted.append(True)
+
+        def names():
+            yield TemporaryName("Dyn1")
+            yield "Other9"
+            if deleted:
+                yield "Dyn2"
+
+        self.assertEqual(matching_indices(names(), "Dyn"), ["1", "2"])
+
 
     def test_multiline_layout_noise_does_not_add_concat_indices(self):
         layout = self.root / "NexoDM" / "gui" / "layouts" / "widgets.layout"
