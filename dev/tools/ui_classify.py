@@ -109,7 +109,13 @@ def extract_widget_names(text):
 
 def matching_indices(names, prefix):
     pattern = re.compile(re.escape(prefix) + r"(\d+)")
-    hits = [match[1] for name in names if (match := pattern.fullmatch(name))]
+    exact_str_prefix = type(prefix) is str
+    hits = []
+    for name in names:
+        if exact_str_prefix and type(name) is str and not name.startswith(prefix):
+            continue
+        if match := pattern.fullmatch(name):
+            hits.append(match[1])
     return sorted(hits, key=lambda suffix: (int(suffix), suffix))
 
 
