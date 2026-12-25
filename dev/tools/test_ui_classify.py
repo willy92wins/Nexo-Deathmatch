@@ -583,6 +583,56 @@ class UIClassifyTests(unittest.TestCase):
         status, out, err = self.run_classifier(2, report, argv=("--vanilla-layout", str(layout)))
         self.assertEqual((status, out, err), (0, "WARN UI_TEST scripts/Example.c:1 Dyn CONCAT indices=\n", ""))
 
+    def test_widget_noise_masks_single_line_matches_without_splitting(self):
+        from types import SimpleNamespace
+
+        stdout = f"== {self.root / 'NexoDM'}\n   -> 0 FAIL, 0 WARN\n"
+        completed = subprocess.CompletedProcess([], 0, stdout.encode("utf-8"), b"")
+        with (
+            patch("subprocess.run", return_value=completed),
+            patch.object(sys, "argv", [str(self.script)]),
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            extract = runpy.run_path(str(self.script), run_name="__main__")[
+                "extract_widget_names"
+            ]
+
+        splits = []
+        original_noise = extract.__globals__["_LAYOUT_NOISE"]
+
+        class CountedText(str):
+            def split(self, *args, **kwargs):
+                splits.append(str(self))
+                return super().split(*args, **kwargs)
+
+        class NoiseProbe:
+            def sub(self, callback, text):
+                return original_noise.sub(
+                    lambda match: callback(
+                        SimpleNamespace(group=lambda: CountedText(match.group()))
+                    ),
+                    text,
+                )
+
+        # Test the raw helper (read_text can normalize CR at the CLI boundary).
+        text = (
+            "\ufeff// PanelWidgetClass Dyn99 { } caf\u00e9 \U0001f331\r"
+            "PanelWidgetClass Dyn98 { }\n"
+            "/* Dyn97 */ PanelWidgetClass Dyn01 { }\n"
+            '"escaped \\" Dyn96\r" PanelWidgetClass Dyn02 { }\n'
+            "/* Dyn95\r\nPanelWidgetClass Dyn94 { } */ "
+            "PanelWidgetClass Dyn03 { }\n"
+            "\tPanelWidgetClass Dyn04 { }\n"
+            "/* unmatched\nPanelWidgetClass Dyn05 { }\n"
+            '"unmatched\nPanelWidgetClass Dyn06 { }\n'
+        )
+        expected = {"Dyn01", "Dyn02", "Dyn03", "Dyn04", "Dyn05", "Dyn06"}
+        self.assertEqual(extract(text), expected)
+        with patch.dict(extract.__globals__, {"_LAYOUT_NOISE": NoiseProbe()}):
+            self.assertEqual(extract(text), expected)
+        self.assertEqual(splits, ["/* Dyn95\r\nPanelWidgetClass Dyn94 { } */"])
+
     def test_multiline_layout_noise_does_not_add_concat_indices(self):
         layout = self.root / "NexoDM" / "gui" / "layouts" / "widgets.layout"
         layout.parent.mkdir(parents=True)
