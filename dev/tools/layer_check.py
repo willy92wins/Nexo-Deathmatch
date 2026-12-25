@@ -10,7 +10,7 @@ import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MOD = os.path.join(ROOT, "NexoDM", "scripts")
 VAN = sys.argv[1] if len(sys.argv) > 1 else r"P:\scripts"
-CLASS = re.compile(r"^\s*(?:modded\s+)?class\s+(\w+)", re.M)
+CLASS = re.compile(r"^[^\S\n]*(?:modded\s+)?class\s+(\w+)", re.M)
 WORD = re.compile(r"\w+")
 _NONNL_RUN = re.compile(r"[^\r\n]+")
 

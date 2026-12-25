@@ -455,3 +455,52 @@ class LayerCheckTests(unittest.TestCase):
             [f"LAYER 3_Game uses {name}: {relative}:2"
              for name in ("Alpha", "Alpha", "\u00c9tat", "\u00c9tat")],
         )
+
+    def test_class_regex_preserves_declarations_without_cross_lf_leading_whitespace(self):
+        class_re = runpy.run_path(str(self.script))["CLASS"]
+        source = (
+            "\r\n"
+            " \t class Alpha {}\n"
+            "\t\n"
+            "modded \tclass Beta {}\n"
+            "  modded\n"
+            "\t \tclass Gamma {}\n"
+            " \r class Delta {}\r\n"
+            "\u2028 class Epsilon {}\n"
+            "\u2029\u00a0class Zeta {}\n"
+            "modded\tclass Alpha {}\n"
+            "modded\n\n class Eta {}\n"
+            "classify NotAClass\n"
+            "moddedclass Joined\n"
+            "class ;\n"
+            "modded class ;\n"
+            "class_ NotAClass\n"
+            "class Alpha {}"
+        )
+        self.assertEqual(
+            class_re.findall(source),
+            ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta",
+             "Alpha", "Eta", "Alpha"],
+        )
+        match = class_re.search("  \nclass X")
+        self.assertEqual(match.span(), (3, 10))
+        self.assertEqual(match.group(1), "X")
+
+    def test_class_declarations_with_cr_only_lines_and_unicode_separators(self):
+        (self.vanilla / "5_mission" / "Decls.c").write_bytes(
+            b"class Alpha {}\rclass Beta {}\r modded\rclass Gamma {}\r"
+            b"class \xc2\xa0Delta {}\r"
+        )
+        (self.mod / "3_Game" / "Local.c").write_bytes(
+            b"Alpha a;\rBeta b;\rGamma c;\rDelta d;\r"
+        )
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        relative = Path("NexoDM", "scripts", "3_Game", "Local.c")
+        diagnostics = [line for line in result.stdout.splitlines() if line.startswith("LAYER ")]
+        self.assertEqual(
+            diagnostics,
+            [f"LAYER 3_Game uses {name}: {relative}:{line}"
+             for name, line in [("Alpha", 1), ("Beta", 2), ("Delta", 4),
+                                ("Gamma", 3)]],
+        )
