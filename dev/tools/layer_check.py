@@ -53,12 +53,19 @@ def classes_in(folder, snapshot=None):
     return names
 
 
+def _mask_match(match):
+    text = match.group()
+    if "\n" not in text and "\r" not in text:
+        return " " * len(text)
+    return _NONNL_RUN.sub(lambda run: " " * len(run.group()), text)
+
+
 def strip(txt):
     """Mask comments and strings without moving the physical source lines."""
     non_code = r'"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*.*?\*/'
     return re.sub(
         non_code,
-        lambda m: _NONNL_RUN.sub(lambda r: " " * len(r.group()), m.group()),
+        _mask_match,
         txt,
         flags=re.S,
     )

@@ -11,7 +11,7 @@ import sys
 import tempfile
 import tracemalloc
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 class LayerCheckTests(unittest.TestCase):
@@ -60,6 +60,30 @@ class LayerCheckTests(unittest.TestCase):
         source = 'a/*x\r\ny\u2028z*/b"q\\"r\rs"//c\u00e9\r\nd\n/*'
         expected = 'a   \r\n     b     \r      \r\nd\n/*'
         self.assertEqual(module["strip"](source), expected)
+
+    def test_strip_single_line_mask_skips_inner_regex(self):
+        module = runpy.run_path(str(self.script))
+        strip = module["strip"]
+        inner = Mock(wraps=module["_NONNL_RUN"])
+        single = 'A"x\\"y"B// c\nC/* d */D'
+        expected = "A" + " " * 6 + "B" + " " * 4 + "\nC" + " " * 7 + "D"
+        with patch.dict(strip.__globals__, {"_NONNL_RUN": inner}):
+            self.assertEqual(strip(single), expected)
+            inner.sub.assert_not_called()
+            self.assertEqual(strip('A/*x\r\ny\rz*/B'), 'A   \r\n \r   B')
+            inner.sub.assert_called_once()
+
+    def test_strip_mask_unicode_separators_and_unclosed_tokens(self):
+        strip = runpy.run_path(str(self.script))["strip"]
+        source = 'A\u2028B\r\n"u\u2029v\u0085\U0001f600"//x\u2028y\nC'
+        expected = 'A\u2028B\r\n' + " " * 7 + " " * 5 + '\nC'
+        self.assertEqual(strip(source), expected)
+        self.assertEqual(len(strip(source)), len(source))
+        mixed = 'A"c\nd"Z/*x\r\ny\rz\u2028\u2029\u0085\U0001f600*/Q'
+        expected_mixed = 'A  \n  Z   \r\n \r' + " " * 7 + 'Q'
+        self.assertEqual(strip(mixed), expected_mixed)
+        self.assertEqual(strip('A/* open\nB"open\nC'), 'A/* open\nB"open\nC')
+        self.assertEqual(strip("A//eof"), "A" + " " * 5)
 
     def run_check(self, vanilla=None):
         return subprocess.run(
