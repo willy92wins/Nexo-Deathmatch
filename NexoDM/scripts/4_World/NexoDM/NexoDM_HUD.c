@@ -90,6 +90,10 @@ class NexoDM_HUD : Managed
     protected ref array<TextWidget> m_GlobalNames;
     protected ref array<TextWidget> m_GlobalPoints;
     protected ref array<TextWidget> m_GlobalKills;
+    protected Widget m_GlobalSelfRow;
+    protected Widget m_GlobalSelfRowBg;
+    protected TextWidget m_GlobalSelfText;
+    protected TextWidget m_GlobalSelfPoints;
     protected int m_GlobalSerialSeen;
     protected float m_GlobalHideAt;
     protected bool m_GlobalPending;
@@ -258,6 +262,10 @@ class NexoDM_HUD : Managed
         m_RoundSub = null;
         m_GlobalGroup = null;
         m_GlobalEmpty = null;
+        m_GlobalSelfRow = null;
+        m_GlobalSelfRowBg = null;
+        m_GlobalSelfText = null;
+        m_GlobalSelfPoints = null;
         m_EndTabs = null;
         m_EndFrame = null;
         m_EndTabRoundBg = null;
@@ -598,6 +606,12 @@ class NexoDM_HUD : Managed
             m_GlobalPoints.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalPoints" + globalSuffix)));
             m_GlobalKills.Insert(TextWidget.Cast(m_Root.FindAnyWidget("GlobalKills" + globalSuffix)));
         }
+        m_GlobalSelfRow = m_Root.FindAnyWidget("GlobalSelfRow");
+        m_GlobalSelfRowBg = m_Root.FindAnyWidget("GlobalSelfRowBg");
+        m_GlobalSelfText = TextWidget.Cast(m_Root.FindAnyWidget("GlobalSelfText"));
+        m_GlobalSelfPoints = TextWidget.Cast(m_Root.FindAnyWidget("GlobalSelfPoints"));
+        if (m_GlobalSelfRow)
+            m_GlobalSelfRow.Show(false);
         if (m_GlobalGroup)
             m_GlobalGroup.Show(false);
         m_EndTabs = m_Root.FindAnyWidget("EndTabs");
@@ -1768,6 +1782,36 @@ class NexoDM_HUD : Managed
                 killsWidget.SetText(data.GetGlobalKills(rowIndex).ToString());
                 killsWidget.SetColor(textColor);
             }
+        }
+        FillGlobalSelfRow(data);
+    }
+
+    // The receiver's own place when it is below the top rows, drawn under the last row:
+    // "Your place: 256 · Kills 12 · Deaths 30", with the points under the Points column.
+    protected void FillGlobalSelfRow(NexoDM_HudData data)
+    {
+        if (!m_GlobalSelfRow)
+            return;
+        bool showSelf = data.HasGlobalSelf();
+        if (data.GetGlobalCount() <= 0)
+            showSelf = false;
+        m_GlobalSelfRow.Show(showSelf);
+        if (!showSelf)
+            return;
+        if (m_GlobalSelfRowBg)
+            m_GlobalSelfRowBg.SetColor(NexoDM_UIConst.COL_END_SELECTED);
+        if (m_GlobalSelfText)
+        {
+            string line = Widget.TranslateString("#STR_NEXODM_HUD_GLOBAL_PLACE") + " " + data.GetGlobalSelfRank().ToString();
+            line = line + "  ·  " + Widget.TranslateString("#STR_NEXODM_HUD_KILLS") + " " + data.GetGlobalSelfKills().ToString();
+            line = line + "  ·  " + Widget.TranslateString("#STR_NEXODM_HUD_DEATHS") + " " + data.GetGlobalSelfDeaths().ToString();
+            m_GlobalSelfText.SetText(line);
+            m_GlobalSelfText.SetColor(NexoDM_UIConst.COL_DANGER);
+        }
+        if (m_GlobalSelfPoints)
+        {
+            m_GlobalSelfPoints.SetText(data.GetGlobalSelfPoints().ToString());
+            m_GlobalSelfPoints.SetColor(NexoDM_UIConst.COL_DANGER);
         }
     }
 

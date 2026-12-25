@@ -14,6 +14,9 @@ class NexoDM_HudGlobalRow
     int points;
     int kills;
     int isReceiver;
+    // Only the receiver's own row below the top uses these: 1-based place and global deaths.
+    int rank;
+    int deaths;
 }
 
 class NexoDM_HudKillLine
@@ -60,6 +63,7 @@ class NexoDM_HudData
 
     protected ref array<ref NexoDM_HudTopRow> m_Top;
     protected ref array<ref NexoDM_HudGlobalRow> m_Global;
+    protected ref NexoDM_HudGlobalRow m_GlobalSelf;
     protected int m_GlobalSerial;
     protected int m_KillFeedGeneration;
     protected ref array<ref NexoDM_HudKillLine> m_KillsFeed;
@@ -188,6 +192,7 @@ class NexoDM_HudData
             m_Top.Clear();
         if (m_Global)
             m_Global.Clear();
+        m_GlobalSelf = null;
         m_GlobalSerial = 0;
         ClearKillFeed();
         m_RoundResultWinner = string.Empty;
@@ -202,6 +207,7 @@ class NexoDM_HudData
     void ResetExceptGlobal()
     {
         int keptSerial = m_GlobalSerial;
+        NexoDM_HudGlobalRow keptSelf = m_GlobalSelf;
         array<ref NexoDM_HudGlobalRow> keptRows = new array<ref NexoDM_HudGlobalRow>;
         if (m_Global)
         {
@@ -222,6 +228,7 @@ class NexoDM_HudData
         }
         Reset();
         m_GlobalSerial = keptSerial;
+        m_GlobalSelf = keptSelf;
         if (!m_Global)
             m_Global = new array<ref NexoDM_HudGlobalRow>;
         int put = 0;
@@ -437,7 +444,7 @@ class NexoDM_HudData
         return row.isReceiver;
     }
 
-    void SetGlobal(array<ref NexoDM_HudGlobalRow> rows)
+    void SetGlobal(array<ref NexoDM_HudGlobalRow> rows, NexoDM_HudGlobalRow selfRow = null)
     {
         m_Global.Clear();
         if (rows)
@@ -446,7 +453,43 @@ class NexoDM_HudData
             for (index = 0; index < rows.Count(); index = index + 1)
                 m_Global.Insert(rows.Get(index));
         }
+        m_GlobalSelf = selfRow;
         m_GlobalSerial = m_GlobalSerial + 1;
+    }
+
+    bool HasGlobalSelf()
+    {
+        if (!m_GlobalSelf)
+            return false;
+        return true;
+    }
+
+    int GetGlobalSelfRank()
+    {
+        if (!m_GlobalSelf)
+            return 0;
+        return m_GlobalSelf.rank;
+    }
+
+    int GetGlobalSelfPoints()
+    {
+        if (!m_GlobalSelf)
+            return 0;
+        return m_GlobalSelf.points;
+    }
+
+    int GetGlobalSelfKills()
+    {
+        if (!m_GlobalSelf)
+            return 0;
+        return m_GlobalSelf.kills;
+    }
+
+    int GetGlobalSelfDeaths()
+    {
+        if (!m_GlobalSelf)
+            return 0;
+        return m_GlobalSelf.deaths;
     }
 
     int GetGlobalSerial()
