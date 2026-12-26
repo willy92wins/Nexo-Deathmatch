@@ -3,6 +3,9 @@ class NexoDM_KillAlignmentKey
     float RowWidth;
     float RowHeight;
     int TextWidth;
+    bool NamesValid;
+    string KillerName;
+    string VictimName;
     Widget Row;
     TextWidget Killer;
     TextWidget Victim;
@@ -1124,14 +1127,48 @@ class NexoDM_HUD : Managed
             TextWidget killerWidget = null;
             if (slot < m_KillKillers.Count())
                 killerWidget = m_KillKillers.Get(slot);
-            if (killerWidget)
-                killerWidget.SetText(data.GetKillKiller(feedIndex));
             TextWidget victimWidget = null;
             if (slot < m_KillVictims.Count())
                 victimWidget = m_KillVictims.Get(slot);
+            string killerName = string.Empty;
+            string victimName = string.Empty;
+            if (killerWidget)
+                killerName = data.GetKillKiller(feedIndex);
             if (victimWidget)
-                victimWidget.SetText(data.GetKillVictim(feedIndex));
+                victimName = data.GetKillVictim(feedIndex);
+            bool sameNames = false;
+            NexoDM_KillAlignmentKey lastKey = m_KillAlignment.Get(slot);
+            if (lastKey)
+            {
+                sameNames = lastKey.NamesValid;
+                if (!killerWidget || !victimWidget)
+                    sameNames = false;
+                if (lastKey.Killer != killerWidget)
+                    sameNames = false;
+                if (lastKey.Victim != victimWidget)
+                    sameNames = false;
+                if (lastKey.KillerName != killerName || lastKey.VictimName != victimName)
+                    sameNames = false;
+            }
+            if (!sameNames)
+            {
+                if (killerWidget)
+                    killerWidget.SetText(killerName);
+                if (victimWidget)
+                    victimWidget.SetText(victimName);
+            }
             AlignKillRow(slot, row, killerWidget, victimWidget, preview, fallback, weaponText);
+            NexoDM_KillAlignmentKey currentKey = m_KillAlignment.Get(slot);
+            if (currentKey)
+            {
+                // AlignKillRow clears the key on a missing widget or invalid geometry.
+                if (!sameNames || currentKey != lastKey)
+                {
+                    currentKey.KillerName = killerName;
+                    currentKey.VictimName = victimName;
+                    currentKey.NamesValid = true;
+                }
+            }
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
