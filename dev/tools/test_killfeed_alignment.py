@@ -71,14 +71,25 @@ class KillfeedAlignmentTests(unittest.TestCase):
         )[0]
         self.assertLess(feed.index("m_HudTime - born > KILL_FEED_SECONDS"),
                         feed.index("AlignKillRow(slot,"))
-        self.assertLess(feed.index("victimWidget.SetText("), feed.index("AlignKillRow(slot,"))
+        # Writing the full name before the skip would undo the shortened one on every refresh.
+        self.assertNotIn("killerWidget.SetText(", feed)
+        self.assertNotIn("victimWidget.SetText(", feed)
         self.assertIn("if (!showRow)\n            {\n                m_KillAlignment.Set(slot, null);", feed)
         align = hud.split("protected void AlignKillRow", 1)[1].split(
             "protected void UpdateTop5", 1
         )[0]
-        skip = "if (KillAlignmentUnchanged(last, rowW, rowH, victimW, row, killer, victim, preview, fallback, weaponText))"
+        skip = "if (KillAlignmentUnchanged(last, rowW, rowH, victimW, killerTextW, killerName, victimName, row, killer, victim, preview, fallback, weaponText))"
         self.assertLess(align.index("victim.GetTextSize("), align.index(skip))
         self.assertLess(align.index("row.GetScreenSize("), align.index(skip))
+        self.assertLess(align.index("killer.GetTextSize("), align.index(skip))
+        measured = align.split("NexoDM_KillAlignmentKey last", 1)[0]
+        self.assertEqual(measured.count("SetText("), 4)
+        self.assertEqual(measured.count("m_KillAlignment.Set(slot, null);"), 2)
+        fit_victim = "FitKillText(victim, victimName, KILL_VICTIM_MAX * rowW)"
+        fit_killer = "FitKillText(killer, killerName, killerW * rowW);"
+        self.assertLess(align.index(skip), align.index(fit_victim))
+        self.assertLess(align.index(fit_victim), align.index(fit_killer))
+        self.assertLess(align.index(fit_killer), align.index("last.TextWidth = victimW;"))
         self.assertLess(align.index("killer.SetPos("), align.index("last.TextWidth = victimW;"))
         # One comparison per statement: chained conditions over objects broke DayZ before (#85).
         same = hud.split("protected bool KillAlignmentUnchanged(", 1)[1].split(
@@ -87,6 +98,7 @@ class KillfeedAlignmentTests(unittest.TestCase):
         self.assertNotIn("&&", same)
         self.assertIn("if (!last)\n            return false;", same)
         for key, value in (("RowWidth", "rowW"), ("RowHeight", "rowH"), ("TextWidth", "victimW"),
+                           ("KillerTextWidth", "killerW"), ("KillerName", "killerName"), ("VictimName", "victimName"),
                            ("Row", "row"), ("Killer", "killer"), ("Victim", "victim"),
                            ("Preview", "preview"), ("Fallback", "fallback"), ("Label", "weaponText")):
             with self.subTest(key=key):

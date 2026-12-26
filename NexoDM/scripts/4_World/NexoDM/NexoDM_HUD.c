@@ -3,6 +3,9 @@ class NexoDM_KillAlignmentKey
     float RowWidth;
     float RowHeight;
     int TextWidth;
+    int KillerTextWidth;
+    string KillerName;
+    string VictimName;
     Widget Row;
     TextWidget Killer;
     TextWidget Victim;
@@ -128,6 +131,10 @@ class NexoDM_HUD : Managed
     protected const float KILL_ROW_REF_PX = 26.5;
     protected const float KILL_ICON_SLOT = 0.10;
     protected const float KILL_KILLER_W = 0.38;
+    // Widest victim name, as a fraction of the row (the KillVictim box in nexodm_hud.layout). A
+    // longer name is shortened with KILL_ELLIPSIS; the killer gets the room left of the icon.
+    protected const float KILL_VICTIM_MAX = 0.475;
+    protected const string KILL_ELLIPSIS = "...";
 
     void NexoDM_HUD()
     {
@@ -1121,17 +1128,16 @@ class NexoDM_HUD : Managed
             }
             if (row)
                 row.Show(true);
+            string killerName = data.GetKillKiller(feedIndex);
+            string victimName = data.GetKillVictim(feedIndex);
             TextWidget killerWidget = null;
             if (slot < m_KillKillers.Count())
                 killerWidget = m_KillKillers.Get(slot);
-            if (killerWidget)
-                killerWidget.SetText(data.GetKillKiller(feedIndex));
             TextWidget victimWidget = null;
             if (slot < m_KillVictims.Count())
                 victimWidget = m_KillVictims.Get(slot);
-            if (victimWidget)
-                victimWidget.SetText(data.GetKillVictim(feedIndex));
-            AlignKillRow(slot, row, killerWidget, victimWidget, preview, fallback, weaponText);
+            // AlignKillRow also writes both names, shortened when they do not fit.
+            AlignKillRow(slot, row, killerWidget, victimWidget, killerName, victimName, preview, fallback, weaponText);
             string weaponClass = data.GetKillWeapon(feedIndex);
             if (weaponClass == string.Empty)
             {
@@ -1201,7 +1207,7 @@ class NexoDM_HUD : Managed
 
     // One comparison per statement: chained conditions over objects did not compile or
     // evaluated wrong in DayZ (#85).
-    protected bool KillAlignmentUnchanged(NexoDM_KillAlignmentKey last, float rowW, float rowH, int victimW, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    protected bool KillAlignmentUnchanged(NexoDM_KillAlignmentKey last, float rowW, float rowH, int victimW, int killerW, string killerName, string victimName, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
     {
         if (!last)
             return false;
@@ -1210,6 +1216,12 @@ class NexoDM_HUD : Managed
         if (last.RowHeight != rowH)
             return false;
         if (last.TextWidth != victimW)
+            return false;
+        if (last.KillerTextWidth != killerW)
+            return false;
+        if (last.KillerName != killerName)
+            return false;
+        if (last.VictimName != victimName)
             return false;
         if (last.Row != row)
             return false;
@@ -1226,36 +1238,53 @@ class NexoDM_HUD : Managed
         return true;
     }
 
-    protected void AlignKillRow(int slot, Widget row, TextWidget killer, TextWidget victim, Widget preview, Widget fallback, Widget weaponText)
+    // Victim flush right, icon left of it, killer left of the icon. A long name never runs into
+    // the icon: the victim is shortened to KILL_VICTIM_MAX of the row, and the killer box ends a
+    // gap before the icon, shortening the killer's name when it does not fit.
+    protected void AlignKillRow(int slot, Widget row, TextWidget killer, TextWidget victim, string killerName, string victimName, Widget preview, Widget fallback, Widget weaponText)
     {
         if (!row || !killer || !victim)
         {
+            if (killer)
+                killer.SetText(killerName);
+            if (victim)
+                victim.SetText(victimName);
             m_KillAlignment.Set(slot, null);
             return;
         }
         float rowW = 0;
         float rowH = 0;
         row.GetScreenSize(rowW, rowH);
+        // Sin medidas (primer frame) se queda la colocación del layout.
+        if (rowW <= 0 || rowH <= 0)
+        {
+            killer.SetText(killerName);
+            victim.SetText(victimName);
+            m_KillAlignment.Set(slot, null);
+            return;
+        }
         int victimW = 0;
+        int killerTextW = 0;
         int textH = 0;
         victim.GetTextSize(victimW, textH);
-        // Sin medidas (primer frame) se queda la colocación del layout.
-        if (rowW <= 0 || rowH <= 0 || victimW <= 0)
+        killer.GetTextSize(killerTextW, textH);
+
+        // The widgets still hold the names as last shown, maybe shortened. Text can measure
+        // differently without changing the displayed string.
+        NexoDM_KillAlignmentKey last = m_KillAlignment.Get(slot);
+        if (KillAlignmentUnchanged(last, rowW, rowH, victimW, killerTextW, killerName, victimName, row, killer, victim, preview, fallback, weaponText))
+            return;
+
+        killer.SetText(killerName);
+        // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
+        // with the screen height, so the gap follows it.
+        float gap = KILL_GAP_PX * rowH / KILL_ROW_REF_PX / rowW;
+        float victimWf = FitKillText(victim, victimName, KILL_VICTIM_MAX * rowW);
+        if (victimWf <= 0)
         {
             m_KillAlignment.Set(slot, null);
             return;
         }
-
-        // Text can measure differently without changing the displayed string.
-        NexoDM_KillAlignmentKey last = m_KillAlignment.Get(slot);
-        if (KillAlignmentUnchanged(last, rowW, rowH, victimW, row, killer, victim, preview, fallback, weaponText))
-            return;
-
-        // KILL_GAP_PX is the gap at 1080p, where a row is KILL_ROW_REF_PX tall; the row scales
-        // with the screen height, so the gap follows it.
-        float gap = KILL_GAP_PX * rowH / KILL_ROW_REF_PX / rowW;
-        // GetTextSize da int; en Enforce el tipo lo marca el operando izquierdo, así que se pasa a float antes de dividir.
-        float victimWf = victimW;
         float victimX = 1 - victimWf / rowW;
         float iconX = victimX - gap - KILL_ICON_SLOT;
         victim.SetPos(victimX, 0);
@@ -1265,10 +1294,19 @@ class NexoDM_HUD : Managed
             fallback.SetPos(iconX, 0.2);
         if (weaponText)
             weaponText.SetPos(iconX, 0);
-        float killerX = iconX - gap - KILL_KILLER_W;
-        if (killerX < 0)
-            killerX = 0;
+        // The killer box is right-aligned text: it ends a gap before the icon and is at most
+        // KILL_KILLER_W wide, never starting left of the row.
+        float killerEnd = iconX - gap;
+        if (killerEnd < 0)
+            killerEnd = 0;
+        float killerW = KILL_KILLER_W;
+        if (killerW > killerEnd)
+            killerW = killerEnd;
+        float killerX = killerEnd - killerW;
+        // R2: Widget.SetSize(float,float,bool) in scripts/1_core/proto/enwidgets.c:141.
+        killer.SetSize(killerW, 1);
         killer.SetPos(killerX, 0);
+        FitKillText(killer, killerName, killerW * rowW);
 
         // A replaced widget still gets positioned even when the coordinates match.
         if (!last)
@@ -1276,15 +1314,70 @@ class NexoDM_HUD : Managed
             last = new NexoDM_KillAlignmentKey;
             m_KillAlignment.Set(slot, last);
         }
+        victim.GetTextSize(victimW, textH);
+        killer.GetTextSize(killerTextW, textH);
         last.RowWidth = rowW;
         last.RowHeight = rowH;
         last.TextWidth = victimW;
+        last.KillerTextWidth = killerTextW;
+        last.KillerName = killerName;
+        last.VictimName = victimName;
         last.Row = row;
         last.Killer = killer;
         last.Victim = victim;
         last.Preview = preview;
         last.Fallback = fallback;
         last.Label = weaponText;
+    }
+
+    // Puts text in the widget, shortened with KILL_ELLIPSIS until it is at most maxPx wide, and
+    // returns the width it ends up with in pixels (0 if the engine gave no measure).
+    // R2: TextWidget.GetTextSize(out int,out int) "text size in pixels" in
+    // scripts/1_core/proto/enwidgets.c:210; Widget.Update() in :164, called before measuring as in
+    // scripts/5_mission/gui/newui/tabberprefab/tabberui.c:126-127; string.LengthUtf8() and
+    // SubstringUtf8(int,int) in scripts/1_core/proto/enstring.c:212 and :137, so a cut never
+    // splits a multi-byte character of a name.
+    protected float FitKillText(TextWidget widget, string text, float maxPx)
+    {
+        int fitW = 0;
+        int fitH = 0;
+        widget.SetText(text);
+        widget.Update();
+        widget.GetTextSize(fitW, fitH);
+        float fitWf = fitW;
+        if (fitWf <= maxPx)
+            return fitWf;
+
+        // Longest prefix that fits with the ellipsis after it (binary search on characters).
+        int low = 0;
+        int high = text.LengthUtf8() - 1;
+        int best = 0;
+        int mid = 0;
+        string cut;
+        while (low <= high)
+        {
+            mid = (low + high) / 2;
+            cut = text.SubstringUtf8(0, mid) + KILL_ELLIPSIS;
+            widget.SetText(cut);
+            widget.Update();
+            widget.GetTextSize(fitW, fitH);
+            fitWf = fitW;
+            if (fitWf <= maxPx)
+            {
+                best = mid;
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+        cut = text.SubstringUtf8(0, best) + KILL_ELLIPSIS;
+        widget.SetText(cut);
+        widget.Update();
+        widget.GetTextSize(fitW, fitH);
+        fitWf = fitW;
+        return fitWf;
     }
 
     protected void UpdateTop5()
