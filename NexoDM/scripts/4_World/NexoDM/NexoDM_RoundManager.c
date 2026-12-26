@@ -2558,7 +2558,11 @@ class NexoDM_RoundManager : Managed
             // R2: vector.DistanceSq(vector,vector) in scripts/1_core/proto/enconvert.c:210.
             float blockerSq = vector.DistanceSq(point, blockers.Get(blockerIndex));
             if (blockerSq < nearestSq)
+            {
                 nearestSq = blockerSq;
+                if (nearestSq == 0.0)
+                    return nearestSq;
+            }
         }
         return nearestSq;
     }
