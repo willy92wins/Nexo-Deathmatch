@@ -11,6 +11,16 @@ class NexoDM_KillAlignmentKey
     Widget Label;
 }
 
+class NexoDM_TopPaintRow
+{
+    bool Valid;
+    bool Receiver;
+    string PlayerName;
+    int Kills;
+    int Deaths;
+    int Assists;
+}
+
 class NexoDM_HUD : Managed
 {
     protected static NexoDM_HUD s_Instance;
@@ -63,6 +73,7 @@ class NexoDM_HUD : Managed
     protected ref array<TextWidget> m_TopKills;
     protected ref array<TextWidget> m_TopDeaths;
     protected ref array<TextWidget> m_TopAssists;
+    protected ref array<ref NexoDM_TopPaintRow> m_TopPaintRows;
     protected bool m_Top5Held;
     protected Widget m_RoundGroup;
     protected TextWidget m_RoundTitle;
@@ -312,6 +323,7 @@ class NexoDM_HUD : Managed
         if (m_TopAssists)
             m_TopAssists.Clear();
         m_TopAssists = null;
+        m_TopPaintRows = null;
         if (m_RoundRows)
             m_RoundRows.Clear();
         m_RoundRows = null;
@@ -518,6 +530,7 @@ class NexoDM_HUD : Managed
             m_KillVictims.Insert(TextWidget.Cast(m_Root.FindAnyWidget("KillVictim" + killSuffix)));
         }
         m_TopGroup = m_Root.FindAnyWidget("TopGroup");
+        m_TopPaintRows = new array<ref NexoDM_TopPaintRow>;
         TextWidget topTitle = TextWidget.Cast(m_Root.FindAnyWidget("TopTitle"));
         if (topTitle)
             topTitle.SetText(Widget.TranslateString("#STR_NEXODM_HUD_TOP5"));
@@ -535,6 +548,8 @@ class NexoDM_HUD : Managed
         {
             string suffix = rowIndex.ToString();
             m_TopRows.Insert(m_Root.FindAnyWidget("TopRow" + suffix));
+            NexoDM_TopPaintRow paintRow = new NexoDM_TopPaintRow;
+            m_TopPaintRows.Insert(paintRow);
             m_TopRowBgs.Insert(ImageWidget.Cast(m_Root.FindAnyWidget("TopRowBg" + suffix)));
             m_TopRanks.Insert(TextWidget.Cast(m_Root.FindAnyWidget("TopRank" + suffix)));
             m_TopNames.Insert(TextWidget.Cast(m_Root.FindAnyWidget("TopName" + suffix)));
@@ -1311,6 +1326,12 @@ class NexoDM_HUD : Managed
             {
                 if (row)
                     row.Show(false);
+                if (m_TopPaintRows && rowIndex < m_TopPaintRows.Count())
+                {
+                    NexoDM_TopPaintRow emptyRow = m_TopPaintRows.Get(rowIndex);
+                    if (emptyRow)
+                        emptyRow.Valid = false;
+                }
                 continue;
             }
             if (row)
@@ -1320,9 +1341,35 @@ class NexoDM_HUD : Managed
             // HUD_TOP5 (NexoDM_HudData.GetTopIsReceiver), never by name:
             // repeated names (e.g. "Survivor") highlighted foreign rows.
             bool isMe = data.GetTopIsReceiver(rowIndex);
+            int kills = data.GetTopKills(rowIndex);
+            int deaths = data.GetTopDeaths(rowIndex);
+            int assists = data.GetTopAssists(rowIndex);
             ImageWidget bg = null;
             if (rowIndex < m_TopRowBgs.Count())
                 bg = m_TopRowBgs.Get(rowIndex);
+            TextWidget rankWidget = null;
+            if (rowIndex < m_TopRanks.Count())
+                rankWidget = m_TopRanks.Get(rowIndex);
+            TextWidget nameWidget = null;
+            if (rowIndex < m_TopNames.Count())
+                nameWidget = m_TopNames.Get(rowIndex);
+            TextWidget killsWidget = null;
+            if (rowIndex < m_TopKills.Count())
+                killsWidget = m_TopKills.Get(rowIndex);
+            TextWidget deathsWidget = null;
+            if (rowIndex < m_TopDeaths.Count())
+                deathsWidget = m_TopDeaths.Get(rowIndex);
+            TextWidget assistsWidget = null;
+            if (rowIndex < m_TopAssists.Count())
+                assistsWidget = m_TopAssists.Get(rowIndex);
+            NexoDM_TopPaintRow paintRow = null;
+            if (m_TopPaintRows && rowIndex < m_TopPaintRows.Count())
+                paintRow = m_TopPaintRows.Get(rowIndex);
+            bool allPresent = row && bg && rankWidget && nameWidget && killsWidget && deathsWidget && assistsWidget;
+            if (paintRow && allPresent && paintRow.Valid && paintRow.Receiver == isMe && paintRow.PlayerName == name && paintRow.Kills == kills && paintRow.Deaths == deaths && paintRow.Assists == assists)
+                continue;
+            if (paintRow)
+                paintRow.Valid = false;
             if (bg)
             {
                 if (isMe)
@@ -1337,45 +1384,39 @@ class NexoDM_HUD : Managed
                 textColor = ARGB(255, 255, 0, 0);
                 dimColor = ARGB(255, 255, 0, 0);
             }
-            TextWidget rankWidget = null;
-            if (rowIndex < m_TopRanks.Count())
-                rankWidget = m_TopRanks.Get(rowIndex);
             if (rankWidget)
             {
                 rankWidget.SetText((rowIndex + 1).ToString());
                 rankWidget.SetColor(dimColor);
             }
-            TextWidget nameWidget = null;
-            if (rowIndex < m_TopNames.Count())
-                nameWidget = m_TopNames.Get(rowIndex);
             if (nameWidget)
             {
                 nameWidget.SetText(name);
                 nameWidget.SetColor(textColor);
             }
-            TextWidget killsWidget = null;
-            if (rowIndex < m_TopKills.Count())
-                killsWidget = m_TopKills.Get(rowIndex);
             if (killsWidget)
             {
-                killsWidget.SetText(data.GetTopKills(rowIndex).ToString());
+                killsWidget.SetText(kills.ToString());
                 killsWidget.SetColor(textColor);
             }
-            TextWidget deathsWidget = null;
-            if (rowIndex < m_TopDeaths.Count())
-                deathsWidget = m_TopDeaths.Get(rowIndex);
             if (deathsWidget)
             {
-                deathsWidget.SetText(data.GetTopDeaths(rowIndex).ToString());
+                deathsWidget.SetText(deaths.ToString());
                 deathsWidget.SetColor(textColor);
             }
-            TextWidget assistsWidget = null;
-            if (rowIndex < m_TopAssists.Count())
-                assistsWidget = m_TopAssists.Get(rowIndex);
             if (assistsWidget)
             {
-                assistsWidget.SetText(data.GetTopAssists(rowIndex).ToString());
+                assistsWidget.SetText(assists.ToString());
                 assistsWidget.SetColor(textColor);
+            }
+            if (paintRow && allPresent)
+            {
+                paintRow.Receiver = isMe;
+                paintRow.PlayerName = name;
+                paintRow.Kills = kills;
+                paintRow.Deaths = deaths;
+                paintRow.Assists = assists;
+                paintRow.Valid = true;
             }
         }
     }
